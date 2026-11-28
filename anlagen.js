@@ -312,7 +312,8 @@ const WORD = { probenahme: /_Probenahme_\d{4}-\d{2}-\d{2}(?:_\d+)?\.docx$/i, rau
 const WORD_TERMIN = /_(?:Termin-(\d{2})-(\d{2})-(\d{4})|(alle-Termine))_Probenahme_\d{4}-\d{2}-\d{2}(?:_\d+)?\.docx$/i;
 /** Termin einer Anlage Probenahme nach dem Namen → 'JJJJ-MM-TT' | 'alle' | '' (ohne Termin-Teil) | '?' (Teil nicht lesbar) */
 function wordTermin(name) {
-  const m = WORD_TERMIN.exec(nfc(name)); if (!m) return '';
+  // Ein Termin-Teil, der nicht der Regel folgt („Termin-20-8-2026“, „Termin-foo“), ist nie „ohne Teil“ – sonst ginge er als Termin 1 durch (Codex #97)
+  const m = WORD_TERMIN.exec(nfc(name)); if (!m) return /_(?:Termin-[^_]*|alle-Termine[^_]*)_Probenahme_/i.test(nfc(name)) ? '?' : '';
   if (m[4]) return 'alle';
   const v = `${m[3]}-${m[2]}-${m[1]}`; return tagGueltig(v) ? v : '?';
 }
@@ -348,7 +349,7 @@ function zusammenlegen(funde) {
   const dateien = [...new Set(l.flatMap(k => k.dateien))], gr = xs => [...new Set(xs.filter(Boolean))].join('; ');
   const veraltet = l.some(k => k.veraltet === true) ? true : l.some(k => k.veraltet == null) ? null : false;
   const k = { ...l[0], dateien, t: Math.max(...l.map(k => +k.t || 0)), key: l.map(k => k.key).join('+'), veraltet,
-    grund: gr(l.filter(k => veraltet === true ? k.veraltet === true : true).map(k => k.grund)), unvollstaendig: l.some(k => k.unvollstaendig),
+    grund: gr(l.filter(k => veraltet === true ? k.veraltet === true || k.unvollstaendig : true).map(k => k.grund)), unvollstaendig: l.some(k => k.unvollstaendig),
     details: gr(l.map(k => k.details)).replace(/; /g, ', ') };
   for (const f of ['ohneNr', 'unklar', 'terminUnklar', 'selbst']) if (l.some(x => x[f])) k[f] = true; else delete k[f];
   const ut = gr(l.map(x => x.unklarText)); if (ut) k.unklarText = ut; else delete k.unklarText;
