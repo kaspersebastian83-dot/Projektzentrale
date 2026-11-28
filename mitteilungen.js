@@ -423,7 +423,7 @@
         let veraltet = null, k = null;
         if (A && typeof A.bilddokuFinden === 'function'){
           const fk2 = { ...fk, bilddoku: vermerk, dokuGeaendert: fk.dokuGeaendertJe && fk.dokuGeaendertJe[t.id] !== undefined ? fk.dokuGeaendertJe[t.id] : fk.bilddokus ? undefined : fk.dokuGeaendert };
-          k = A.bilddokuFinden(namen.map(n => da.get(key(n))), fk2, e.projektNr || '', []);
+          k = A.bilddokuFinden(namen.map(n => da.get(key(n))), fk2, e.projektNr || '', [], e.bilder, e.projekt);   // Fotos und Deckblatt (o15), wenn bekannt (BerichtKit)
           veraltet = k ? k.veraltet : null;
         }
         const dateien = namen.map(n => 'Fotos/' + nfc(da.get(key(n)).name));
@@ -436,9 +436,10 @@
     const dateien = imNamen.map(f => 'Fotos/' + nfc(f.name));
     if (!mitFund) return { dateien, quelle: 'name', veraltet: null };
     // nach dem Datum im Namen: Stand nicht prüfbar (FotoKit hat zu dieser PDF nichts vermerkt) – wie eine Bilddoku vor FotoKit 1.29
-    const tm = Math.max(...imNamen.map(f => +f.t || 0));
+    // Teile prüft dieselbe Regel wie sonst (anlagen.js bilddokuFinden): fehlt ein Teil einer mehrteiligen PDF, ist der Fund unvollständig (Codex #97)
+    const tm = Math.max(...imNamen.map(f => +f.t || 0)), g = A && typeof A.bilddokuFinden === 'function' ? A.bilddokuFinden(imNamen, null, e.projektNr || '', []) : null;
     return { dateien, quelle: 'name', veraltet: null, fund: { art: 'bilddoku', dateien, t: tm, key: dateien.join('|') + '@' + tm, veraltet: null,
-      grund: 'nach dem Datum im Namen zugeordnet – Stand nicht prüfbar', unvollstaendig: false, nrImDokument: null, nrQuelle: '', details: '' } };
+      grund: g && g.unvollstaendig ? g.grund : 'nach dem Datum im Namen zugeordnet – Stand nicht prüfbar', unvollstaendig: !!(g && g.unvollstaendig), nrImDokument: null, nrQuelle: '', details: g ? g.details : '' } };
   }
   /* ---------- Wahl je Mitteilung (ab 1.57.0, claude/berichtkit-ortstermine-plan.md 4.4, B9, B10) ----------
      Reine Funktionen, mit denen die Projektzentrale (anlagenListen) und BerichtKit (Stufe 4, dieselbe Datei byte-gleich) die Anlagen einer
@@ -581,7 +582,9 @@
     const art = (o && o.art) || 'probenplan', bez = bezVon(m);
     if (!bez || !bez.length || !A || typeof A.planFinden !== 'function' || typeof A.planName !== 'function') return null;
     const plaene = e.plaene || [], ordner = nfc(e.ordnerName || '');
-    if (!plaene.some(f => { const z = A.planName(f.name, [ordner]); return z && z.termin && (!ordner || z.ordner); })) return null;
+    // o.immer (BerichtKit mit Mitteilungs-Ebene, Stufe 4): auch ohne Plan mit Termin-Zusatz je Tag – ohne Zusatz gilt dann als Termin 1, für einen
+    // anderen Tag „fehlt“ (nie still der Plan eines anderen Termins; Review K10). Ohne o.immer wie bis 1.56.0.
+    if (!(o && o.immer) && !plaene.some(f => { const z = A.planName(f.name, [ordner]); return z && z.termin && (!ordner || z.ordner); })) return null;
     const finde = wahl => A.planFinden(art, plaene, e.plan || null, e.ordnerName || '', undefined, wahl);
     return jeTag(m, bez, r, finde, art, art === 'ergebniskarte' ? 'Ergebniskarte' : 'Probenplan', art === 'ergebniskarte' ? 'Ergebniskarte' : 'Plan', o);
   }
@@ -593,7 +596,7 @@
     const bez = bezVon(m);
     if (!bez || !bez.length || !A || typeof A.wordFinden !== 'function' || typeof A.wordTermin !== 'function') return null;
     const liste = e.mitteilungen || [];
-    if (!liste.some(f => A.wordTermin(f.name))) return null;
+    if (!(o && o.immer) && !liste.some(f => A.wordTermin(f.name))) return null;   // o.immer wie bei planJeMitteilung
     const finde = wahl => A.wordFinden('probenahme', liste, e.protokoll || null, e.plan || null, wahl);
     return jeTag(m, bez, r, finde, 'probenahme', titelVon(A, 'probenahme'), 'Anlage Probenahme', o);
   }

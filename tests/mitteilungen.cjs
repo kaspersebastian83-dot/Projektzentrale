@@ -619,4 +619,21 @@ void path;
   // anlagenListen schlägt die Anlage Probenahme nicht vor (optional, nur in BerichtKit angehakt)
   assert.ok(![...M.anlagenListen(l2, E(d2), A).values()].some(x => x.zeilen.some(y => y.art === 'probenahme')));
   console.log('OK mitteilungen 1.57 (B10): Anlage Probenahme je Tag – Termin-Teil, alle-Termine, ohne Teil = Termin 1, nie ein anderer Termin');
+
+  // Codex #97 / Review K10: o.immer (BerichtKit) auch ohne Datei mit Termin im Namen – ohne Zusatz = Termin 1, sonst „fehlt“; ohne o.immer wie 1.56.0
+  const alt = PL([' - EG', '2026-08-13T11:00:00']);
+  assert.equal(M.planJeMitteilung(m2, l2, E(d2, { plaene: alt }), A, { fund: true }), null, 'ohne o.immer: null wie bis 1.56.0');
+  assert.deepEqual(namen(M.planJeMitteilung(m2, l2, E(d2, { plaene: alt }), A, { fund: true, immer: true })), [['', 'aus Termin 20.08. (Nachbeprobung)', 'Plan für 20.08. fehlt']]);
+  assert.deepEqual(namen(M.planJeMitteilung(m1, l2, E(d2, { plaene: alt }), A, { fund: true, immer: true })).map(x => x[0]), [`Probenplan ${ORDNER} - EG.pdf`]);
+  const nurAlt = [W('26-0999_Anlage-3_Probenahme_2026-08-13.docx')];
+  assert.equal(M.wordJeMitteilung(m2, l2, E(d2, { mitteilungen: nurAlt }), A, { fund: true }), null);
+  assert.equal(M.wordJeMitteilung(m2, l2, E(d2, { mitteilungen: nurAlt }), A, { fund: true, immer: true })[0].fehlt, true);
+  // Bilddoku nach dem Datum im Namen: fehlender Teil erkannt; vermerkte Bilddoku mit Fotos (o15), wenn bekannt
+  const teil = [{ name: B2.replace('.pdf', '_Teil_1_von_2.pdf'), t: ms('2026-08-21T10:00:00') }];
+  const zt = M.bilddokuJeMitteilung(m2, l2, E(d2, { fotos: teil, fk: null }), A, { fund: true });
+  assert.equal(zt[0].fund.unvollstaendig, true); assert.equal(zt[0].veraltet, null);
+  const fkB = fkJe(false); fkB.bilddokus.t1.bestand = ['P1_EG_Wand.jpg'];
+  assert.equal(M.bilddokuJeMitteilung(m1, l2, E(d2, { fk: fkB, bilder: [{ name: 'P1_EG_Wand.jpg' }, { name: 'P2_EG_Decke.jpg' }] }), A, { fund: true })[0].fund.veraltet, true);
+  assert.equal(M.bilddokuJeMitteilung(m1, l2, E(d2, { fk: fkB }), A, { fund: true })[0].fund.veraltet, false, 'ohne Fotos wie bisher');
+  console.log('OK mitteilungen 1.57 (Codex #97): o.immer je Tag, Bilddoku-Teile nach dem Namen, Fotos in der Prüfung der vermerkten Bilddoku');
 }

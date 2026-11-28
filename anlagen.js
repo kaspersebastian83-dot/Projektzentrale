@@ -352,6 +352,9 @@ function zusammenlegen(funde) {
     details: gr(l.map(k => k.details)).replace(/; /g, ', ') };
   for (const f of ['ohneNr', 'unklar', 'terminUnklar', 'selbst']) if (l.some(x => x[f])) k[f] = true; else delete k[f];
   const ut = gr(l.map(x => x.unklarText)); if (ut) k.unklarText = ut; else delete k.unklarText;
+  // Anlagen-Nr. im Dokument: nur wenn alle gleich – sonst -1 mit allen Angaben, damit zusammenstellen() die Abweichung meldet (Codex #97)
+  const nrs = [...new Set(l.map(x => x.nrImDokument == null ? 'ohne' : String(x.nrImDokument)))];
+  if (nrs.length > 1) { k.nrImDokument = -1; k.nrQuelle = [...new Set(l.map(x => x.nrImDokument == null ? 'ohne Anlagen-Nr.' : s(x.nrQuelle)))].join(' / '); }
   return k;
 }
 
