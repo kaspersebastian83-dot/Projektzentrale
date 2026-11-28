@@ -305,8 +305,28 @@ function protokollLesen(text) {
 }
 /** Word-Anlagen aus PlanKit in Mitteilungen/: <Nr>_<Titel>_Probenahme_<Datum>.docx, <Nr>_Raumbuch_<Datum>.docx, <Nr>_Wandansichten_<Datum>.docx */
 const WORD = { probenahme: /_Probenahme_\d{4}-\d{2}-\d{2}(?:_\d+)?\.docx$/i, raumbuch: /_Raumbuch_\d{4}-\d{2}-\d{2}(?:_\d+)?\.docx$/i, wandansichten: /_Wandansichten_\d{4}-\d{2}-\d{2}(?:_\d+)?\.docx$/i };
-function wordFinden(art, mitteilungen, protokoll, plan) {
-  const kand = (mitteilungen || []).filter(f => WORD[art].test(nfc(f.name))).sort((a, b) => (+b.t || 0) - (+a.t || 0) || nfc(b.name).localeCompare(nfc(a.name), 'de', { numeric: true }));
+/* Anlage Probenahme mit Termin (ab BerichtKit 1.28.0 / Projektzentrale 1.57.0, PlanKit 2.7.0 T8; claude/berichtkit-ortstermine-plan.md B10):
+   <Nr>_<Titel>_Termin-TT-MM-JJJJ_Probenahme_<Datum>.docx bzw. …_alle-Termine_Probenahme_<Datum>.docx – der Termin-Teil steht direkt vor
+   „_Probenahme_“. Ohne Teil = aus der Zeit mit einem Termin (gilt als Termin 1, solange es keine mit dem Teil von Termin 1 gibt). Ein Teil mit
+   ungültigem Datum („Termin-31-02-2026“) gehört zu keinem Termin – nie still einem zugeordnet. */
+const WORD_TERMIN = /_(?:Termin-(\d{2})-(\d{2})-(\d{4})|(alle-Termine))_Probenahme_\d{4}-\d{2}-\d{2}(?:_\d+)?\.docx$/i;
+/** Termin einer Anlage Probenahme nach dem Namen → 'JJJJ-MM-TT' | 'alle' | '' (ohne Termin-Teil) | '?' (Teil nicht lesbar) */
+function wordTermin(name) {
+  const m = WORD_TERMIN.exec(nfc(name)); if (!m) return '';
+  if (m[4]) return 'alle';
+  const v = `${m[3]}-${m[2]}-${m[1]}`; return tagGueltig(v) ? v : '?';
+}
+/** wahl (ab 1.28.0, optional, nur für die Anlage Probenahme): { termin: 'JJJJ-MM-TT' | 'alle', ersterTermin } – nur die Anlagen dieses Termins
+    (Teil im Namen); für Termin 1 die ohne Teil, wenn es keine mit dem Teil von Termin 1 gibt. Nichts gefunden → null, nie ein anderer Termin.
+    Ohne wahl genau wie bis 1.27.0 (die neueste). */
+function wordFinden(art, mitteilungen, protokoll, plan, wahl) {
+  let kand = (mitteilungen || []).filter(f => WORD[art].test(nfc(f.name))).sort((a, b) => (+b.t || 0) - (+a.t || 0) || nfc(b.name).localeCompare(nfc(a.name), 'de', { numeric: true }));
+  if (wahl && art === 'probenahme') {
+    const soll = s(wahl.termin);
+    if (soll !== 'alle' && !tagGueltig(soll)) return null;
+    const mit = kand.filter(f => wordTermin(f.name) === soll);
+    kand = mit.length ? mit : wahl.ersterTermin && soll !== 'alle' ? kand.filter(f => wordTermin(f.name) === '') : [];
+  }
   if (!kand.length) return null;
   const f = kand[0], name = nfc(f.name), dateien = ['Mitteilungen/' + name];
   const k = { art, dateien, t: +f.t || 0, key: schluessel(dateien, f.t), veraltet: null, grund: '', unvollstaendig: false, nrImDokument: null, nrQuelle: '', details: '' };
@@ -316,16 +336,36 @@ function wordFinden(art, mitteilungen, protokoll, plan) {
   } else if (plan && plan.t) {
     k.veraltet = plan.t > k.t + TOLERANZ; if (k.veraltet) k.grund = 'älter als der Plan in PlanKit';
   } else k.grund = 'PlanKit-Datei (.probenplan) nicht gefunden – Stand nicht prüfbar';
+  if (wahl && art === 'probenahme') k.termin = s(wahl.termin);
   return k;
 }
 
+/** Mehrere Funde derselben Art (z. B. Plan je Tag, Bilddoku je Termin einer Mitteilung über mehrere Termine) als eine Anlage – wie eine Bilddoku
+    in Teilen oder ein Plan je Geschoss. Veraltet, unvollständig, unklar, wenn es einer ist; Stand unbekannt (null), wenn keiner veraltet und
+    einer unbekannt ist. → ein Fund | null */
+function zusammenlegen(funde) {
+  const l = (funde || []).filter(Boolean); if (l.length < 2) return l[0] || null;
+  const dateien = [...new Set(l.flatMap(k => k.dateien))], gr = xs => [...new Set(xs.filter(Boolean))].join('; ');
+  const veraltet = l.some(k => k.veraltet === true) ? true : l.some(k => k.veraltet == null) ? null : false;
+  const k = { ...l[0], dateien, t: Math.max(...l.map(k => +k.t || 0)), key: l.map(k => k.key).join('+'), veraltet,
+    grund: gr(l.filter(k => veraltet === true ? k.veraltet === true : true).map(k => k.grund)), unvollstaendig: l.some(k => k.unvollstaendig),
+    details: gr(l.map(k => k.details)).replace(/; /g, ', ') };
+  for (const f of ['ohneNr', 'unklar', 'terminUnklar', 'selbst']) if (l.some(x => x[f])) k[f] = true; else delete k[f];
+  const ut = gr(l.map(x => x.unklarText)); if (ut) k.unklarText = ut; else delete k.unklarText;
+  return k;
+}
+
+/** wahl (ab 1.28.0, optional): Wahl je Mitteilung { bilddoku, probenplan, ergebniskarte, probenahme } – je Art ein Fund (gerechnet mit den
+    Bausteinen der Projektzentrale, mitteilungen.js) oder null (für diese Mitteilung nicht gefunden). Eine Art, die in wahl nicht vorkommt,
+    wird wie bisher gesucht. Ohne wahl genau wie bis 1.27.0. */
 function erkennen(e) {
   e = e || {};
-  const out = {};
-  const fremd = [], b = bilddokuFinden(e.fotos, e.fk, e.projektNr, fremd, e.bilder, e.projekt); if (b) out.bilddoku = b;
+  const out = {}, w = e.wahl && typeof e.wahl === 'object' ? e.wahl : null;
+  const nimm = (art, k) => { if (w && art in w) { if (w[art]) out[art] = w[art]; } else if (k) out[art] = k; };
+  const fremd = [], b = bilddokuFinden(e.fotos, e.fk, e.projektNr, fremd, e.bilder, e.projekt); nimm('bilddoku', b);
   if (fremd.length) out.bilddokuFremd = fremd;
-  for (const art of ['probenplan', 'ergebniskarte']) { const k = planFinden(art, e.plaene, e.plan, e.ordnerName, e.planNamen && { ...e.planNamen, nr: e.projektNr }); if (k) out[art] = k; }
-  for (const art of Object.keys(WORD)) { const k = wordFinden(art, e.mitteilungen, e.protokoll, e.plan); if (k) out[art] = k; }
+  for (const art of ['probenplan', 'ergebniskarte']) nimm(art, w && art in w ? null : planFinden(art, e.plaene, e.plan, e.ordnerName, e.planNamen && { ...e.planNamen, nr: e.projektNr }));
+  for (const art of Object.keys(WORD)) nimm(art, w && art in w ? null : wordFinden(art, e.mitteilungen, e.protokoll, e.plan));
   return out;
 }
 
@@ -415,7 +455,7 @@ function verweisSatz(nr, eine) {
   return '';
 }
 
-const API = { VERSION: 1, ARTEN, PROFILE, erkennen, zusammenstellen, verweisSatz, protokollLesen, bilddokuFinden, planFinden, planName, wordFinden };
+const API = { VERSION: 1, ARTEN, PROFILE, erkennen, zusammenstellen, verweisSatz, protokollLesen, bilddokuFinden, planFinden, planName, wordFinden, wordTermin, zusammenlegen };
 if (typeof module === 'object' && module.exports) module.exports = API;
 root.BerichtAnlagen = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -409,80 +409,193 @@
   }
 
   /** Bilddoku eines Termins: FotoKit 2.7.0 bilddokus[t] → bei Termin 1 ohne bilddokus die gemerkte bilddoku → PDF mit dem
-      Termindatum im Namen (O4). → { dateien: ['Fotos/…'], quelle: 'fotokit'|'name', veraltet } | null */
-  function bilddokuFuer(t, e, A){
-    const fotos = (e && e.fotos) || [], fk = e && e.fk && typeof e.fk === 'object' ? e.fk : null;
+      Termindatum im Namen (O4). t.id 'alle' (ab 1.57.0, B10): die Bilddoku „alle Termine“ (bilddokus.alle), nie nach dem Namen.
+      o.fund (ab 1.57.0, für BerichtKit): zusätzlich der Fund, wie anlagen.js ihn für die Haken braucht (key, veraltet, unklar …).
+      → { dateien: ['Fotos/…'], quelle: 'fotokit'|'name', veraltet[, fund] } | null */
+  function bilddokuFuer(t, e, A, o){
+    const fotos = (e && e.fotos) || [], fk = e && e.fk && typeof e.fk === 'object' ? e.fk : null, mitFund = !!(o && o.fund);
     const da = new Map(fotos.map(f => [key(f.name), f]));
     const vermerk = fk && fk.bilddokus && typeof fk.bilddokus === 'object' && fk.bilddokus[t.id] ? fk.bilddokus[t.id]
       : fk && t.id === 't1' && !fk.bilddokus && fk.bilddoku && (!fk.bilddoku.termin || fk.bilddoku.termin === 't1') ? fk.bilddoku : null;
     if (vermerk){
       const namen = (Array.isArray(vermerk.dateien) ? vermerk.dateien : [vermerk.dateien]).map(text).filter(Boolean).map(base);
       if (namen.length && namen.every(n => da.has(key(n)))){
-        let veraltet = null;
+        let veraltet = null, k = null;
         if (A && typeof A.bilddokuFinden === 'function'){
           const fk2 = { ...fk, bilddoku: vermerk, dokuGeaendert: fk.dokuGeaendertJe && fk.dokuGeaendertJe[t.id] !== undefined ? fk.dokuGeaendertJe[t.id] : fk.bilddokus ? undefined : fk.dokuGeaendert };
-          const k = A.bilddokuFinden(namen.map(n => da.get(key(n))), fk2, e.projektNr || '', []);
+          k = A.bilddokuFinden(namen.map(n => da.get(key(n))), fk2, e.projektNr || '', []);
           veraltet = k ? k.veraltet : null;
         }
-        return { dateien: namen.map(n => 'Fotos/' + nfc(da.get(key(n)).name)), quelle: 'fotokit', veraltet };
+        const dateien = namen.map(n => 'Fotos/' + nfc(da.get(key(n)).name));
+        return mitFund ? { dateien, quelle: 'fotokit', veraltet, fund: k } : { dateien, quelle: 'fotokit', veraltet };
       }
     }
     if (!t.datum) return null;
     const imNamen = fotos.filter(f => BILDDOKU.test(nfc(f.name)) && nfc(f.name).includes('_' + t.datum) && !/alle Termine/i.test(nfc(f.name))).sort((a, b) => nfc(a.name).localeCompare(nfc(b.name), 'de', { numeric: true }));
-    return imNamen.length ? { dateien: imNamen.map(f => 'Fotos/' + nfc(f.name)), quelle: 'name', veraltet: null } : null;
+    if (!imNamen.length) return null;
+    const dateien = imNamen.map(f => 'Fotos/' + nfc(f.name));
+    if (!mitFund) return { dateien, quelle: 'name', veraltet: null };
+    // nach dem Datum im Namen: Stand nicht prüfbar (FotoKit hat zu dieser PDF nichts vermerkt) – wie eine Bilddoku vor FotoKit 1.29
+    const tm = Math.max(...imNamen.map(f => +f.t || 0));
+    return { dateien, quelle: 'name', veraltet: null, fund: { art: 'bilddoku', dateien, t: tm, key: dateien.join('|') + '@' + tm, veraltet: null,
+      grund: 'nach dem Datum im Namen zugeordnet – Stand nicht prüfbar', unvollstaendig: false, nrImDokument: null, nrQuelle: '', details: '' } };
   }
-  /** Plan je Mitteilung nach ihren Terminen (ab 1.56.0, claude/plankit-ortstermine-plan.md 4 PR B, T5, T6, T13; Basti 28.11.2026).
-      Nur, wenn die Mitteilung einen Eintrag mit Terminen hat UND im Projekt mindestens eine Plan-PDF mit Termin-Zusatz liegt (PlanKit 2.7.0
-      schreibt sie erst bei mehreren Ortsterminen) – sonst null und alles wie bis 1.55.0 („noch in keiner Mitteilung“).
-      Gerechnet wird nach dem Tag (T13): Tage der Mitteilung = verschiedene gültige Daten ihrer Termine. Deckt sie alle Tage des Projekts ab
-      und sind es mindestens zwei: zuerst der Plan „alle Termine“, gibt es den nicht, je Tag ein Plan; sonst je Tag ein Plan. Termin 1 nimmt
-      die PDF ohne Zusatz, solange es keine mit seinem Datum gibt (anlagen.js planFinden, wahl). Nie der Plan eines anderen Tages.
-      Gefunden → „aus Termin 20.08. (Nachbeprobung)“; nicht gefunden → gelb „Plan für 20.08. fehlt“; entfernter Termin → gelb wie die
-      Bilddokumentation. Steht der Plan in der festen Liste einer anderen Mitteilung, wird er nicht noch einmal vorgeschlagen; die Zeile sagt
-      gelb „schon mit der 1. Mitteilung übergeben“. Ging „alle Termine“ schon hinaus, gilt je Tag weiter (Basti, #96). */
-  function planJeTermin(m, bez, t, tJe, e, A, festIn){
-    if (!bez || !bez.length || !A || typeof A.planFinden !== 'function' || typeof A.planName !== 'function') return null;
-    const plaene = e.plaene || [], ordner = nfc(e.ordnerName || '');
-    if (!plaene.some(f => { const z = A.planName(f.name, [ordner]); return z && z.termin && (!ordner || z.ordner); })) return null;
-    const erster = t[0].datum, alleTage = [...new Set(t.map(x => x.datum).filter(Boolean))];
-    const zeilen = [], jeTag = new Map();
+  /* ---------- Wahl je Mitteilung (ab 1.57.0, claude/berichtkit-ortstermine-plan.md 4.4, B9, B10) ----------
+     Reine Funktionen, mit denen die Projektzentrale (anlagenListen) und BerichtKit (Stufe 4, dieselbe Datei byte-gleich) die Anlagen einer
+     Mitteilung gleich rechnen: Prüfberichte je Auftrag, Bilddokumentation je Termin, Plan/Ergebniskarte je Tag, Anlage Probenahme je Tag.
+     l = liste(), m = eine ihrer Mitteilungen, e wie bei anlagenListen (dazu für die Anlage Probenahme e.mitteilungen [{name, t}] in
+     „Mitteilungen“, e.protokoll, e.plan), A = anlagen.js. o.fund: je Zeile zusätzlich der Fund (anlagen.js) für BerichtKits Haken. */
+  /** Gemeinsamer Rahmen einer Liste (Termine, feste Listen, Aufträge je Mitteilung) */
+  function rahmen(l, e){
+    e = e || {};
+    const ms = (l && l.mitteilungen) || [], t = termine(e.pj), tJe = new Map(t.map(x => [x.id, x]));
+    const festJe = new Map(ms.map(m => [m.schluessel, new Set(festeDateien(m).map(key))]));
+    const inFestAnderer = (m, p) => ms.some(x => x !== m && festJe.get(x.schluessel).has(key(p)));
+    const lage = e.lage || null, vonJe = new Map(ms.map(m => [m.schluessel, auftraegeVon(m, lage)]));
+    const nrn = ids => ids.map(id => (lage.auftrag(id) || { nr: nummerA(id) }).nr);
+    const mitAuftrag = (id, ohne) => ms.filter(x => x !== ohne && vonJe.get(x.schluessel).ids.has(id));
+    const festIn = m => p => ms.filter(x => x !== m && festJe.get(x.schluessel).has(key(p))).map(x => x.nr);
+    return { e, ms, t, tJe, festJe, inFestAnderer, lage, vonJe, nrn, mitAuftrag, festIn };
+  }
+  const bezVon = m => m && m.eintrag && Array.isArray(m.eintrag.termine) ? m.eintrag.termine.map(text) : null;
+  /** Prüfberichte einer (nicht übergebenen) Mitteilung aus dem Bezug: ohne Lage „noch in keiner Mitteilung“ (= in keiner festen Liste einer
+      anderen); mit Lage (ab 1.55.0, P5, P6) nach den Aufträgen ihrer Proben, bei unbekanntem Auftrag mit dem Grund (hinweis). → Zeilen */
+  function pruefberichteFuer(m, l, e, r){
+    r = r || rahmen(l, e); e = r.e;
+    const zeilen = [], { lage, vonJe, inFestAnderer, nrn, mitAuftrag } = r;
+    for (const f of (e.labor || []).slice().sort((a, b) => nfc(a.name).localeCompare(nfc(b.name), 'de', { numeric: true }))){
+      const p = 'Laborergebnisse/' + nfc(f.name);
+      if (!lage){ if (!inFestAnderer(m, p)) zeilen.push({ art: 'pruefbericht', titel: 'Prüfbericht', dateien: [p], herkunft: 'frei', herkunftText: 'noch in keiner Mitteilung' }); continue; }
+      // ab 1.55.0 (P5, P6): nach den Aufträgen seiner Proben – nur, wenn die Übernahme passt; sonst wie bisher mit dem Grund
+      const info = lage.pdf(f.name);
+      const eigene = vonJe.get(m.schluessel), hier = info.auftraege ? info.auftraege.filter(id => eigene.ids.has(id)) : [];
+      // Steht er in der festen Liste einer anderen (übergebenen) Mitteilung, bleibt er dort – außer er enthält auch Proben eines Auftrags
+      // DIESER Mitteilung (P6, Bericht über beide Runden; Codex-Review #95): dann auch hier, „auch in der 1. Mitteilung“ kommt von selbst
+      if (inFestAnderer(m, p) && !hier.length) continue;
+      if (!info.auftraege){ zeilen.push({ art: 'pruefbericht', titel: 'Prüfbericht', dateien: [p], herkunft: 'frei', herkunftText: 'noch in keiner Mitteilung', hinweis: `Auftrag unbekannt: ${info.grund}` }); continue; }
+      if (hier.length){
+        // weitere Aufträge des Berichts, die in keiner offenen anderen Mitteilung stehen (dort käme „auch in der …“ von selbst)
+        const extra = info.auftraege.filter(id => !eigene.ids.has(id) && !mitAuftrag(id, m).some(x => !x.fest)).map(id => {
+          const fest = mitAuftrag(id, m).filter(x => x.fest), nr = nrn([id])[0];
+          return `Auftrag ${nr}${fest.length ? ` (${fest.map(x => x.nr + '.').join(', ')} Mitteilung schon übergeben)` : ' (keiner Mitteilung zugeordnet)'}`;
+        });
+        zeilen.push({ art: 'pruefbericht', titel: 'Prüfbericht', dateien: [p], herkunft: 'auftrag', herkunftText: `aus ${auftragWort(nrn(hier))}`, auftraege: info.auftraege,
+          ...(extra.length ? { hinweis: `enthält auch Proben aus ${extra.join(', ')}` } : {}) });
+      } else if (info.auftraege.every(id => !mitAuftrag(id, null).length))
+        zeilen.push({ art: 'pruefbericht', titel: 'Prüfbericht', dateien: [p], herkunft: 'frei', herkunftText: `noch in keiner Mitteilung · ${auftragWort(nrn(info.auftraege))} keiner Mitteilung zugeordnet`, auftraege: info.auftraege });
+      // sonst gehört er laut Auftrag zu einer anderen Mitteilung – nicht vorgeschlagen
+    }
+    return zeilen;
+  }
+  /** Tage einer Mitteilung und ob sie alle Tage des Projekts (mindestens zwei) abdeckt (T13: gerechnet wird nach dem Tag) */
+  function tageVon(bez, r){
+    const tage = [...new Set(bez.map(id => (r.tJe.get(id) || {}).datum).filter(Boolean))].sort(), alleTage = [...new Set(r.t.map(x => x.datum).filter(Boolean))];
+    return { tage, ueberAlle: tage.length >= 2 && alleTage.every(d => tage.includes(d)) };
+  }
+  /** Bilddokumentation einer Mitteilung: mit Ortsterminen je Termin (bilddokuFuer); deckt sie alle Tage ab (mindestens zwei), zuerst die
+      Bilddoku „alle Termine“ (B10, ab 1.57.0) – ging die schon mit einer anderen Mitteilung hinaus, je Termin. Ohne Ortstermine (Bestand)
+      die Bilddoku-PDFs nach Namen, die in keiner festen Liste einer anderen stehen. → Zeilen (fehlt = gelb, ohne Datei) */
+  function bilddokuJeMitteilung(m, l, e, A, o, r){
+    r = r || rahmen(l, e); e = r.e;
+    const zeilen = [], bez = bezVon(m), mitFund = !!(o && o.fund), { tJe, inFestAnderer } = r;
+    const fundVon = b => mitFund ? { fund: b ? b.fund || null : null } : {};
+    if (bez){
+      const { tage, ueberAlle } = tageVon(bez, r);
+      if (ueberAlle){
+        const b = bilddokuFuer({ id: 'alle', datum: '', bezeichnung: '' }, e, A, o);
+        if (b && !b.dateien.some(p => inFestAnderer(m, p))){
+          for (const id of bez) if (!tJe.has(id)) zeilen.push({ art: 'bilddoku', titel: 'Bilddokumentation', dateien: [], herkunft: 'termin', herkunftText: `aus Termin ${id} (entfernt)`, fehlt: true, termin: id, grund: `Termin ${id} gibt es nicht mehr`, ...fundVon(null) });
+          zeilen.push({ art: 'bilddoku', titel: 'Bilddokumentation', dateien: b.dateien, herkunft: 'termin', herkunftText: `aus allen Ortsterminen (${tage.map(de).join(' · ')})${b.quelle === 'name' ? ' (Datum im Namen)' : ''}`,
+            veraltet: b.veraltet, termin: bez.filter(id => tJe.has(id) && tJe.get(id).datum).join(','), ...fundVon(b) });
+          return zeilen;
+        }
+      }
+      for (const id of bez){
+        const tt = tJe.get(id) || { id, datum: '', bezeichnung: '', entfernt: true };
+        const b = tt.entfernt ? null : bilddokuFuer(tt, e, A, o);
+        if (b && !b.dateien.some(p => inFestAnderer(m, p))) zeilen.push({ art: 'bilddoku', titel: 'Bilddokumentation', dateien: b.dateien, herkunft: 'termin', herkunftText: `aus Termin ${terminText(tt, true)}${b.quelle === 'name' ? ' (Datum im Namen)' : ''}`, veraltet: b.veraltet, termin: id, ...fundVon(b) });
+        else zeilen.push({ art: 'bilddoku', titel: 'Bilddokumentation', dateien: [], herkunft: 'termin', herkunftText: `aus Termin ${terminText(tt, true)}`, fehlt: true, termin: id,
+          grund: tt.entfernt ? `Termin ${id} gibt es nicht mehr` : b ? `für den ${de(tt.datum)} schon in einer anderen Mitteilung` : `fehlt für den ${tt.datum ? de(tt.datum) : id}`, ...fundVon(null) });
+      }
+      return zeilen;
+    }
+    for (const f of (e.fotos || []).filter(f => BILDDOKU.test(nfc(f.name))).sort((a, b) => nfc(a.name).localeCompare(nfc(b.name), 'de', { numeric: true }))){
+      const p = 'Fotos/' + nfc(f.name);
+      if (!inFestAnderer(m, p)) zeilen.push({ art: 'bilddoku', titel: 'Bilddokumentation', dateien: [p], herkunft: 'frei', herkunftText: 'noch in keiner Mitteilung' });
+    }
+    return zeilen;
+  }
+  /** Gemeinsame Regel je Tag (Plan, Ergebniskarte, Anlage Probenahme): Tage der Mitteilung = verschiedene gültige Daten ihrer Termine. Deckt sie
+      alle Tage des Projekts ab (mindestens zwei): zuerst die Fassung „alle Termine“ – ging sie schon mit einer anderen Mitteilung hinaus, je Tag
+      weiter (Basti, #96); sonst je Tag. Termin 1 nimmt die Datei ohne Zusatz, solange es keine mit seinem Datum gibt (finde mit wahl). Nie die
+      eines anderen Tages. finde(wahl) → Fund | null; wort: „Plan“, „Ergebniskarte“, „Anlage Probenahme“. */
+  function jeTag(m, bez, r, finde, art, titel, wort, o){
+    const mitFund = !!(o && o.fund), fundVon = k => mitFund ? { fund: k || null } : {};
+    const { t, tJe } = r, festIn = r.festIn(m), erster = t[0].datum;
+    const zeilen = [], jeTag_ = new Map();
     for (const id of bez){
       const tt = tJe.get(id);
-      if (!tt){ zeilen.push({ art: 'probenplan', titel: 'Probenplan', dateien: [], herkunft: 'termin', herkunftText: `aus Termin ${id} (entfernt)`, fehlt: true, termin: id, planFuer: `${id} (entfernt)`, grund: `Termin ${id} gibt es nicht mehr` }); continue; }
-      if (!tt.datum){ zeilen.push({ art: 'probenplan', titel: 'Probenplan', dateien: [], herkunft: 'termin', herkunftText: `aus Termin ${terminText(tt, true)}`, fehlt: true, termin: id, planFuer: id, grund: `Plan für ${id} fehlt – Termin ohne Datum` }); continue; }
-      if (!jeTag.has(tt.datum)) jeTag.set(tt.datum, []);
-      jeTag.get(tt.datum).push(tt);
+      if (!tt){ zeilen.push({ art, titel, dateien: [], herkunft: 'termin', herkunftText: `aus Termin ${id} (entfernt)`, fehlt: true, termin: id, planFuer: `${id} (entfernt)`, grund: `Termin ${id} gibt es nicht mehr`, ...fundVon(null) }); continue; }
+      if (!tt.datum){ zeilen.push({ art, titel, dateien: [], herkunft: 'termin', herkunftText: `aus Termin ${terminText(tt, true)}`, fehlt: true, termin: id, planFuer: id, grund: `${wort} für ${id} fehlt – Termin ohne Datum`, ...fundVon(null) }); continue; }
+      if (!jeTag_.has(tt.datum)) jeTag_.set(tt.datum, []);
+      jeTag_.get(tt.datum).push(tt);
     }
-    const tage = [...jeTag.keys()].sort();
-    const finde = wahl => A.planFinden('probenplan', plaene, e.plan || null, e.ordnerName || '', undefined, wahl);
+    const { tage, ueberAlle } = tageVon(bez.filter(id => tJe.has(id)), r);
     // Eigene Plan-PDFs, deren Termin im Namen nicht lesbar ist (anlagen.js ausgelassen), nennt die Zeile gelb – nie still zugeordnet (Review)
     let ausgelassen = [];
-    const zeile = (plan, herkunftText, termin, planFuer) => {
-      if (plan && plan.ausgelassen) ausgelassen = plan.ausgelassen;
-      if (!plan) return { art: 'probenplan', titel: 'Probenplan', dateien: [], herkunft: 'termin', herkunftText, fehlt: true, termin, planFuer, grund: `Plan für ${planFuer} fehlt` };
+    const zeile = (k, herkunftText, termin, planFuer) => {
+      if (k && k.ausgelassen) ausgelassen = k.ausgelassen;
+      if (!k) return { art, titel, dateien: [], herkunft: 'termin', herkunftText, fehlt: true, termin, planFuer, grund: `${wort} für ${planFuer} fehlt`, ...fundVon(null) };
       // schon in der festen Liste einer anderen Mitteilung: nicht noch einmal vorschlagen, aber sagen (wie die Bilddoku, Basti #96) –
       // ohne planFuer, die Kachel meldet dafür kein „fehlt“
-      const nrn = [...new Set(plan.dateien.flatMap(festIn))].sort((a, b) => a - b);
-      if (nrn.length) return { art: 'probenplan', titel: 'Probenplan', dateien: [], herkunft: 'termin', herkunftText, fehlt: true, termin, schonUebergeben: true,
-        grund: `für ${planFuer === 'alle Termine' ? 'alle Termine' : 'den ' + planFuer} schon mit der ${nrn.map(n => n + '.').join(', ')} Mitteilung übergeben` };
-      return { art: 'probenplan', titel: 'Probenplan', dateien: plan.dateien, herkunft: 'termin', herkunftText, veraltet: plan.veraltet, termin, planFuer };
+      const nrn = [...new Set(k.dateien.flatMap(festIn))].sort((a, b) => a - b);
+      if (nrn.length) return { art, titel, dateien: [], herkunft: 'termin', herkunftText, fehlt: true, termin, schonUebergeben: true,
+        grund: `für ${planFuer === 'alle Termine' ? 'alle Termine' : 'den ' + planFuer} schon mit der ${nrn.map(n => n + '.').join(', ')} Mitteilung übergeben`, ...fundVon(null) };
+      return { art, titel, dateien: k.dateien, herkunft: 'termin', herkunftText, veraltet: k.veraltet, termin, planFuer, ...fundVon(k) };
     };
     const fertig = () => {
       if (!ausgelassen.length){ const k = finde(undefined); if (k && k.ausgelassen) ausgelassen = k.ausgelassen; }
-      const z = zeilen.find(x => x.art === 'probenplan');
+      const z = zeilen.find(x => x.art === art);
       if (ausgelassen.length && z) z.warnung = `nicht zugeordnet: ${ausgelassen.map(n => `„${n}“`).join(', ')} – Termin im Namen nicht lesbar, in PlanKit neu exportieren`;
       return zeilen;
     };
-    if (tage.length >= 2 && alleTage.every(d => jeTag.has(d))){
+    if (ueberAlle){
       const alle = finde({ termin: 'alle' });
       // „alle Termine“ zuerst – ging er schon mit einer anderen Mitteilung hinaus, nicht noch einmal, sondern je Tag weiter (Basti #96)
       if (alle && !alle.dateien.some(p => festIn(p).length)){ zeilen.push(zeile(alle, `aus allen Ortsterminen (${tage.map(de).join(' · ')})`, bez.filter(id => tJe.has(id) && tJe.get(id).datum).join(','), 'alle Termine')); return fertig(); }
     }
     for (const d of tage){
-      const ts = jeTag.get(d), namen = ts.map(x => x.bezeichnung).filter(Boolean);
+      const ts = jeTag_.get(d), namen = ts.map(x => x.bezeichnung).filter(Boolean);
       zeilen.push(zeile(finde({ termin: d, ersterTermin: d === erster }), `aus Termin ${de(d)}${namen.length ? ` (${namen.join(' · ')})` : ''}`, ts.map(x => x.id).join(','), de(d)));
     }
     return fertig();
+  }
+  /** Plan bzw. Ergebniskarte (o.art, Standard 'probenplan') einer Mitteilung nach ihren Terminen (ab 1.56.0, claude/plankit-ortstermine-plan.md
+      4 PR B, T5, T6, T13; Basti 28.11.2026). Nur, wenn die Mitteilung einen Eintrag mit Terminen hat UND im Projekt mindestens eine Plan-PDF mit
+      Termin-Zusatz liegt (PlanKit 2.7.0 schreibt sie erst bei mehreren Ortsterminen) – sonst null und alles wie bis 1.55.0 („noch in keiner
+      Mitteilung“). Regel je Tag siehe jeTag. Gefunden → „aus Termin 20.08. (Nachbeprobung)“; nicht gefunden → gelb „Plan für 20.08. fehlt“;
+      entfernter Termin → gelb wie die Bilddokumentation. Steht der Plan in der festen Liste einer anderen Mitteilung, wird er nicht noch einmal
+      vorgeschlagen; die Zeile sagt gelb „schon mit der 1. Mitteilung übergeben“. */
+  function planJeMitteilung(m, l, e, A, o, r){
+    r = r || rahmen(l, e); e = r.e;
+    const art = (o && o.art) || 'probenplan', bez = bezVon(m);
+    if (!bez || !bez.length || !A || typeof A.planFinden !== 'function' || typeof A.planName !== 'function') return null;
+    const plaene = e.plaene || [], ordner = nfc(e.ordnerName || '');
+    if (!plaene.some(f => { const z = A.planName(f.name, [ordner]); return z && z.termin && (!ordner || z.ordner); })) return null;
+    const finde = wahl => A.planFinden(art, plaene, e.plan || null, e.ordnerName || '', undefined, wahl);
+    return jeTag(m, bez, r, finde, art, art === 'ergebniskarte' ? 'Ergebniskarte' : 'Probenplan', art === 'ergebniskarte' ? 'Ergebniskarte' : 'Plan', o);
+  }
+  /** Anlage Probenahme aus PlanKit (ab 1.57.0, B10) je Tag wie der Plan – nur, wenn die Mitteilung Termine hat und in „Mitteilungen“
+      (e.mitteilungen) eine Anlage mit Termin-Teil liegt (PlanKit 2.7.0 schreibt ihn erst bei mehreren Ortsterminen); sonst null (BerichtKit
+      dann wie bisher: die neueste). Die Projektzentrale schlägt die Anlage Probenahme selbst nicht vor (in BerichtKit nur angehakt). */
+  function wordJeMitteilung(m, l, e, A, o, r){
+    r = r || rahmen(l, e); e = r.e;
+    const bez = bezVon(m);
+    if (!bez || !bez.length || !A || typeof A.wordFinden !== 'function' || typeof A.wordTermin !== 'function') return null;
+    const liste = e.mitteilungen || [];
+    if (!liste.some(f => A.wordTermin(f.name))) return null;
+    const finde = wahl => A.wordFinden('probenahme', liste, e.protokoll || null, e.plan || null, wahl);
+    return jeTag(m, bez, r, finde, 'probenahme', titelVon(A, 'probenahme'), 'Anlage Probenahme', o);
   }
   /** Neuester Eintrag aus _BerichtKit.json → berichte[] zur Word-Datei der Mitteilung. */
   function berichtEintrag(m, bk){
@@ -500,14 +613,9 @@
       → Map schluessel → { zeilen: [{ nr, art, titel, dateien, herkunft, herkunftText, fehlt, grund, veraltet, termin, auch }],
                            weg: [Pfade, von Hand entfernt], fest, quelle: 'buero'|'berichtkit'|'bezug', bk: Eintrag | null } */
   function anlagenListen(l, e, A){
-    e = e || {};
-    const ms = (l && l.mitteilungen) || [], t = termine(e.pj), tJe = new Map(t.map(x => [x.id, x]));
+    const r = rahmen(l, e); e = r.e;
+    const { ms, festJe, lage, vonJe, nrn } = r;
     const vorhanden = e.vorhanden instanceof Set ? e.vorhanden : null;
-    const festJe = new Map(ms.map(m => [m.schluessel, new Set(festeDateien(m).map(key))]));
-    const inFestAnderer = (m, p) => ms.some(x => x !== m && festJe.get(x.schluessel).has(key(p)));
-    const lage = e.lage || null, vonJe = new Map(ms.map(m => [m.schluessel, auftraegeVon(m, lage)]));
-    const nrn = ids => ids.map(id => (lage.auftrag(id) || { nr: nummerA(id) }).nr);
-    const mitAuftrag = (id, ohne) => ms.filter(x => x !== ohne && vonJe.get(x.schluessel).ids.has(id));
     const out = new Map();
     for (const m of ms){
       if (m.fest){
@@ -564,50 +672,17 @@
         }
       }
       if (quelle === 'bezug'){
-        // eigener Vorschlag aus dem Bezug: Prüfberichte und Plan „noch in keiner Mitteilung“ (keiner festen Liste), Bilddoku je Termin
-        for (const f of (e.labor || []).slice().sort((a, b) => nfc(a.name).localeCompare(nfc(b.name), 'de', { numeric: true }))){
-          const p = 'Laborergebnisse/' + nfc(f.name);
-          if (!lage){ if (!inFestAnderer(m, p)) zeilen.push({ art: 'pruefbericht', titel: 'Prüfbericht', dateien: [p], herkunft: 'frei', herkunftText: 'noch in keiner Mitteilung' }); continue; }
-          // ab 1.55.0 (P5, P6): nach den Aufträgen seiner Proben – nur, wenn die Übernahme passt; sonst wie bisher mit dem Grund
-          const info = lage.pdf(f.name);
-          const eigene = vonJe.get(m.schluessel), hier = info.auftraege ? info.auftraege.filter(id => eigene.ids.has(id)) : [];
-          // Steht er in der festen Liste einer anderen (übergebenen) Mitteilung, bleibt er dort – außer er enthält auch Proben eines Auftrags
-          // DIESER Mitteilung (P6, Bericht über beide Runden; Codex-Review #95): dann auch hier, „auch in der 1. Mitteilung“ kommt von selbst
-          if (inFestAnderer(m, p) && !hier.length) continue;
-          if (!info.auftraege){ zeilen.push({ art: 'pruefbericht', titel: 'Prüfbericht', dateien: [p], herkunft: 'frei', herkunftText: 'noch in keiner Mitteilung', hinweis: `Auftrag unbekannt: ${info.grund}` }); continue; }
-          if (hier.length){
-            // weitere Aufträge des Berichts, die in keiner offenen anderen Mitteilung stehen (dort käme „auch in der …“ von selbst)
-            const extra = info.auftraege.filter(id => !eigene.ids.has(id) && !mitAuftrag(id, m).some(x => !x.fest)).map(id => {
-              const fest = mitAuftrag(id, m).filter(x => x.fest), nr = nrn([id])[0];
-              return `Auftrag ${nr}${fest.length ? ` (${fest.map(x => x.nr + '.').join(', ')} Mitteilung schon übergeben)` : ' (keiner Mitteilung zugeordnet)'}`;
-            });
-            zeilen.push({ art: 'pruefbericht', titel: 'Prüfbericht', dateien: [p], herkunft: 'auftrag', herkunftText: `aus ${auftragWort(nrn(hier))}`, auftraege: info.auftraege,
-              ...(extra.length ? { hinweis: `enthält auch Proben aus ${extra.join(', ')}` } : {}) });
-          } else if (info.auftraege.every(id => !mitAuftrag(id, null).length))
-            zeilen.push({ art: 'pruefbericht', titel: 'Prüfbericht', dateien: [p], herkunft: 'frei', herkunftText: `noch in keiner Mitteilung · ${auftragWort(nrn(info.auftraege))} keiner Mitteilung zugeordnet`, auftraege: info.auftraege });
-          // sonst gehört er laut Auftrag zu einer anderen Mitteilung – nicht vorgeschlagen
-        }
-        const bez = m.eintrag && Array.isArray(m.eintrag.termine) ? m.eintrag.termine.map(text) : null;
-        if (bez) for (const id of bez){
-          const tt = tJe.get(id) || { id, datum: '', bezeichnung: '', entfernt: true };
-          const b = tt.entfernt ? null : bilddokuFuer(tt, e, A);
-          if (b && !b.dateien.some(p => inFestAnderer(m, p))) zeilen.push({ art: 'bilddoku', titel: 'Bilddokumentation', dateien: b.dateien, herkunft: 'termin', herkunftText: `aus Termin ${terminText(tt, true)}${b.quelle === 'name' ? ' (Datum im Namen)' : ''}`, veraltet: b.veraltet, termin: id });
-          else zeilen.push({ art: 'bilddoku', titel: 'Bilddokumentation', dateien: [], herkunft: 'termin', herkunftText: `aus Termin ${terminText(tt, true)}`, fehlt: true, termin: id,
-            grund: tt.entfernt ? `Termin ${id} gibt es nicht mehr` : b ? `für den ${de(tt.datum)} schon in einer anderen Mitteilung` : `fehlt für den ${tt.datum ? de(tt.datum) : id}` });
-        } else {
-          for (const f of (e.fotos || []).filter(f => BILDDOKU.test(nfc(f.name))).sort((a, b) => nfc(a.name).localeCompare(nfc(b.name), 'de', { numeric: true }))){
-            const p = 'Fotos/' + nfc(f.name);
-            if (!inFestAnderer(m, p)) zeilen.push({ art: 'bilddoku', titel: 'Bilddokumentation', dateien: [p], herkunft: 'frei', herkunftText: 'noch in keiner Mitteilung' });
-          }
-        }
-        const jeTermin = planJeTermin(m, bez, t, tJe, e, A, p => ms.filter(x => x !== m && festJe.get(x.schluessel).has(key(p))).map(x => x.nr));
+        // eigener Vorschlag aus dem Bezug: Prüfberichte je Auftrag, Bilddoku je Termin, Plan je Tag (ab 1.57.0 je eine reine Funktion – BerichtKit
+        // rechnet mit denselben)
+        zeilen.push(...pruefberichteFuer(m, l, e, r), ...bilddokuJeMitteilung(m, l, e, A, null, r));
+        const bez = bezVon(m), jeTermin = planJeMitteilung(m, l, e, A, null, r);
         if (jeTermin) zeilen.push(...jeTermin);
         else {
           const plan = A && typeof A.planFinden === 'function' ? A.planFinden('probenplan', e.plaene || [], e.plan || null, e.ordnerName || '') : null;
           // ab 1.56.0 (Review): Pläne für mehrere Ortstermine, aber diese Mitteilung hat keine Termine (Bestand, termine: []) – nie still einen nehmen
           if (plan && plan.terminUnklar) zeilen.push({ art: 'probenplan', titel: 'Probenplan', dateien: [], herkunft: 'frei', herkunftText: 'noch in keiner Mitteilung', fehlt: true,
             grund: `Pläne für mehrere Ortstermine – ${bez ? 'zuerst die Ortstermine dieser Mitteilung zuordnen' : 'zuerst oben den Bezug zuordnen'}` });
-          else if (plan && !plan.dateien.some(p => inFestAnderer(m, p))) zeilen.push({ art: 'probenplan', titel: 'Probenplan', dateien: plan.dateien, herkunft: 'frei', herkunftText: 'noch in keiner Mitteilung', veraltet: plan.veraltet });
+          else if (plan && !plan.dateien.some(p => r.inFestAnderer(m, p))) zeilen.push({ art: 'probenplan', titel: 'Probenplan', dateien: plan.dateien, herkunft: 'frei', herkunftText: 'noch in keiner Mitteilung', veraltet: plan.veraltet });
         }
       }
       // von Hand: weg / dazu (M16 – bleiben, auch wenn sich der Bezug ändert)
@@ -660,7 +735,7 @@
     let fotos;
     const bez = !m.fest && m.eintrag && Array.isArray(m.eintrag.termine) ? m.eintrag.termine.map(text) : null;
     if (bez && bez.length){
-      const fehlt = bez.filter(id => !z.some(x => x.art === 'bilddoku' && x.termin === id && x.dateien.length && !x.fehlt));
+      const fehlt = bez.filter(id => !z.some(x => x.art === 'bilddoku' && text(x.termin).split(',').includes(id) && x.dateien.length && !x.fehlt));   // ab 1.57.0 auch „alle Termine“ (t1,t2)
       const tt = id => tJe.has(id) ? terminText({ ...tJe.get(id), bezeichnung: '' }, true) : `${id} (entfernt)`;
       fotos = fehlt.length ? { text: `Bilddoku für ${fehlt.map(tt).join(' · ')} fehlt`, luecke: true } : { text: `Bilddoku für ${bez.map(tt).join(' · ')} da`, luecke: false };
       if (!fehlt.length && z.some(x => x.art === 'bilddoku' && x.veraltet === true)) fotos = { text: fotos.text + ' · veraltet', luecke: true };
@@ -718,6 +793,7 @@
 
   const api = Object.freeze({ MITTEILUNG, nrAusName, eintraege, zaehler, naechsteKennung, zaehlerNach, naechsteNr, bereinigt, termine, terminText,
     liste, zustandText, entfernbar, vorwahl, ende, grenze, vorwahlTermine, artVon, nummerieren, sortiert, bilddokuFuer, berichtEintrag, anlagenListen, pfade, vergleich,
+    pruefberichteFuer, bilddokuJeMitteilung, planJeMitteilung, wordJeMitteilung,
     kachelTexte, angebot, tag, nummer, ergebnisAuszug, auftragsLage, auftraegeVon, frei, freiText, auftragText, vorwahlAuftraege, GRUND });
   root.Mitteilungen = api;
   if (typeof module !== 'undefined') module.exports = api;
