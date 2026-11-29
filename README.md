@@ -2,7 +2,17 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.58.0** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.59.0** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.59.0 · 29.11.2026 – Rechnung „später“ (BüroKit 1.12.0)
+
+Plan `claude/buerokit-rechnung-spaeter-plan.md` (3.3; B1, B10), Spektron-Projekt. Zusammen mit BüroKit 1.12.0 (gleichnamiger Zweig `rechnung-spaeter`).
+- **`buero-aufgaben.js`** byte-gleich aus BüroKit 1.12.0: Rechnungs-Haken „nein“ mit `spaeter: true` (kommt mit der nächsten Mitteilung), Rechnungs-Haken mit `mit` (mit der Rechnung einer anderen Übergabe abgehakt); `zustand()` liefert `rechnungSpaeter`. Kein neues Format, keine neue Haken-Art.
+- **`bueroFakten`:** `rechnungOffen` zählt Später-Aufgaben nicht mehr; neu `rechnungSpaeter` (Tag der neuesten Vormerkung) und `rechnungSpaeterVon` – nur, wenn es eine gibt.
+- **`stufen.js` Stufe Abrechnung:** versandt + `rechnungSpaeter` → wartet, „Rechnung später – kommt mit der nächsten Mitteilung (vorgemerkt TT.MM., Kürzel)“, Aktion BüroKit – geprüft nach „Rechnung beim Büro“ und **vor** „Abgerechnet“. Damit: Liste „Versandt · Rechnung beim Büro“, Projekt nicht „fertig“. Ohne das Feld byte-gleiches Ergebnis (Test gegen gespeichertes Ergebnis von 1.58.0).
+- **Büro-Karte:** „Gutachten versandt … · Rechnung später (kommt mit der nächsten Mitteilung), vorgemerkt … (Kürzel)“; mit der späteren Rechnung abgehakt: „abgerechnet … mit der 2. Mitteilung“.
+- Unverändert: `mitteilungen.js`, `durchlauf.js`, `project-store.js`, `ortstermine.js`, `anlagen.js`, `_Projekt.json`. Mitteilungs-Ebene rechnet je Mitteilung über `bueroFakten` – automatisch richtig.
+- Tests: `tests/stufen.cjs` (später vor „Abgerechnet“, ohne Feld wie 1.58.0), neu `tests/rechnung-spaeter-browser.cjs` (Kachel, Büro-Karte, nicht „fertig“; Projekt ohne „später“ unverändert). Version 1.59.0, `sw.js` v57.
 
 ## Neu in 1.58.0 · 29.11.2026 – Rückstellproben beim Labor (LagerKit 0.3.0)
 
