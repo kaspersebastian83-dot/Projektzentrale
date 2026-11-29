@@ -2,7 +2,12 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.57.0** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.58.0** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.58.0 · 29.11.2026 – Rückstellproben beim Labor (LagerKit 0.3.0)
+
+- Die Zeile „Rückstellproben im Lager: …“ (gelesen aus `_LagerKit/Index.json`) kennt das neue Feld `labor` je Probe (LagerKit 0.3.0 „Ans Labor geben“): Proben, die ganz ans Labor gegeben und in LabelKit übernommen sind (`labor.imRegal === false`), zählen nicht als „im Lager“ und nicht als fällig – angehängt „· 1 beim Labor“. Proben, die noch ans Labor sollen oder als Rest auf den Bericht warten (`labor.haelt`), bleiben im Lager, zählen aber nie als fällig. Ohne `labor` im Index genau wie 1.57.0.
+- Plan: Projekt-Doc `claude/lagerkit-0.3.0-plan.md` (PR C). Test: `tests/anlage-browser.cjs`. Version 1.58.0, `sw.js` v56.
 
 ## Neu in 1.57.0 · 28.11.2026 – Wahl je Mitteilung als gemeinsame Bausteine (BerichtKit Stufe 4, PR A)
 

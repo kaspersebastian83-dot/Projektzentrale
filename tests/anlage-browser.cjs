@@ -175,6 +175,21 @@ const daten = {
   await page.locator('.proj').filter({hasText:special}).click(); await page.locator('#anlPlan').waitFor({ state: 'attached' });
   await page.waitForTimeout(300);
   assert.equal(await page.locator('#lagerStand').isHidden(), true, 'ohne Eintrag in der Übersicht keine Zeile');
+  // 1.58.0 (LagerKit 0.3.0): ganz beim Labor zählt nicht als im Lager, „hält“ (soll ans Labor / Rest wartet) nie als fällig
+  await page.evaluate(async () => {
+    const lk = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner')).getDirectoryHandle('_LagerKit');
+    const w = await (await lk.getFileHandle('Index.json')).createWritable();
+    await w.write(JSON.stringify({ format: 'spektron-lagerkit-index', version: 1, projekte: [{ id: '26.0142 Teststadt', proben: [
+      { id: 'a', nr: 1, bis: '2020-01-31' }, { id: 'b', nr: 2, bis: '2099-02-28' }, { id: 'c', nr: 3, bis: '2020-01-31', entsorgt: { wer: 'Dr. Ka', am: '2020-02-01' } },
+      { id: 'd', nr: 4, bis: '2020-01-31', labor: { art: 'ganz', stand: 'labor', probe: 'P14', auftrag: 'a2', projekt: '', imRegal: false, haelt: false, wartet: false } },
+      { id: 'e', nr: 5, bis: '2020-01-31', labor: { art: 'teil', stand: 'labor', probe: 'P15', auftrag: 'a2', projekt: '', imRegal: true, haelt: true, wartet: true } },
+      { id: 'f', nr: 6, bis: '2020-01-31', labor: { art: 'teil', stand: 'storniert', probe: 'P16', auftrag: '', projekt: '', imRegal: true, haelt: false, wartet: false } }] }] }));
+    await w.close();
+  });
+  await page.locator('.proj').filter({hasText:special}).click(); await page.locator('#anlPlan').waitFor({ state: 'attached' });
+  await page.locator('.proj[data-name="26.0142 Teststadt"]').click(); await page.locator('#anlPn98').waitFor();
+  await page.waitForFunction(() => /beim Labor/.test(document.getElementById('lagerStand').textContent));
+  assert.equal((await page.locator('#lagerStand').textContent()).trim(), 'Rückstellproben im Lager: 4 · 1 beim Labor · 2 fällig · nächste fällig 28.02.2099', 'beim Labor nicht im Lager, „wartet“ nicht fällig');
   await page.locator('.proj[data-name="26.0142 Teststadt"]').click(); await page.locator('#anlPn98').waitFor();
   const status = await page.locator('#anl').textContent();
   assert.match(status, /1 PN 98-Protokoll · 1 Brandgeruch-Probe/);
