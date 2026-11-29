@@ -1073,9 +1073,10 @@ const ANLAGE = (() => {
    ===================================================================================================== */
 
 /* ---------- version ---------- */
-const APP_VERSION = '1.57.0';
-const APP_DATE = '2026-11-28';
+const APP_VERSION = '1.58.0';
+const APP_DATE = '2026-11-29';
 const CHANGELOG = [
+  ['1.58.0', '29.11.2026', 'Rückstellproben beim Labor (LagerKit 0.3.0 „Ans Labor geben“): Die Zeile „Rückstellproben im Lager …“ zählt Proben, die ganz ans Labor gegeben und in LabelKit übernommen sind, nicht mehr als „im Lager“ und nicht als fällig, sondern hängt „· 1 beim Labor“ an. Was noch ans Labor soll oder als Rest auf den Bericht wartet, bleibt im Lager, zählt aber nie als fällig. Ohne solche Proben unverändert.'],
   ['1.57.0', '28.11.2026', 'Mehrere Mitteilungen – gleiche Rechnung wie BerichtKit 1.28.0: Welche Prüfberichte, welche Bilddokumentation und welcher Plan zu einer Mitteilung gehören, rechnet die Projektzentrale jetzt mit denselben Bausteinen wie BerichtKit – beide Apps zeigen dieselbe Liste. Neu: Umfasst eine Mitteilung alle Ortstermine (mindestens zwei), schlägt die Büro-Karte zuerst die Bilddokumentation „alle Termine“ aus FotoKit vor – wie beim Plan; ging die schon mit einer anderen Mitteilung hinaus, je Termin eine. Ebenso wählt BerichtKit die Anlage Probenahme aus PlanKit je Termin („… Termin-20-08-2026_Probenahme_…“, „alle-Termine“; ohne Termin im Namen gilt sie für den ersten Termin). Ohne solche Dateien ändert sich nichts.'],
   ['1.56.0', '28.11.2026', 'Probenplan je Mitteilung nach ihren Ortsterminen (Vorbereitung für PlanKit 2.7.0): Liegt in „Pläne“ ein Plan mit Termin im Namen („Probenplan … - Termin 20.08.2026.pdf“), schlägt die Büro-Karte jeder Mitteilung nur den Plan ihres Termins vor („aus Termin 20.08. (Nachbeprobung)“). Für Termin 1 gilt auch der Plan ohne Zusatz aus der Zeit mit einem Termin. Fehlt der Plan eines Termins, steht dort gelb „Plan für 20.08. fehlt“ – nie der Plan eines anderen Termins. Umfasst eine Mitteilung alle Termine, nimmt sie den Plan „alle Termine“ – ging der schon mit einer anderen Mitteilung hinaus, je Termin einen (zusammen eine Anlage). Ein Plan, der schon mit einer anderen Mitteilung übergeben wurde, wird nicht noch einmal vorgeschlagen; die Zeile sagt das gelb. Zwei Termine am selben Tag zählen als einer. Ein eigener Plan, dessen Termin im Namen nicht lesbar ist (z. B. „… - 2. Termin.pdf“ oder „Termin 20.8.2026“), wird keinem Termin zugeordnet – der Hinweis nennt ihn. Hat eine Mitteilung noch keine Ortstermine, aber es liegen Pläne für mehrere Termine da, steht dort gelb „zuerst … zuordnen“ statt eines geratenen Plans. Ohne solche Pläne ändert sich nichts.'],
   ['1.55.0', '27.11.2026', 'Laboraufträge je Mitteilung: Hat ein Projekt mehrere Mitteilungen und in LabelKit mehr als einen Laborauftrag (Nachauftrag), fragt die Rückfrage „Worauf bezieht sich …?“ unter den Ortsterminen auch, welcher Laborauftrag zu welcher Mitteilung gehört. Vorgewählt wird nach dem Datum des Auftrags (nach der Übergabe der 1. Mitteilung → die neue), nie nach dem Probenahmedatum; ein Satz sagt, warum. Danach schlägt die Büro-Karte jeder Mitteilung nur die Prüfberichte ihrer Aufträge vor („aus Auftrag 2“) – vorausgesetzt, ResultKit hat zuletzt übernommen; sonst wie bisher, mit dem Grund („Auftrag unbekannt: …“). Ein Prüfbericht mit Proben aus beiden Aufträgen steht in beiden Mitteilungen. Nennt BerichtKit einen Prüfbericht, der laut Laborauftrag zur anderen Mitteilung gehört, wird die Zeile gelb (nichts wird still entfernt). Ein neuer Ortstermin oder Laborauftrag, der zu keiner Mitteilung gehört, erscheint als gelbe Zeile „Gehört zu keiner Mitteilung … – zuordnen …“. Die Kacheln „Proben“ und „Labor“ nennen die Aufträge der gewählten Mitteilung („8 Proben · Auftrag 2 vom 22.08.“). Ein Projekt mit einer Mitteilung oder einem Laborauftrag sieht aus wie bisher.'],
@@ -4205,11 +4206,15 @@ async function lagerIndex(){
   return LAGER.daten;
 }
 function lagerKurz(eintrag, heute){
-  const im = (eintrag && Array.isArray(eintrag.proben) ? eintrag.proben : []).filter(k => k && !k.entsorgt);
-  if (!im.length) return null;
-  const bis = im.map(k => k.bis).filter(b => /^\d{4}-\d{2}-\d{2}$/.test(String(b || ''))).sort();
+  const alle = (eintrag && Array.isArray(eintrag.proben) ? eintrag.proben : []).filter(k => k && !k.entsorgt);
+  // 1.58.0 (LagerKit 0.3.0 „Ans Labor geben“): ganz ans Labor gegeben und in LabelKit übernommen (oder weiter) = nicht mehr im Lager;
+  // „soll ans Labor“ und „Rest wartet auf den Bericht“ (labor.haelt) bleiben im Lager, zählen aber nie als fällig. Ohne „labor“ wie 1.57.0.
+  const beimLabor = k => !!(k.labor && k.labor.imRegal === false);
+  const im = alle.filter(k => !beimLabor(k)), labor = alle.length - im.length;
+  if (!im.length && !labor) return null;
+  const bis = im.filter(k => !(k.labor && k.labor.haelt)).map(k => k.bis).filter(b => /^\d{4}-\d{2}-\d{2}$/.test(String(b || ''))).sort();
   const faellig = bis.filter(b => b < heute).length;
-  return { anzahl: im.length, faellig, naechste: bis.find(b => b >= heute) || '' };
+  return Object.assign({ anzahl: im.length, faellig, naechste: bis.find(b => b >= heute) || '' }, labor ? { labor } : {});
 }
 async function lagerStandZeigen(p){
   const el = () => $('lagerStand');
@@ -4218,7 +4223,7 @@ async function lagerStandZeigen(p){
   const z = el(); if (!z || S.sel !== p) return;
   if (!k){ z.hidden = true; z.textContent = ''; return; }
   const dt = s => s ? s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(0, 4) : '';
-  z.textContent = `Rückstellproben im Lager: ${k.anzahl}` + (k.faellig ? ` · ${k.faellig} fällig` : '') + (k.naechste ? ` · nächste fällig ${dt(k.naechste)}` : '');
+  z.textContent = `Rückstellproben im Lager: ${k.anzahl}` + (k.labor ? ` · ${k.labor} beim Labor` : '') + (k.faellig ? ` · ${k.faellig} fällig` : '') + (k.naechste ? ` · nächste fällig ${dt(k.naechste)}` : '');
   z.title = 'Stand der LagerKit-Übersicht (wird in LagerKit aktualisiert) – „Rückstellproben (LagerKit)“ öffnet das Projekt dort';
   z.hidden = false;
 }
