@@ -538,3 +538,102 @@ console.log('OK mitteilungen: Kacheltext je Mitteilung ändert nur Text und gelb
   console.log('OK mitteilungen 1.56: Angebot mit Termin-Plan; ohne Termin-PDFs byte-gleich mit 1.55.0 (42 Fälle)');
 }
 void path;
+
+// ---------- 1.57.0: Wahl je Mitteilung als reine Funktionen (BerichtKit Stufe 4, claude/berichtkit-ortstermine-plan.md 4.4, B9, B10) ----------
+{
+  const fs = require('node:fs');
+  const LA = require('../laborauftraege.js');
+  const fix = n => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', n), 'utf8'));
+  // anlagenListen ruft die herausgelösten Funktionen: alle gespeicherten Ergebnisse unverändert (1.54.0, 1.55.0, 1.56.0)
+  assert.equal(JSON.stringify(require('./fixtures/mitteilungen-faelle.cjs')(M, A)) + '\n', fs.readFileSync(path.join(__dirname, 'fixtures', 'mitteilungen-1.54.0.json'), 'utf8'), 'wie 1.54.0');
+  assert.equal(JSON.stringify(require('./fixtures/mitteilungen-faelle-1.55.cjs')(M, A, LA)) + '\n', fs.readFileSync(path.join(__dirname, 'fixtures', 'mitteilungen-1.55.0.json'), 'utf8'), 'wie 1.55.0');
+  assert.equal(JSON.stringify(require('./fixtures/mitteilungen-faelle-1.56.cjs')(M, A, LA)) + '\n', fs.readFileSync(path.join(__dirname, 'fixtures', 'mitteilungen-1.56.0.json'), 'utf8'), 'wie 1.56.0');
+  console.log('OK mitteilungen 1.57: anlagenListen über die neuen Funktionen byte-gleich mit 1.54.0, 1.55.0 und 1.56.0 (alle gespeicherten Fälle)');
+
+  const P2 = { ...pj, ortsterminBezeichnung: 'Erstbegehung' };
+  const mit = (t2) => ({ ...P2, weitereMitteilungen: [{ id: 'm1', nr: 1, termine: ['t1'], auftraege: ['a1'] }, { id: 'm2', nr: 2, termine: t2, auftraege: ['a2'] }], mitteilungZaehler: 2 });
+  const B1 = `Bilddokumentation_${NR}_Teststadt_2026-08-12.pdf`, B2 = `Bilddokumentation_${NR}_Teststadt_2026-08-20.pdf`, BA = `Bilddokumentation_${NR}_Teststadt_2026-08-22 - alle Termine.pdf`;
+  const fo = [[B1, '2026-08-13T10:00:00'], [B2, '2026-08-21T10:00:00'], [BA, '2026-08-22T10:00:00']].map(([name, iso]) => ({ name, t: ms(iso) }));
+  const doku = (d, erstellt) => ({ dateien: [d], erstellt, anlage: 'Anlage 2' });
+  const fkJe = (alle) => ({ bilddoku: { ...doku(B2, '2026-08-21T10:00:00.000Z'), termin: 't2' }, bilddokus: { t1: doku(B1, '2026-08-13T10:00:00.000Z'), t2: doku(B2, '2026-08-21T10:00:00.000Z'), ...(alle ? { alle: doku(BA, '2026-08-22T10:00:00.000Z') } : {}) },
+    dokuGeaendert: '2026-08-21T09:00:00.000Z', dokuGeaendertJe: { t1: '2026-08-13T09:00:00.000Z', t2: '2026-08-25T09:00:00.000Z', alle: '2026-08-22T09:00:00.000Z' } });
+  const PL = (...z) => z.map(([s, iso]) => ({ name: `Probenplan ${ORDNER}${s}.pdf`, t: ms(iso) }));
+  const plaene = PL([' - EG', '2026-08-13T11:00:00'], [' - EG - Termin 12.08.2026', '2026-08-22T11:00:00'], [' - EG - Termin 20.08.2026', '2026-08-22T11:00:00'],
+    [' - EG - Termin 20.08.2026 - Ergebniskarte', '2026-08-22T11:00:00'], [' - EG - alle Termine', '2026-08-22T11:05:00'], [' - EG - alle Termine - Ergebniskarte', '2026-08-22T11:05:00']);
+  const W = n => ({ name: n, t: ms('2026-08-22T12:00:00') });
+  const lab = [{ name: 'AR-26-0001-01.pdf', t: ms('2026-08-23T10:00:00') }, { name: 'AR-26-0002-01.pdf', t: ms('2026-08-24T10:00:00') }];
+  const lage = M.auftragsLage(LA.lesen(fix('labelkit-5.5.0-zwei-auftraege.json')), { ...M.ergebnisAuszug(fix('ergebnisse-2.7.0-A.json')), veraltet: false });
+  const E = (d, x = {}) => ({ pj: d, fotos: fo, plaene, labor: lab, fk: fkJe(true), bk: [], ordnerName: ORDNER, projektNr: NR, plan: { name: 'x.probenplan', t: ms('2026-08-22T11:20:00'), sha: 'a'.repeat(64) }, lage,
+    mitteilungen: [W('26-0999_Anlage-3_Probenahme_2026-08-13.docx'), W('26-0999_Anlage-3_Termin-20-08-2026_Probenahme_2026-08-21.docx'), W('26-0999_Anlage-3_alle-Termine_Probenahme_2026-08-22.docx'), W('26-0999_Anlage-3_Termin-31-02-2026_Probenahme_2026-08-22.docx')], ...x });
+  const d2 = mit(['t2']), l2 = M.liste(d2, word, []), m1 = l2.mitteilungen[0], m2 = l2.mitteilungen[1];
+  const namen = z => z.map(x => [x.dateien.map(p => p.split('/').pop()).join(' | '), x.herkunftText, x.fehlt ? x.grund : '']);
+
+  // Prüfberichte je Auftrag: dieselbe Rechnung wie anlagenListen, für m2 nur AR-0002
+  assert.deepEqual(namen(M.pruefberichteFuer(m2, l2, E(d2))), [['AR-26-0002-01.pdf', 'aus Auftrag 2', '']]);
+  assert.deepEqual(namen(M.pruefberichteFuer(m1, l2, E(d2))), [['AR-26-0001-01.pdf', 'aus Auftrag 1', '']]);
+  const veraltet = M.auftragsLage(LA.lesen(fix('labelkit-5.5.0-zwei-auftraege.json')), { ...M.ergebnisAuszug(fix('ergebnisse-2.7.0-A.json')), veraltet: true });
+  assert.ok(M.pruefberichteFuer(m2, l2, E(d2, { lage: veraltet })).every(z => /^Auftrag unbekannt: ResultKit-Übernahme veraltet/.test(z.hinweis)), 'Lage unbekannt: Grund an jeder Zeile');
+  // Bilddoku je Termin, mit Fund für BerichtKit (key, veraltet)
+  let z = M.bilddokuJeMitteilung(m2, l2, E(d2), A, { fund: true });
+  assert.deepEqual(namen(z), [[B2, 'aus Termin 20.08. (Nachbeprobung)', '']]);
+  assert.equal(z[0].fund.veraltet, true, 'Doku Termin 2 nach dem Erstellen geändert (dokuGeaendertJe.t2)'); assert.match(z[0].fund.key, /Bilddokumentation_26\.0999_Teststadt_2026-08-20\.pdf@/);
+  assert.equal(M.bilddokuJeMitteilung(m1, l2, E(d2), A, { fund: true })[0].fund.veraltet, false);
+  assert.ok(!('fund' in M.bilddokuJeMitteilung(m2, l2, E(d2), A)[0]), 'ohne o.fund keine Zusatzfelder');
+  // Plan und Ergebniskarte je Tag
+  assert.deepEqual(namen(M.planJeMitteilung(m2, l2, E(d2), A)), [[`Probenplan ${ORDNER} - EG - Termin 20.08.2026.pdf`, 'aus Termin 20.08. (Nachbeprobung)', '']]);
+  assert.deepEqual(namen(M.planJeMitteilung(m2, l2, E(d2), A, { art: 'ergebniskarte' })), [[`Probenplan ${ORDNER} - EG - Termin 20.08.2026 - Ergebniskarte.pdf`, 'aus Termin 20.08. (Nachbeprobung)', '']]);
+  z = M.planJeMitteilung(m1, l2, E(d2), A, { art: 'ergebniskarte', fund: true });
+  assert.deepEqual(namen(z), [['', 'aus Termin 12.08. (Erstbegehung)', 'Ergebniskarte für 12.08. fehlt']], 'nie die Ergebniskarte eines anderen Termins'); assert.equal(z[0].fund, null);
+  assert.equal(M.planJeMitteilung(m1, l2, E(d2, { plaene: PL(['', '2026-08-13T11:00:00']) }), A), null, 'ohne Termin-PDF: null (wie bis 1.55)');
+  console.log('OK mitteilungen 1.57: Prüfberichte je Auftrag, Bilddoku je Termin mit Fund, Plan und Ergebniskarte je Tag');
+
+  // B10: Mitteilung über alle Tage → Bilddoku „alle Termine“ (bilddokus.alle); ohne sie je Termin; schon mit der 1. übergeben → je Termin
+  const db = mit(['t1', 't2']), lb = M.liste(db, word, []), mb = lb.mitteilungen[1];
+  assert.deepEqual(namen(M.bilddokuJeMitteilung(mb, lb, E(db), A)), [[BA, 'aus allen Ortsterminen (12.08. · 20.08.)', '']]);
+  assert.deepEqual(namen(M.bilddokuJeMitteilung(mb, lb, E(db, { fk: fkJe(false) }), A)), [[B1, 'aus Termin 12.08. (Erstbegehung)', ''], [B2, 'aus Termin 20.08. (Nachbeprobung)', '']]);
+  const aufAlle = { id: 'x1', art: 'gutachten', word: word[0].rel, erstellt: '2026-08-23T09:00:00.000Z', erledigt: false, geloescht: false, anlagen: [`Fotos/${BA}`], empfaenger: [] };
+  const lf = M.liste(db, word, [aufAlle]);
+  assert.deepEqual(namen(M.bilddokuJeMitteilung(lf.mitteilungen[1], lf, E(db), A)), [[B1, 'aus Termin 12.08. (Erstbegehung)', ''], [B2, 'aus Termin 20.08. (Nachbeprobung)', '']], 'Sammel-Doku schon übergeben → je Termin');
+  // nur ein Tag der Mitteilung → nie „alle Termine“
+  assert.deepEqual(namen(M.bilddokuJeMitteilung(m2, l2, E(d2), A)), [[B2, 'aus Termin 20.08. (Nachbeprobung)', '']]);
+  // anlagenListen und Kachel: eine Zeile für beide Termine, Kachel „da“ (nicht „fehlt“)
+  let L = M.anlagenListen(lb, E(db), A);
+  assert.deepEqual(L.get('m2').zeilen.filter(x => x.art === 'bilddoku').map(x => [x.nr, x.termin, x.dateien.length]), [[2, 't1,t2', 1]]);
+  assert.deepEqual(M.kachelTexte(mb, L.get('m2'), db).fotos, { text: 'Bilddoku für 12.08. · 20.08. da', luecke: false });
+  // entfernter Termin in der Mitteilung über alle Tage: gelb wie bisher, die Sammel-Doku trotzdem
+  const de2 = mit(['t1', 't2', 't9']), ld = M.liste(de2, word, []);
+  assert.deepEqual(namen(M.bilddokuJeMitteilung(ld.mitteilungen[1], ld, E(de2), A)), [['', 'aus Termin t9 (entfernt)', 'Termin t9 gibt es nicht mehr'], [BA, 'aus allen Ortsterminen (12.08. · 20.08.)', '']]);
+  console.log('OK mitteilungen 1.57 (B10): Bilddoku „alle Termine“ nur über alle Tage, sonst je Termin, schon übergeben → je Termin; Kachel „da“');
+
+  // B10: Anlage Probenahme je Tag (wordJeMitteilung) – Termin-Teil, „alle-Termine“, ohne Teil = Termin 1, nie ein anderer Termin, ungültig nie
+  assert.deepEqual(namen(M.wordJeMitteilung(m2, l2, E(d2), A)), [['26-0999_Anlage-3_Termin-20-08-2026_Probenahme_2026-08-21.docx', 'aus Termin 20.08. (Nachbeprobung)', '']]);
+  assert.deepEqual(namen(M.wordJeMitteilung(m1, l2, E(d2), A)), [['26-0999_Anlage-3_Probenahme_2026-08-13.docx', 'aus Termin 12.08. (Erstbegehung)', '']], 'ohne Teil = Termin 1');
+  assert.deepEqual(namen(M.wordJeMitteilung(mb, lb, E(db), A)), [['26-0999_Anlage-3_alle-Termine_Probenahme_2026-08-22.docx', 'aus allen Ortsterminen (12.08. · 20.08.)', '']]);
+  const nurT2 = E(d2, { mitteilungen: [W('26-0999_Anlage-3_Termin-20-08-2026_Probenahme_2026-08-21.docx')] });
+  assert.deepEqual(namen(M.wordJeMitteilung(m1, l2, nurT2, A)), [['', 'aus Termin 12.08. (Erstbegehung)', 'Anlage Probenahme für 12.08. fehlt']], 'nie die Anlage von Termin 2 für Termin 1');
+  const mitT1 = E(d2, { mitteilungen: [W('26-0999_Anlage-3_Probenahme_2026-08-13.docx'), { ...W('26-0999_Anlage-3_Termin-12-08-2026_Probenahme_2026-08-22.docx'), t: ms('2026-08-10T00:00:00') }] });
+  assert.deepEqual(namen(M.wordJeMitteilung(m1, l2, mitT1, A)), [['26-0999_Anlage-3_Termin-12-08-2026_Probenahme_2026-08-22.docx', 'aus Termin 12.08. (Erstbegehung)', '']], 'mit Teil von Termin 1 geht vor ohne Teil');
+  assert.equal(M.wordJeMitteilung(m1, l2, E(d2, { mitteilungen: [W('26-0999_Anlage-3_Probenahme_2026-08-13.docx')] }), A), null, 'ohne Termin-Teil im Ordner: null (BerichtKit wie bisher)');
+  z = M.wordJeMitteilung(m2, l2, E(d2), A, { fund: true });
+  assert.equal(z[0].fund.termin, '2026-08-20'); assert.equal(z[0].fund.art, 'probenahme');
+  // anlagenListen schlägt die Anlage Probenahme nicht vor (optional, nur in BerichtKit angehakt)
+  assert.ok(![...M.anlagenListen(l2, E(d2), A).values()].some(x => x.zeilen.some(y => y.art === 'probenahme')));
+  console.log('OK mitteilungen 1.57 (B10): Anlage Probenahme je Tag – Termin-Teil, alle-Termine, ohne Teil = Termin 1, nie ein anderer Termin');
+
+  // Codex #97 / Review K10: o.immer (BerichtKit) auch ohne Datei mit Termin im Namen – ohne Zusatz = Termin 1, sonst „fehlt“; ohne o.immer wie 1.56.0
+  const alt = PL([' - EG', '2026-08-13T11:00:00']);
+  assert.equal(M.planJeMitteilung(m2, l2, E(d2, { plaene: alt }), A, { fund: true }), null, 'ohne o.immer: null wie bis 1.56.0');
+  assert.deepEqual(namen(M.planJeMitteilung(m2, l2, E(d2, { plaene: alt }), A, { fund: true, immer: true })), [['', 'aus Termin 20.08. (Nachbeprobung)', 'Plan für 20.08. fehlt']]);
+  assert.deepEqual(namen(M.planJeMitteilung(m1, l2, E(d2, { plaene: alt }), A, { fund: true, immer: true })).map(x => x[0]), [`Probenplan ${ORDNER} - EG.pdf`]);
+  const nurAlt = [W('26-0999_Anlage-3_Probenahme_2026-08-13.docx')];
+  assert.equal(M.wordJeMitteilung(m2, l2, E(d2, { mitteilungen: nurAlt }), A, { fund: true }), null);
+  assert.equal(M.wordJeMitteilung(m2, l2, E(d2, { mitteilungen: nurAlt }), A, { fund: true, immer: true })[0].fehlt, true);
+  // Bilddoku nach dem Datum im Namen: fehlender Teil erkannt; vermerkte Bilddoku mit Fotos (o15), wenn bekannt
+  const teil = [{ name: B2.replace('.pdf', '_Teil_1_von_2.pdf'), t: ms('2026-08-21T10:00:00') }];
+  const zt = M.bilddokuJeMitteilung(m2, l2, E(d2, { fotos: teil, fk: null }), A, { fund: true });
+  assert.equal(zt[0].fund.unvollstaendig, true); assert.equal(zt[0].veraltet, null);
+  const fkB = fkJe(false); fkB.bilddokus.t1.bestand = ['P1_EG_Wand.jpg'];
+  assert.equal(M.bilddokuJeMitteilung(m1, l2, E(d2, { fk: fkB, bilder: [{ name: 'P1_EG_Wand.jpg' }, { name: 'P2_EG_Decke.jpg' }] }), A, { fund: true })[0].fund.veraltet, true);
+  assert.equal(M.bilddokuJeMitteilung(m1, l2, E(d2, { fk: fkB }), A, { fund: true })[0].fund.veraltet, false, 'ohne Fotos wie bisher');
+  console.log('OK mitteilungen 1.57 (Codex #97): o.immer je Tag, Bilddoku-Teile nach dem Namen, Fotos in der Prüfung der vermerkten Bilddoku');
+}
