@@ -226,3 +226,24 @@ console.log('OK stufen: Brandbericht in „Mitteilungen“ wie der Asbestbericht
   assert.deepEqual([mitProben.text, mitProben.luecke, mitProben.fertig], ['8 Proben · Auftrag 2 vom 22.08.', false, S.kacheln(faelle[0]).find(k => k.key === 'proben').fertig], 'Proben-Text je Mitteilung, ✓ bleibt Projektfakt');
   console.log('OK stufen: kacheln ohne drittes Argument wie 1.53.1, mit je nur Text und gelbe Lücke (ab 1.55.0 auch Proben, nur mit je.proben)');
 }
+// 1.59: Rechnung „später – mit der nächsten Mitteilung“ (BüroKit 1.12.0) – Stufe Abrechnung wartet, vor „Abgerechnet“ geprüft
+{
+  const fs = require('node:fs'), path = require('node:path');
+  const lab = { pj: true, pflichtFehlt: 0, proben: true, berichte: 2, ergebnisse: { vollstaendig: true }, plan: true, uebergabe: '2026-11-20', versand: '2026-11-29', abrechnung: '2026-08-16' };
+  // 1. Mitteilung „später“, 2. schon abgerechnet („Nein, nur diese Mitteilung“): nicht fertig, nicht „Abgerechnet“
+  let r = S.berechnen({ ...lab, buero: { erledigt: true, rechnungSpaeter: '2026-11-29', rechnungSpaeterVon: 'Nad', rechnung: '2026-11-30', rechnungVon: 'Nad' } });
+  assert.deepEqual(r.stufen[5], { key: 'abrechnung', name: 'Abrechnung', app: 'BelegKit', zustand: 'wartet', text: 'Rechnung später – kommt mit der nächsten Mitteilung (vorgemerkt 29.11., Nad)', aktion: 'buerokit' });
+  assert.equal(r.aktuell, 'abrechnung'); assert.equal(r.gruppe, 'laeuft'); assert.equal(r.kurz, 'Versandt · Rechnung beim Büro'); assert.equal(r.jetzt.aktion, 'buerokit'); assert.ok(r.jetzt.wartet);
+  const k = S.kacheln({ ...lab, buero: { erledigt: true, rechnungSpaeter: '2026-11-29', rechnungSpaeterVon: 'Nad' } }).find(x => x.key === 'abrechnung');
+  assert.equal(k.zustand, 'wartet'); assert.match(k.text, /^Rechnung später – kommt mit der nächsten Mitteilung \(vorgemerkt 29\.11\., Nad\)$/);
+  // ohne Kürzel; offene Rechnung einer anderen Mitteilung geht vor („Rechnung beim Büro“)
+  assert.equal(S.berechnen({ ...lab, buero: { erledigt: true, rechnungSpaeter: '2026-11-29' } }).stufen[5].text, 'Rechnung später – kommt mit der nächsten Mitteilung (vorgemerkt 29.11.)');
+  assert.match(S.berechnen({ ...lab, buero: { erledigt: true, rechnungOffen: true, rechnungSpaeter: '2026-11-29' } }).stufen[5].text, /^Rechnung beim Büro/);
+  // nicht versandt (noch beim Büro): Stufe Büro bleibt vorn, Abrechnung wie bisher
+  r = S.berechnen({ ...lab, versand: '', buero: { offen: true, offenText: 'Versand · Rechnung später', rechnungSpaeter: '2026-11-29' } });
+  assert.equal(r.aktuell, 'buero'); assert.notEqual(r.stufen[5].zustand, 'fertig');
+  // ohne das neue Feld: byte-gleich mit 1.58.0 (gespeichertes Ergebnis)
+  const faelle = require('./fixtures/stufen-rechnung-faelle.cjs');
+  assert.equal(JSON.stringify(faelle.map(f => { const x = S.berechnen(f); return [x, S.kacheln(f, x)]; })) + '\n', fs.readFileSync(path.join(__dirname, 'fixtures', 'stufen-1.58.0.json'), 'utf8'), 'ohne rechnungSpaeter wie 1.58.0');
+  console.log('OK stufen 1.59: Rechnung später → wartet, vor „Abgerechnet“; ohne Feld wie 1.58.0 (' + faelle.length + ' Fälle)');
+}

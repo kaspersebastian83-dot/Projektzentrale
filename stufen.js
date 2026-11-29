@@ -30,7 +30,8 @@
    *   berichte: Anzahl Prüfberichte, ergebnisse: null | { vollstaendig, veraltet, offen, fehler }, pruefbericht: Datum,
    *   plan: Probenplan vorhanden, berichtsart: 'asbest' | 'brand' | '' – welcher Bericht dran ist (gemerkt in BerichtKit, sonst nach den
    *     LabelKit-Proben; '' = unbekannt, BerichtKit entscheidet selbst), mitteilung: { datei, datum } neueste „n. Mitteilung ….docx“ in „Mitteilungen“ (neuesteMitteilung) | null,
-   *   buero: { offen, frage, erledigt, rechnungOffen, rechnung: Datum, rechnungVon, woerter: übergebene Word-Dateien, zuletzt: Datum der
+   *   buero: { offen, frage, erledigt, rechnungOffen, rechnungSpaeter: Datum der neuesten Vormerkung „später“ (1.59), rechnungSpaeterVon,
+   *     rechnung: Datum, rechnungVon, woerter: übergebene Word-Dateien, zuletzt: Datum der
    *     letzten Übergabe } | null (unbekannt), uebergabe: Datum, versand: Datum,
    *   abrechnung: Datum des letzten BelegKit-Stands
    * }
@@ -87,6 +88,9 @@
     if (versandt && b.rechnungOffen) s.abrechnung = f.abrechnung
       ? { zustand: 'wartet', text: `Rechnung beim Büro · Abrechnungsstand vom ${de(f.abrechnung)}`, aktion: 'buerokit' }
       : { zustand: 'dran', text: 'Das Büro braucht für die Rechnung den Abrechnungsstand – in BelegKit „Stand speichern“', aktion: 'beleg' };
+    // 1.59: Rechnung „später – mit der nächsten Mitteilung“ (BüroKit 1.12.0) – vor „Abgerechnet“: eine andere, schon abgerechnete
+    // Mitteilung darf das Projekt nicht fertig machen. Ohne das Feld genau wie bisher.
+    else if (versandt && b.rechnungSpaeter) s.abrechnung = { zustand: 'wartet', text: `Rechnung später – kommt mit der nächsten Mitteilung (vorgemerkt ${de(b.rechnungSpaeter)}${b.rechnungSpaeterVon ? `, ${b.rechnungSpaeterVon}` : ''})`, aktion: 'buerokit' };
     else if (versandt && b.rechnung) s.abrechnung = { zustand: 'fertig', text: `Abgerechnet ${de(b.rechnung)}${b.rechnungVon ? ` (${b.rechnungVon})` : ''}` };
     else s.abrechnung = f.abrechnung && versandt && (!f.versand || f.abrechnung >= f.versand)
       ? { zustand: 'fertig', text: `Abgerechnet · Stand ${de(f.abrechnung)}` }

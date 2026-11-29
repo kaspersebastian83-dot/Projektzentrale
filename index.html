@@ -1073,9 +1073,10 @@ const ANLAGE = (() => {
    ===================================================================================================== */
 
 /* ---------- version ---------- */
-const APP_VERSION = '1.58.0';
+const APP_VERSION = '1.59.0';
 const APP_DATE = '2026-11-29';
 const CHANGELOG = [
+  ['1.59.0', '29.11.2026', 'Rechnung „später“ (BüroKit 1.12.0): Hat das Büro die Rechnung einer Mitteilung auf „später – mit der nächsten Mitteilung“ gestellt, steht bei der Abrechnung „Rechnung später – kommt mit der nächsten Mitteilung (vorgemerkt …)“. Das Projekt gilt dann nicht als fertig, auch wenn eine andere Mitteilung schon abgerechnet ist. Die Büro-Karte nennt die Vormerkung; eine mit der späteren Rechnung abgehakte Mitteilung steht dort als „abgerechnet … mit der 2. Mitteilung“. Projekte ohne „später“ sehen aus wie bisher.'],
   ['1.58.0', '29.11.2026', 'Rückstellproben beim Labor (LagerKit 0.3.0 „Ans Labor geben“): Die Zeile „Rückstellproben im Lager …“ zählt Proben, die ganz ans Labor gegeben und in LabelKit übernommen sind, nicht mehr als „im Lager“ und nicht als fällig, sondern hängt „· 1 beim Labor“ an. Was noch ans Labor soll oder als Rest auf den Bericht wartet, bleibt im Lager, zählt aber nie als fällig. Ohne solche Proben unverändert.'],
   ['1.57.0', '28.11.2026', 'Mehrere Mitteilungen – gleiche Rechnung wie BerichtKit 1.28.0: Welche Prüfberichte, welche Bilddokumentation und welcher Plan zu einer Mitteilung gehören, rechnet die Projektzentrale jetzt mit denselben Bausteinen wie BerichtKit – beide Apps zeigen dieselbe Liste. Neu: Umfasst eine Mitteilung alle Ortstermine (mindestens zwei), schlägt die Büro-Karte zuerst die Bilddokumentation „alle Termine“ aus FotoKit vor – wie beim Plan; ging die schon mit einer anderen Mitteilung hinaus, je Termin eine. Ebenso wählt BerichtKit die Anlage Probenahme aus PlanKit je Termin („… Termin-20-08-2026_Probenahme_…“, „alle-Termine“; ohne Termin im Namen gilt sie für den ersten Termin). Ohne solche Dateien ändert sich nichts.'],
   ['1.56.0', '28.11.2026', 'Probenplan je Mitteilung nach ihren Ortsterminen (Vorbereitung für PlanKit 2.7.0): Liegt in „Pläne“ ein Plan mit Termin im Namen („Probenplan … - Termin 20.08.2026.pdf“), schlägt die Büro-Karte jeder Mitteilung nur den Plan ihres Termins vor („aus Termin 20.08. (Nachbeprobung)“). Für Termin 1 gilt auch der Plan ohne Zusatz aus der Zeit mit einem Termin. Fehlt der Plan eines Termins, steht dort gelb „Plan für 20.08. fehlt“ – nie der Plan eines anderen Termins. Umfasst eine Mitteilung alle Termine, nimmt sie den Plan „alle Termine“ – ging der schon mit einer anderen Mitteilung hinaus, je Termin einen (zusammen eine Anlage). Ein Plan, der schon mit einer anderen Mitteilung übergeben wurde, wird nicht noch einmal vorgeschlagen; die Zeile sagt das gelb. Zwei Termine am selben Tag zählen als einer. Ein eigener Plan, dessen Termin im Namen nicht lesbar ist (z. B. „… - 2. Termin.pdf“ oder „Termin 20.8.2026“), wird keinem Termin zugeordnet – der Hinweis nennt ihn. Hat eine Mitteilung noch keine Ortstermine, aber es liegen Pläne für mehrere Termine da, steht dort gelb „zuerst … zuordnen“ statt eines geratenen Plans. Ohne solche Pläne ändert sich nichts.'],
@@ -1968,12 +1969,14 @@ function bueroFakten(aufgaben, fehler = []){
   const g = aufgaben.filter(a => a.art === 'gutachten' && !a.geloescht), offen = g.filter(a => !a.erledigt);
   const tag = z => z ? Durchlauf.tag(z) : '';
   const abgerechnet = g.filter(a => a.rechnung).sort((a, b) => String(a.rechnung.zeit).localeCompare(String(b.rechnung.zeit))).pop();
+  const spaeter = g.filter(a => a.erledigt && a.rechnungNoetig && !a.rechnung && a.rechnungSpaeter).sort((a, b) => String(a.rechnungSpaeter.zeit).localeCompare(String(b.rechnungSpaeter.zeit))).pop();
   return { offen: offen.length > 0, frage: aufgaben.some(a => a.frage && !a.geloescht), erledigt: g.some(a => a.erledigt),
     offenText: offen.length ? BueroAufgaben.offenText(offen[0]) : '', uebergabe: tag(g.map(a => a.erstellt).sort()[0]),
     woerter: g.map(a => a.word).filter(Boolean), zuletzt: tag(g.map(a => a.erstellt).sort().at(-1)),   // Stufe 4: ist die neueste Mitteilung schon beim Büro?
     versand: tag(g.filter(a => a.erledigt).map(a => a.erledigtAm).sort().at(-1)),   // neuester Versand (z. B. Nachtrag) – die Abrechnung muss danach liegen
-    rechnungOffen: g.some(a => a.erledigt && a.rechnungNoetig && !a.rechnung),   // BüroKit 1.1: versandt, Rechnung noch nicht abgehakt
-    rechnung: abgerechnet ? tag(abgerechnet.rechnung.zeit) : '', rechnungVon: abgerechnet ? abgerechnet.rechnung.von : '' };
+    rechnungOffen: g.some(a => a.erledigt && a.rechnungNoetig && !a.rechnung && !a.rechnungSpaeter),   // BüroKit 1.1: versandt, Rechnung noch nicht abgehakt (1.59: ohne „später“)
+    rechnung: abgerechnet ? tag(abgerechnet.rechnung.zeit) : '', rechnungVon: abgerechnet ? abgerechnet.rechnung.von : '',
+    ...(spaeter ? { rechnungSpaeter: tag(spaeter.rechnungSpaeter.zeit), rechnungSpaeterVon: spaeter.rechnungSpaeter.von } : {}) };   // 1.59: BüroKit 1.12.0, nur wenn es eine gibt
 }
 /** LabelKit-Datei dieses Projekts nach dem Namen? (spektron-ordner.js labelkitEigen, Regel wie LabelKit 5.1; ohne Modul jede wie bisher) */
 const lkEigen = (name, projektName) => !SO.labelkitEigen || SO.labelkitEigen(name, SO.projektNr ? SO.projektNr(projektName) : '');
@@ -2410,9 +2413,13 @@ function abStandHtml(st){
   const eigene = alle.filter(a => a.art === 'eigene' && !a.erledigt);
   for (const a of offen) zeilen.push(`<div class="ab-zeile" data-ab-aufgabe="${esc(a.id)}"${a.word ? ` title="Word-Datei: ${esc(a.word)}"` : ''}><b>Gutachten beim Büro</b> · übergeben ${esc(abTag(a.erstellt))}${a.von ? ' von ' + esc(a.von) : ''} · noch offen: ${esc(BueroAufgaben.offenText(a))}`
     + `${a.faellig ? ' · fällig ' + esc(abFaellig(a.faellig)) : ''}${a.uebernommen ? ' · in Arbeit' + (a.uebernommen.von ? ' bei ' + esc(a.uebernommen.von) : '') : ''}${a.frage ? ' · <span class="warn">Rückfrage offen</span>' : ''}</div>`);
-  for (const a of zurRechnung) zeilen.push(`<div class="ab-zeile" data-ab-rechnung="${esc(a.id)}"><b>Gutachten versandt</b> ${esc(abDatum(a.erledigtAm))} · Rechnung beim Büro noch offen${st.abr === null ? ' · <span class="warn">kein Abrechnungsstand – in BelegKit „Stand speichern“</span>' : ''}</div>`);
+  for (const a of zurRechnung) zeilen.push(a.rechnungSpaeter   // 1.59: BüroKit 1.12.0 „später – mit der nächsten Mitteilung“
+    ? `<div class="ab-zeile" data-ab-rechnung="${esc(a.id)}" data-ab-spaeter><b>Gutachten versandt</b> ${esc(abDatum(a.erledigtAm))} · Rechnung später (kommt mit der nächsten Mitteilung), vorgemerkt ${esc(abDatum(a.rechnungSpaeter.zeit))}${a.rechnungSpaeter.von ? ' (' + esc(a.rechnungSpaeter.von) + ')' : ''}</div>`
+    : `<div class="ab-zeile" data-ab-rechnung="${esc(a.id)}"><b>Gutachten versandt</b> ${esc(abDatum(a.erledigtAm))} · Rechnung beim Büro noch offen${st.abr === null ? ' · <span class="warn">kein Abrechnungsstand – in BelegKit „Stand speichern“</span>' : ''}</div>`);
   if (eigene.length) zeilen.push(`<div class="ab-zeile" data-ab-eigene>Büro-Aufgaben: ${eigene.map(a => esc(a.titel) + (a.faellig ? ` (fällig ${esc(abFaellig(a.faellig))})` : '')).join(', ')}</div>`);
-  for (const a of fertig) zeilen.push(`<div class="ab-zeile ab-klein" data-ab-erledigt>Gutachten erledigt am ${esc(abDatum(a.erledigtAm))}${a.rechnung ? ` · abgerechnet ${esc(abDatum(a.rechnung.zeit))}${a.rechnung.von ? ' (' + esc(a.rechnung.von) + ')' : ''}` : ''}</div>`);
+  const mitText = a => { if (!a.rechnung || !a.rechnung.mit) return ''; const m = st.r.aufgaben.find(x => x.id === a.rechnung.mit), n = m ? Mitteilungen.nrAusName(m.word) : 0;
+    return ' mit der ' + (n ? n + '. Mitteilung' : 'Rechnung einer anderen Übergabe'); };   // 1.59: mit der späteren Rechnung abgehakt
+  for (const a of fertig) zeilen.push(`<div class="ab-zeile ab-klein" data-ab-erledigt>Gutachten erledigt am ${esc(abDatum(a.erledigtAm))}${a.rechnung ? ` · abgerechnet ${esc(abDatum(a.rechnung.zeit))}${esc(mitText(a))}${a.rechnung.von ? ' (' + esc(a.rechnung.von) + ')' : ''}` : ''}</div>`);
   if (!offen.length && !zurRechnung.length && !eigene.length && !fertig.length) zeilen.push('<div class="ab-zeile ab-klein">Noch nichts beim Büro.</div>');
   if (st.r.fehler.length) zeilen.push(`<div class="ab-zeile warn">Nicht alles lesbar: ${st.r.fehler.map(esc).join(' · ')}</div>`);
   return zeilen.join('');
