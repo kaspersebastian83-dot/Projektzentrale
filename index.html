@@ -1073,9 +1073,10 @@ const ANLAGE = (() => {
    ===================================================================================================== */
 
 /* ---------- version ---------- */
-const APP_VERSION = '1.59.1';
+const APP_VERSION = '1.60.0';
 const APP_DATE = '2026-11-30';
 const CHANGELOG = [
+  ['1.60.0', '30.11.2026', 'Neu: Bericht gegenlesen mit LektorKit. Unter „Gutachten ans Büro übergeben“ steht unter der gewählten Word-Datei „Vorher gegenlesen (LektorKit) ↗“: LektorKit öffnet sich in einem eigenen Fenster mit genau diesem Bericht und hält Werte, Proben, Daten und Namen gegen die Projektdaten – ohne Projekt und Datei zu suchen. Unter „Mehr zum Projekt …“ öffnet „Bericht gegenlesen (LektorKit)“ das Projekt dort, der Bericht wird in LektorKit gewählt. LektorKit liest nur und ändert nichts am Bericht. Sonst unverändert.'],
   ['1.59.1', '30.11.2026', 'Kleine Korrekturen aus dem Durchklicken: „Ans Büro übergeben“ zeigt bei den Anlagen nicht mehr dauerhaft „Wird gelesen …“, wenn es keine Anlagen-Dateien gibt. Die Zeile „Kein Arbeitszettel gefunden – die Projektdaten fehlen noch“ verschwindet, sobald alle Pflichtangaben von Hand eingetragen sind. In der Kurzanleitung überlappt die Beschriftung von „Laborergebnisse“ im Ablaufbild nicht mehr. „Spektron-Ordner einrichten“: Der Knopf nennt dieselbe Zahl wie die Vorschau (Einträge). „Projektfassungen prüfen“ erklärt beim Darüberfahren, dass die Zahl kein Fehler ist.'],
   ['1.59.0', '29.11.2026', 'Rechnung „später“ (BüroKit 1.12.0): Hat das Büro die Rechnung einer Mitteilung auf „später – mit der nächsten Mitteilung“ gestellt, steht bei der Abrechnung „Rechnung später – kommt mit der nächsten Mitteilung (vorgemerkt …)“. Das Projekt gilt dann nicht als fertig, auch wenn eine andere Mitteilung schon abgerechnet ist. Die Büro-Karte nennt die Vormerkung; eine mit der späteren Rechnung abgehakte Mitteilung steht dort als „abgerechnet … mit der 2. Mitteilung“. Projekte ohne „später“ sehen aus wie bisher.'],
   ['1.58.0', '29.11.2026', 'Rückstellproben beim Labor (LagerKit 0.3.0 „Ans Labor geben“): Die Zeile „Rückstellproben im Lager …“ zählt Proben, die ganz ans Labor gegeben und in LabelKit übernommen sind, nicht mehr als „im Lager“ und nicht als fällig, sondern hängt „· 1 beim Labor“ an. Was noch ans Labor soll oder als Rest auf den Bericht wartet, bleibt im Lager, zählt aber nie als fällig. Ohne solche Proben unverändert.'],
@@ -1315,6 +1316,7 @@ const RUECKMELDUNG_URL = '../rueckmeldung/';   // Rückmeldung: Fehler oder Wuns
 const TEAMKIT_URL = '../teamkit/';   // TeamKit: Was ist heute los, was gilt im Büro – unsichtbar im Rahmen (TEAMKIT-ANBINDUNG)
 const LEXIKIT_URL = '../lexikit/';   // LexiKit: Themensuche in den fertigen Word-Berichten aller Projekte – liest nur, ohne Projektbezug
 const LAGERKIT_URL = '../Lagerkit/';   // LagerKit: Rückstellproben im Büro – Regal, Etiketten mit QR, Fristen; schreibt nur in _Spektron/LagerKit und _LagerKit
+const LEKTORKIT_URL = '../lektorkit/';   // LektorKit: Gegenleser – Bericht (Word) gegen die Projektdaten, liest nur (#projekt=<Ordner>&datei=Mitteilungen/<Datei>)
 const GLASKIT_URL = '../glaskit/';   // GlasKit: Gebäude aus Glas – Geschosse und Proben aus PlanKit als 3D-Ansicht, liest nur
 const REISEKOSTEN_URL = '../reisekosten-pro/';   // SpesenKit: Spesenabrechnung je Kollege und Monat – ohne Projektbezug, darum kein Schritt und kein ?projekt=
 
@@ -2435,7 +2437,8 @@ function abGeruest(p, d){
     <details class="ab-form" data-ab-form><summary data-ab-summary>Gutachten ans Büro übergeben</summary>
       <div class="ab-felder">
         <div><label>Word-Datei (Ordner „Mitteilungen“)<select data-ab-word><option value="">– keine Word-Datei –</option></select></label>
-          <div class="ab-klein" data-ab-word-hinweis hidden></div></div>
+          <div class="ab-klein" data-ab-word-hinweis hidden></div>
+          <a class="ab-klein" data-ab-lektor href="${LEKTORKIT_URL}" target="lektorkit" rel="noopener" hidden title="Öffnet LektorKit in einem eigenen Fenster mit dieser Word-Datei – Werte, Proben, Daten und Namen gegen die Projektdaten gegenlesen. Liest nur, ändert nichts am Bericht">Vorher gegenlesen (LektorKit) ↗</a></div>
         <div><div class="ab-klein">Empfänger – anhaken, wer das Gutachten bekommt</div><div class="ab-empf">${rows}</div></div>
         <div><div data-ab-anl-block><div class="ab-klein">Anlagen – anhaken, was mit dem Gutachten mitgeht</div><div class="ab-klein warn" data-ab-anl-hinweis role="status" hidden></div><div class="ab-anl" data-ab-anl></div></div>
           <input type="text" data-ab-anl-text maxlength="400" aria-label="Weitere Anlagen" placeholder="Weitere Anlagen, z. B. Laborberichte Eurofins (mehrere mit ; trennen)"></div>
@@ -2458,6 +2461,9 @@ function abVerdrahten(p, panel, d){
   panel.querySelectorAll('[data-ab-an]').forEach(el => el.onchange = () => { d.rows[+el.dataset.abAn].an = el.checked; el.closest('[data-ab-row]').classList.toggle('aus', !el.checked); });
   panel.querySelectorAll('[data-ab-details]').forEach(el => el.oninput = () => { d.rows[+el.dataset.abDetails].details = el.value; });
   q('[data-ab-los]').onclick = () => abUebergeben(p);
+  // 1.60: Gegenlesen – Archiv für LektorKit merken, dann im Fenster „lektorkit“ (auch wenn es schon offen ist)
+  q('[data-ab-lektor]').addEventListener('click', async e => { const a = e.currentTarget; if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.hidden) return;
+    e.preventDefault(); await SUITE.set('archiv', S.archive).catch(() => {}); projektNavigation(a.href, 'lektorkit'); });
   // 1.54: Anlagen-Liste der gewählten Mitteilung – von Hand dazu / weg / ändern (gespeichert im Eintrag der Mitteilung)
   const karte = q('[data-mt-karte]'), mtId = () => { const ms = mtGewaehlt(p); return ms && ms.m && ms.m.eintrag ? ms.m.id : ''; };
   karte.addEventListener('click', e => {
@@ -2511,6 +2517,10 @@ function bueroZeigen(p){
   const selWert = wOffen ? '?' : wahl;
   if (sel.value !== selWert) sel.value = selWert;
   sel.classList.toggle('ab-fehlt', wOffen);
+  // 1.60: „Vorher gegenlesen (LektorKit) ↗“ nur mit einer gewählten Word-Datei aus „Mitteilungen“
+  const lk = q('[data-ab-lektor]'), lkRel = !wOffen && /^mitteilungen\/[^/]+\.docx$/i.test(selWert || '') ? selWert : '';
+  lk.hidden = !lkRel;
+  if (lkRel){ const u = new URL(projektLink(LEKTORKIT_URL, p.name)); u.hash += '&datei=' + encodeURIComponent(lkRel); if (lk.href !== u.href) lk.href = u.href; }
   const wh = q('[data-ab-word-hinweis]'), whText = mt ? '' : wOffen ? 'Bitte die Mitteilung auswählen – in „Mitteilungen“ ist keine Datei als Mitteilung erkennbar (Anlagen werden nie vorgewählt).'
     : st.word && !st.word.length ? 'Noch keine Word-Datei in „Mitteilungen“.' : '';
   if (wh.textContent !== whText){ wh.textContent = whText; wh.hidden = !whText; wh.classList.toggle('warn', wOffen); }
@@ -3317,11 +3327,12 @@ function renderDetail(){
     <div id="pjRecovery"></div>
     ${fehlend.length ? `<div class="warnbar"><span>Es fehlen Unterordner: <b>${fehlend.map(esc).join(', ')}</b></span><button id="mkSubs">Anlegen</button></div>` : ''}
     <details class="pz-mehr" id="projektMehr" ${S.pmOpen[p.name] ? 'open' : ''}>
-      <summary><span>Mehr zum Projekt …</span><small>Bericht einer bestimmten Art, Anlage Probenahme, Rückstellproben, GlasKit, Ordner, frühere Versandangaben</small></summary>
+      <summary><span>Mehr zum Projekt …</span><small>Bericht einer bestimmten Art, Anlage Probenahme, Rückstellproben, Gegenlesen, GlasKit, Ordner, frühere Versandangaben</small></summary>
       <div class="pm-knoepfe">${knopf('goBericht', 'Asbestbericht öffnen', 'bericht', TIP_BERICHT.asbest) + knopf('goBrand', 'Brandbericht öffnen', 'brandbericht', TIP_BERICHT.brand)
         + (stand.plan.present ? knopf('anlPlan', 'Anlage Probenahme …', 'anlage', 'Öffnet PlanKit gleich im Export „Word · Anlage Probenahme“: Lagepläne, Probenverzeichnis, Fotos, Laborwerte') : '')
         + knopf('lagerProjekt', 'Rückstellproben (LagerKit)', 'lagerkit', 'Öffnet dieses Projekt in LagerKit (eigenes Fenster): Rückstellproben erfassen, Etiketten mit QR drucken, Fristen und Regalplätze. Schreibt nur in „_Spektron/LagerKit“')
         + (ro ? '' : `<button type="button" class="sk" id="mtBeginnen" data-aktion="mitteilung-neu" hidden title="Zweite (dritte …) Mitteilung in diesem Projekt, z. B. nach einer Nachbeprobung – eine Rückfrage: welcher Ortstermin gehört wohin. Danach steht über „Jetzt dran“ eine Zeile je Mitteilung">Weitere Mitteilung beginnen …</button>`)
+        + knopf('lektorProjekt', 'Bericht gegenlesen (LektorKit)', 'lektorkit', 'Öffnet dieses Projekt in LektorKit (eigenes Fenster): einen Bericht aus „Mitteilungen“ wählen und Werte, Proben, Daten und Namen gegen die Projektdaten gegenlesen. Liest nur, ändert nichts am Bericht')
         + knopf('glasProjekt', 'GlasKit öffnen', 'glaskit', 'Öffnet dieses Projekt in GlasKit (eigenes Fenster): das Gebäude aus Glas – Geschosse und Proben aus PlanKit dreidimensional, mit Fotos aus FotoKit und Rundgang. Liest nur, ändert nichts im Projekt')
         + (p.key < SPEKTRON_START_KEY && d.spektron === true && !ro && !spektronSpur(p.st) ? `<button type="button" class="sk" id="spektronAus" title="Wieder unter „Vor Spektron“ einordnen">Zurück zu „Vor Spektron“</button>` : '')
         + (p.key < SPEKTRON_START_KEY && !vorSpektron(p) && p.st && !p.st.spektronDa && !ro ? `<button type="button" class="sk" id="spektronOrdner" title="Die App-Dateien dieses älteren Projekts in den Ordner „${esc(SO.ORDNER)}“ umziehen – wie bei Projekten ab ${esc(SO.AB)}">Ordner „${esc(SO.ORDNER)}“ anlegen</button>` : '')}</div>
@@ -3550,6 +3561,7 @@ function stufeAktion(p, aktion){
       return; }
     case 'beleg': openApp(p, AUFWANDKIT_URL, 'aufwandkit'); return;
     case 'mitteilung-neu': mtBezugDialog(p, 'neu'); return;   // 1.54: „Weitere Mitteilung beginnen …“ und Angebot in „Jetzt dran“
+    case 'lektorkit': openApp(p, LEKTORKIT_URL, 'lektorkit'); return;   // 1.60: LektorKit liest nur (#projekt=<Ordner>, Bericht dort wählen)
     case 'glaskit': openApp(p, GLASKIT_URL, 'glaskit'); return;   // GlasKit liest nur (#projekt=<Ordner>, ab GlasKit 1.1.0)
     case 'lagerkit': openApp(p, LAGERKIT_URL, 'lagerkit'); return;   // LagerKit: #projekt=<Ordnername>
     case 'buerokit': window.open(BUEROKIT_URL, 'buerokit', 'noopener'); return;
