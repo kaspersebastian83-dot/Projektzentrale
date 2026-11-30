@@ -3207,8 +3207,8 @@ function pflichtZeigen(ro, halte){
   chip.hidden = !leer.length;
   chip.textContent = !leer.length ? '' : leer.length <= PJ_INLINE_MAX ? 'Fehlt: ' + leer.map(pjKurz).join(' · ') : `${leer.length} Pflichtangaben fehlen`;
   chip.title = 'Fehlt: ' + leer.map(k => PJ_FIELDS.find(f => f[0] === k)[1]).join(', ') + ' – hier klicken zum Eintragen';
-  // 1.59.1 (Sweep): Pflichtangaben von Hand vollständig – „Kein Arbeitszettel … Die Projektdaten fehlen noch.“ stimmt nicht mehr
-  if (!leer.length && S.sel && (S.azMeldung.get(S.sel.name) || {}).art === 'keiner'){ S.azMeldung.delete(S.sel.name); azMeldungZeichnen(S.sel); }
+  // 1.59.1 (Sweep): Pflichtangaben von Hand vollständig – azMeldungZeichnen nimmt „Kein Arbeitszettel … fehlen noch“ zurück
+  if (!leer.length && S.sel && (S.azMeldung.get(S.sel.name) || {}).art === 'keiner') azMeldungZeichnen(S.sel);
   pflichtZeile(leer, halte);
   azHandZeigen(leer);
   if (S.sel) stufenZeichnen(S.sel);
@@ -4045,7 +4045,10 @@ function azMeldungAktion(p, a){
 function azMeldungZeichnen(p){
   const el = $('azMeldung');
   if (!el || !p || S.sel !== p) return;
-  const m = S.azMeldung.get(p.name);
+  let m = S.azMeldung.get(p.name);
+  // 1.59.1 (Sweep, Codex #100): „Projektdaten fehlen noch“ nur, solange im Formular wirklich eine Pflichtangabe leer ist –
+  // geprüft beim Zeichnen, damit auch ein langsamer Ordner-Scan mit älterem Stand die Zeile nicht zurückbringt
+  if (m && m.art === 'keiner' && PJ_PFLICHT.every(k => $('pj_' + k) && String(pjFeldWert(k)).trim())){ S.azMeldung.delete(p.name); m = null; }
   el.className = 'az-meldung' + (m ? ' ' + m.art : '');
   if (!m){ el.innerHTML = ''; return; }
   const rev = m.revision != null ? ' Revision ' + azRev(m.revision) : '';
