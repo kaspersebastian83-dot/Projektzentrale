@@ -4,6 +4,12 @@ Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektda
 
 **App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.59.1** (Änderungen: Klick auf die Versionsnummer in der App)
 
+## Neu in 1.60.0 · 30.11.2026 – Bericht gegenlesen mit LektorKit
+
+- **„Vorher gegenlesen (LektorKit) ↗“** unter der Word-Datei in „Gutachten ans Büro übergeben“ (`[data-ab-lektor]`, `LEKTORKIT_URL = '../lektorkit/'`, Fenster `lektorkit`): sichtbar, sobald eine `.docx` aus „Mitteilungen“ gewählt ist (nicht bei „– bitte die Mitteilung wählen –“ oder „keine“); Link `../lektorkit/#projekt=<Ordnername>&datei=Mitteilungen/<Datei>` folgt der Auswahl. Klick: Archivordner in `mosaik-suite` merken, dann `projektNavigation` (auch bei schon offenem Fenster). Bei mehreren Mitteilungen gilt die Word-Datei der gewählten Mitteilung.
+- **„Bericht gegenlesen (LektorKit)“** unter „Mehr zum Projekt …“ (`#lektorProjekt`, `data-aktion="lektorkit"` → `openApp`): öffnet das Projekt in LektorKit, der Bericht wird dort gewählt.
+- LektorKit liest nur (ab 1.0.5 auch beim zweiten Öffnen im selben Fenster). Tests: `uebergabe-browser.cjs` (Link je Auswahl, ohne Wahl weg, Klick → Fenster), `anlage-browser.cjs` (neuer Knopf). sw.js Cache v59.
+
 ## Neu in 1.59.1 · 30.11.2026 – Korrekturen aus dem Durchklicken
 
 - „Gutachten ans Büro übergeben“: Ohne Anlagen-Dateien stand bei „Anlagen“ dauerhaft „Wird gelesen …“ – jetzt der Hinweis „Keine Dateien in …“.

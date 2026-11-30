@@ -121,9 +121,19 @@ const MT = '1._Mitteilung_26.0600.docx', fixture = n => fs.readFile(path.join(__
     await page.waitForFunction(() => /^Mitteilung vom 30\.10\. erstellt – ans Büro übergeben$/.test(document.querySelector('[data-kachel=bericht] [data-ktext]').textContent));
     assert.equal(await page.locator('#jetztGo').innerText(), 'Ans Büro übergeben →');
     assert.match(await page.locator('#jetzt').innerText(), /Gutachten ans Büro übergeben/);
+    // 1.60: „Vorher gegenlesen (LektorKit) ↗“ mit genau der gewählten Word-Datei; Klick → Fenster „lektorkit“
+    const lektor = async () => { const a = page.locator('#bueroPanel [data-ab-lektor]'); if (await a.isHidden()) return null;
+      const u = new URL(await a.getAttribute('href'), base + '/'), h = new URLSearchParams(u.hash.slice(1)); assert.ok(u.pathname.endsWith('/lektorkit/'), u.pathname); return [h.get('projekt'), h.get('datei')]; };
+    assert.deepEqual(await lektor(), [P, 'Mitteilungen/' + MT]);
+    await page.evaluate(() => { window.__sprung = null; window.__open = window.open;
+      window.open = (_, target) => ({ location: { href: 'about:blank', assign: url => { window.__sprung = { url, target }; } }, focus(){} }); });
+    await page.locator('#bueroPanel [data-ab-lektor]').click(); await page.waitForFunction(() => window.__sprung !== null);
+    { const sp = await page.evaluate(() => { window.open = window.__open; return window.__sprung; }), h = new URLSearchParams(new URL(sp.url).hash.slice(1));
+      assert.equal(sp.target, 'lektorkit'); assert.deepEqual([h.get('projekt'), h.get('datei')], [P, 'Mitteilungen/' + MT]); }
 
     // 2. Andere Word-Datei gewählt: keine BerichtKit-Vorschläge, die Mitteilung selbst wird Anlage-Kandidat
     await page.locator('[data-ab-word]').selectOption('Mitteilungen/Gutachten alt.docx');
+    assert.deepEqual(await lektor(), [P, 'Mitteilungen/Gutachten alt.docx'], 'Gegenlesen folgt der Auswahl');
     assert.deepEqual(await anl(), [[MT + ' Mitteilungen', false], ['Notizen neu.docx Mitteilungen', false], ['AR-777-2026-1-01.pdf Laborergebnisse', false], ['AR-777-2026-2-01.pdf Laborergebnisse', false]]);
     // … keine echte .docx: nicht prüfbar → Rückfrage, Abbrechen schreibt nichts
     await page.locator('[data-ab-los]').click();
@@ -203,6 +213,7 @@ const MT = '1._Mitteilung_26.0600.docx', fixture = n => fs.readFile(path.join(__
     await oeffnen(T);
     await page.waitForFunction(() => document.querySelector('#bueroPanel [data-ab-word]')?.value === '?');
     assert.equal((await optionen())[0], '– bitte die Mitteilung wählen –');
+    assert.equal(await lektor(), null, 'ohne gewählte Mitteilung kein Gegenlesen');
     assert.match(await page.locator('#bueroPanel [data-ab-word-hinweis]').innerText(), /^Bitte die Mitteilung auswählen/);
     await page.locator('#bueroPanel [data-ab-details="0"]').fill('Empfänger T'); await page.locator('#bueroPanel [data-ab-an="0"]').check();
     await page.locator('[data-ab-los]').click();
