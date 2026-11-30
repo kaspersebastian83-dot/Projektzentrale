@@ -1073,9 +1073,10 @@ const ANLAGE = (() => {
    ===================================================================================================== */
 
 /* ---------- version ---------- */
-const APP_VERSION = '1.59.0';
-const APP_DATE = '2026-11-29';
+const APP_VERSION = '1.59.1';
+const APP_DATE = '2026-11-30';
 const CHANGELOG = [
+  ['1.59.1', '30.11.2026', 'Kleine Korrekturen aus dem Durchklicken: „Ans Büro übergeben“ zeigt bei den Anlagen nicht mehr dauerhaft „Wird gelesen …“, wenn es keine Anlagen-Dateien gibt. Die Zeile „Kein Arbeitszettel gefunden – die Projektdaten fehlen noch“ verschwindet, sobald alle Pflichtangaben von Hand eingetragen sind. In der Kurzanleitung überlappt die Beschriftung von „Laborergebnisse“ im Ablaufbild nicht mehr. „Spektron-Ordner einrichten“: Der Knopf nennt dieselbe Zahl wie die Vorschau (Einträge). „Projektfassungen prüfen“ erklärt beim Darüberfahren, dass die Zahl kein Fehler ist.'],
   ['1.59.0', '29.11.2026', 'Rechnung „später“ (BüroKit 1.12.0): Hat das Büro die Rechnung einer Mitteilung auf „später – mit der nächsten Mitteilung“ gestellt, steht bei der Abrechnung „Rechnung später – kommt mit der nächsten Mitteilung (vorgemerkt …)“. Das Projekt gilt dann nicht als fertig, auch wenn eine andere Mitteilung schon abgerechnet ist. Die Büro-Karte nennt die Vormerkung; eine mit der späteren Rechnung abgehakte Mitteilung steht dort als „abgerechnet … mit der 2. Mitteilung“. Projekte ohne „später“ sehen aus wie bisher.'],
   ['1.58.0', '29.11.2026', 'Rückstellproben beim Labor (LagerKit 0.3.0 „Ans Labor geben“): Die Zeile „Rückstellproben im Lager …“ zählt Proben, die ganz ans Labor gegeben und in LabelKit übernommen sind, nicht mehr als „im Lager“ und nicht als fällig, sondern hängt „· 1 beim Labor“ an. Was noch ans Labor soll oder als Rest auf den Bericht wartet, bleibt im Lager, zählt aber nie als fällig. Ohne solche Proben unverändert.'],
   ['1.57.0', '28.11.2026', 'Mehrere Mitteilungen – gleiche Rechnung wie BerichtKit 1.28.0: Welche Prüfberichte, welche Bilddokumentation und welcher Plan zu einer Mitteilung gehören, rechnet die Projektzentrale jetzt mit denselben Bausteinen wie BerichtKit – beide Apps zeigen dieselbe Liste. Neu: Umfasst eine Mitteilung alle Ortstermine (mindestens zwei), schlägt die Büro-Karte zuerst die Bilddokumentation „alle Termine“ aus FotoKit vor – wie beim Plan; ging die schon mit einer anderen Mitteilung hinaus, je Termin eine. Ebenso wählt BerichtKit die Anlage Probenahme aus PlanKit je Termin („… Termin-20-08-2026_Probenahme_…“, „alle-Termine“; ohne Termin im Namen gilt sie für den ersten Termin). Ohne solche Dateien ändert sich nichts.'],
@@ -1632,7 +1633,7 @@ async function umzugVorschau(){
         ${zwei.map(r => r.zwei.map(x => zweiZeile(r.p, x)).join('')).join('')}</tbody></table></div>` : ''}
       ${fehler.length ? `<div class="warn">Nicht lesbar: ${fehler.map(esc).join(', ')}</div>` : ''}
       ${fertig && n ? `<div class="warn" style="margin-top:10px"><label><input type="checkbox" id="umzugOk"> Alle Kollegen haben ihre Spektron-Apps auf allen Rechnern und in allen RDP-Profilen geschlossen. Nur eine Person führt den Umzug aus. Browsersperren gelten ausschließlich im selben Browserprofil; gleichzeitige Schreibvorgänge über SMB können nicht sicher ausgeschlossen werden.</label></div>` : ''}
-      <div class="btns"><button id="umzugZu">${fertig && n ? 'Abbrechen' : 'Schließen'}</button>${fertig && n ? `<button id="umzugLos" class="primary" disabled>Jetzt umziehen (${kandidaten.length} Projekt${kandidaten.length === 1 ? '' : 'e'})</button>` : ''}</div>`);
+      <div class="btns"><button id="umzugZu">${fertig && n ? 'Abbrechen' : 'Schließen'}</button>${fertig && n ? `<button id="umzugLos" class="primary" disabled>Jetzt umziehen (${n} Eintr${n === 1 ? 'ag' : 'äge'})</button>` : ''}</div>`);
     $('umzugZu').onclick = closeDialog;
     if ($('umzugOk')){ $('umzugOk').onchange = () => { $('umzugLos').disabled = !$('umzugOk').checked; }; $('umzugLos').onclick = () => umzugAusfuehren(kandidaten); }
   };
@@ -2520,7 +2521,7 @@ function bueroZeigen(p){
   // Anlagen: ohne die gewählte Word-Datei (das ist das Gutachten selbst); Prüfberichte, die BerichtKit zu dieser Datei vermerkt hat, sind angehakt
   const anlEl = q('[data-ab-anl]'), anl = (st.anl || []).filter(x => x.rel !== wahl), bk = abBkAnlagen(st, wahl);
   const ausBk = x => !abNameVorschlag(x) && !!bk && bk.has(abKey(x.rel));
-  const anlKey = JSON.stringify([anl.map(x => [x.rel, ausBk(x)]), ro]);
+  const anlKey = JSON.stringify([st.anl === null, anl.map(x => [x.rel, ausBk(x)]), ro]);   // 1.59.1 (Sweep): ohne Anlagen blieb „Wird gelesen …“ stehen
   if (anlEl.dataset.key !== anlKey){
     anlEl.innerHTML = st.anl === null ? '<span class="ab-klein">Wird gelesen …</span>' : anl.length ? anl.map(x => `<label><input type="checkbox" data-ab-anl-rel="${esc(x.rel)}"${ro ? ' disabled' : ''}> ${esc(x.name)} <small>${esc(x.ordner)}${ausBk(x) ? (/^laborergebnisse\//i.test(x.rel) ? ' · Prüfbericht laut BerichtKit' : ' · Anlage laut BerichtKit') : ''}</small></label>`).join('')
       : '<span class="ab-klein">Keine Dateien in Mitteilungen, Fotos (PDF), Pläne oder Laborergebnisse (PDF) – Anlagen ggf. unten eintragen.</span>';
@@ -3206,6 +3207,8 @@ function pflichtZeigen(ro, halte){
   chip.hidden = !leer.length;
   chip.textContent = !leer.length ? '' : leer.length <= PJ_INLINE_MAX ? 'Fehlt: ' + leer.map(pjKurz).join(' · ') : `${leer.length} Pflichtangaben fehlen`;
   chip.title = 'Fehlt: ' + leer.map(k => PJ_FIELDS.find(f => f[0] === k)[1]).join(', ') + ' – hier klicken zum Eintragen';
+  // 1.59.1 (Sweep): Pflichtangaben von Hand vollständig – „Kein Arbeitszettel … Die Projektdaten fehlen noch.“ stimmt nicht mehr
+  if (!leer.length && S.sel && (S.azMeldung.get(S.sel.name) || {}).art === 'keiner'){ S.azMeldung.delete(S.sel.name); azMeldungZeichnen(S.sel); }
   pflichtZeile(leer, halte);
   azHandZeigen(leer);
   if (S.sel) stufenZeichnen(S.sel);
@@ -3397,6 +3400,7 @@ function renderDetail(){
     before: async () => { await flushPJ(); if(S.sel !== p || Object.keys(S.pjDirty).length) throw Error('Bitte offene Eingaben zuerst speichern oder das Projekt bewusst neu öffnen.'); },
     after: async () => { if(S.sel === p){ S.pj=await readPJ(await pjDir(p)); S.pjStatus=null; renderDetail(); } }
   });
+  { const b = $('pjRecovery').querySelector('button'); if (b) b.title = 'Frühere gespeicherte Stände der Projektdaten – die Zahl wächst mit jedem Speichern, das ist kein Fehler. Nur nötig, wenn Angaben verloren gegangen sind.'; }   // 1.59.1 (Sweep)
   stufenZeichnen(p);
   azMeldungZeichnen(p);
   berichtVorschlagZeigen(p);
@@ -4578,7 +4582,7 @@ function helpDiagram(){
     <rect x="${cB - 150}" y="56" width="300" height="48" rx="8" fill="color-mix(in srgb, var(--accent) 12%, transparent)" stroke="${acc}" stroke-width="2"/>
     ${t(cB, 76, 'Projektzentrale', 'b')}${t(cB, 94, 'Projekt wählen, App öffnen', 'q')}
     ${app(cA, 'LabelKit', 'Proben, Etiketten')}${app(cB, 'FotoKit', 'Fotos, Doku, Tabelle')}${app(cC, 'PlanKit', 'Plan, Ergebniskarte')}${app(cD, 'ResultKit', 'Laborergebnisse')}
-    ${dir(cA, 'Laboraufträge', '…_Daten.json, Übergabe')}${dir(cB, 'Fotos', 'Bilder, Bilddoku-PDF')}${dir(cC, 'Pläne', 'Probenplan, Bilder')}${dir(cD, 'Laborergebnisse', 'Prüfberichte (über ResultKit), _Ergebnisse.json')}
+    ${dir(cA, 'Laboraufträge', '…_Daten.json, Übergabe')}${dir(cB, 'Fotos', 'Bilder, Bilddoku-PDF')}${dir(cC, 'Pläne', 'Probenplan, Bilder')}${dir(cD, 'Laborergebnisse', 'Prüfberichte (PDF, XML)')}
     ${t(350, 251, 'Proben vorab', 'q')}${t(545, 251, 'Messwerte', 'q')}
   </svg>`;
 }

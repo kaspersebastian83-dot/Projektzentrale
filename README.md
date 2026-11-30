@@ -2,7 +2,14 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.59.0** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.59.1** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.59.1 · 30.11.2026 – Korrekturen aus dem Durchklicken
+
+- „Gutachten ans Büro übergeben“: Ohne Anlagen-Dateien stand bei „Anlagen“ dauerhaft „Wird gelesen …“ – jetzt der Hinweis „Keine Dateien in …“.
+- Die Meldung „Kein Arbeitszettel … Die Projektdaten fehlen noch“ verschwindet, sobald alle Pflichtangaben von Hand eingetragen sind.
+- „Spektron-Ordner einrichten“: Knopf „Jetzt umziehen (n Einträge)“ nennt dieselbe Zahl wie die Vorschau. „Projektfassungen prüfen“: Hinweis beim Darüberfahren (Zahl wächst mit jedem Speichern, kein Fehler) – `project-store.js` unverändert.
+- Kurzanleitung: Beschriftung von „Laborergebnisse“ im Ablaufbild überlappt nicht mehr. Version 1.59.1, `sw.js` v58.
 
 ## Neu in 1.59.0 · 29.11.2026 – Rechnung „später“ (BüroKit 1.12.0)
 
