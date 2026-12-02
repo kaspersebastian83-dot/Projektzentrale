@@ -53,14 +53,41 @@ assert.deepEqual(vorlage.asbestProben.map(p => [p.z2, p.z3]), [['EG Küche Brand
 for (const p of vorlage.asbestProben) for (const k of ['datum', 'z1', 'z2', 'matrix']) assert.ok(String(p[k] || '').trim(), 'Asbest-Pflichtfeld in LabelKit (Ampel): ' + k);
 const lk = U.labelkitDaten(vorlage, '26.9907', '2026-11-27', new Date('2026-12-02T09:00:00Z'));
 assert.equal(lk.projekt.nr, '26.9907'); assert.equal(lk.gespeichertAm, '2026-12-02T09:00:00.000Z');
-for (const p of [...lk.proben, ...lk.asbestProben]){ assert.equal(p.z1, '26.9907'); assert.equal(p.datum, '27.11.2026'); }
+// 1.63 (Z-T10): Probenahmedatum JJJJ-MM-TT wie LabelKits eigene neue Proben; Brandgeruch-Datum bleibt TT.MM.JJJJ (so schreibt LabelKit es)
+const alleProben = ['proben', 'chloridProben', 'asbestProben', 'sonstigeProben', 'pn98Proben'].flatMap(k => lk[k] || []);
+assert.ok(alleProben.length >= 4);
+for (const p of [...lk.proben, ...lk.asbestProben]){ assert.equal(p.z1, '26.9907'); assert.equal(p.datum, '2026-11-27'); }
+for (const p of alleProben) if (p.datum) assert.match(p.datum, /^\d{4}-\d{2}-\d{2}$/, 'jedes Probenahmedatum JJJJ-MM-TT');
 if (lk.brandgeruchProben.length) assert.equal(lk.brandgeruchDatum, '27.11.2026');
+assert.doesNotMatch(JSON.stringify(lk), /25\.11\.2026/, 'kein Vorlagen-Datum übrig');
 // Gegenprobe: zurückgesetzt ist es wieder genau die Vorlage – sonst wurde nichts geändert
-const zurueck = JSON.parse(JSON.stringify(lk).replaceAll('26.9907', U.VORLAGE_NR).replaceAll('27.11.2026', U.VORLAGE_DATUM));
+const zurueck = JSON.parse(JSON.stringify(lk).replaceAll('26.9907', U.VORLAGE_NR).replaceAll('2026-11-27', U.VORLAGE_DATUM).replaceAll('27.11.2026', U.VORLAGE_DATUM));
 zurueck.gespeichertAm = vorlage.gespeichertAm;
 assert.deepEqual(zurueck, vorlage);
 assert.equal(vorlage.projekt.nr, U.VORLAGE_NR, 'Vorlage selbst unverändert');
 assert.equal(U.labelkitDatei('26.9907'), '26.9907_Daten.json');
+
+// ---- 1.63: Fotos für Termin 2 (Z-T4) ----
+const ot = (...l) => ({ ortstermin: '2026-11-27', weitereOrtstermine: l });
+assert.equal(U.termin2({ ortstermin: '2026-11-27' }), null, 'ein Termin: kein Termin 2');
+assert.equal(U.termin2(null), null);
+assert.equal(U.termin2(ot({ id: 't2', datum: '' })), null, 'ohne Datum');
+assert.equal(U.termin2(ot({ id: 't2', datum: '2026-02-30' })), null, 'kein gültiges Datum');
+assert.equal(U.termin2(ot({ id: 't2', datum: '02.12.2026' })), null, 'nur JJJJ-MM-TT');
+assert.equal(U.termin2(ot({ id: 'x', datum: '2026-12-02' })), null, 'ohne gültige Kennung');
+assert.deepEqual(U.termin2(ot({ id: 't2', datum: '2026-12-02', bezeichnung: ' Freimessung ', wer: 'Ric' })), { id: 't2', datum: '2026-12-02', bezeichnung: 'Freimessung' });
+assert.equal(U.termin2(ot({ id: 't3', datum: '2026-12-05' }, { id: 't4', datum: '2026-12-09' })).datum, '2026-12-05', 'erster weiterer Termin (t2 entfernt → t3 ist Termin 2)');
+const t2 = U.fotosTermin2({ id: 't2', datum: '2026-12-02' }, 'Ric');
+assert.equal(t2.ordner, 'fotos Ric 02.12', 'Ordner mit Kürzel und TT.MM (FotoKit: „Datum im Ordnernamen“)');
+assert.deepEqual(t2.fotos.map(x => x.datei), ['IMG_20261202_2000.jpg', 'IMG_20261202_2001.jpg', 'IMG_20261202_2002.jpg', 'IMG_20261202_2003.jpg']);
+assert.deepEqual(t2.fotos.map(x => x.motiv), ['Küche nach der Sanierung', 'Küche Decke gereinigt', 'Küche Wand B gereinigt', 'Flur Wand A gereinigt']);
+assert.ok(!t2.fotos.some(x => U.fotos('2026-11-27').some(y => y.datei === x.datei)), 'keine Namensgleichheit mit den Kernweg-Fotos');
+assert.equal(U.fotosTermin2({ datum: '2027-01-05' }, 'Dr. Ka').ordner, 'fotos Dr. Ka 05.01');
+assert.ok(!/^[_.]/.test(t2.ordner), 'FotoKit liest den Ordner (kein „_“/„.“ vorn)');
+assert.throws(() => U.fotosTermin2({ datum: '' }, 'Ric'), /gültiges Datum/);
+assert.throws(() => U.fotosTermin2(null, 'Ric'));
+assert.throws(() => U.fotosTermin2({ datum: '2026-12-02' }, ''), /Ich bin/);
+assert.throws(() => U.fotosTermin2({ datum: '2026-12-02' }, 'a/b'), /Ordnernamen/);
 
 // ---- Fotos und Grundriss ----
 const f = U.fotos('2026-11-27');
@@ -160,4 +187,4 @@ assert.equal(U.musterErlaubt(null, ['muster', '']), false, 'mosaik-kuerzel „mu
 assert.equal(U.musterErlaubt(null, [null, ' MUSTER']), false, 'aufwandkit-kuerzel „MUSTER“');
 assert.equal(U.musterErlaubt(null, ['RIC', null]), true);
 
-console.log('Übung: Runde, Projektdaten, LabelKit-Vorlage, Fotos, Grundriss, Löschregel (13 Gegenfälle), Erkennung, Kopien, Probenehmer MUSTER' + (fs.existsSync(TS) ? ' (gegen BelegKits time-store.js)' : '') + ', Kürzel-Schutz – OK');
+console.log('Übung: Runde, Projektdaten, LabelKit-Vorlage (Datum JJJJ-MM-TT), Fotos für Termin 2, Fotos, Grundriss, Löschregel (13 Gegenfälle), Erkennung, Kopien, Probenehmer MUSTER' + (fs.existsSync(TS) ? ' (gegen BelegKits time-store.js)' : '') + ', Kürzel-Schutz – OK');
