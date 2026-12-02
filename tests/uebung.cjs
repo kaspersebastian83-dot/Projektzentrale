@@ -107,4 +107,57 @@ assert.equal(U.erkennen({ pfad: undefined, name: 'Übungen', kinder: [RUNDE] }),
 assert.deepEqual(U.zuletztOhne([RUNDE, '26.0612 Teststraße Köln Ric', '26.9901 ÜBUNG Musterstraße Musterstadt Ric', 'X'], ['X']), ['26.0612 Teststraße Köln Ric']);
 assert.equal(U.zuletztOhne(undefined, []), undefined);
 
-console.log('Übung: Runde, Projektdaten, LabelKit-Vorlage, Fotos, Grundriss, Löschregel (13 Gegenfälle), Erkennung – OK');
+// ---- 1.62: Kopien (B-T2) ----
+assert.deepEqual(U.KOPIEN, ['_Spektron-Mitarbeiter.json', '_Spektron-Skalen.json', '_Spektron-BerichtKit.json', '_AufwandKit-Einstellungen.json'], 'Kopierliste mit den BelegKit-Einstellungen');
+for (const n of ['_Spektron-Unterschriften', '_TeamKit', '_LagerKit', '_LexiKit']) assert.ok(!U.KOPIEN.some(k => k.startsWith(n)), 'nicht kopiert: ' + n);
+const AWK = path.join(root, '..', 'aufwandkit', 'index.html');
+if (fs.existsSync(AWK)) assert.equal(fs.readFileSync(AWK, 'utf8').match(/const EINST_DATEI = '([^']+)'/)[1], U.KOPIEN[3], 'Dateiname wie BelegKit (EINST_DATEI)');
+
+// ---- 1.62: Zeitdatei des erfundenen Probenehmers „MUSTER“ (B-T3) ----
+assert.equal(U.MUSTER_KUERZEL, 'MUSTER'); assert.equal(U.MUSTER_DATEI, 'Aufwand_MUSTER.json');
+const mz = U.musterZeiten('26.9907', '2026-11-27');
+assert.deepEqual(mz, { format: 'aufwandkit-zeiten', version: 1, projekt: '26.9907', kuerzel: 'MUSTER', eintraege: [{ id: 'uebung-pn-1', datum: '2026-11-27', art: 'ort', rolle: 'Probenehmer',
+  stunden: '5', km: '', spesen: '1', hotelAnzahl: '', hotelBetrag: '', notiz: 'ÜBUNG – vorbereitet (erfundener Probenehmer)' }] });
+assert.equal(U.musterZeitenText('26.9907', '2026-11-27'), JSON.stringify(mz, null, 2) + '\n', 'geschrieben wie BelegKit');
+// Dateiname = Kürzel, wie BelegKit die Kollegen-Dateien erkennt (index.html ladeAlles: /^Aufwand_([A-Za-zÄÖÜäöü]{1,6})\.json$/)
+assert.equal(/^Aufwand_([A-Za-zÄÖÜäöü]{1,6})\.json$/.exec(U.MUSTER_DATEI)[1].toUpperCase(), mz.kuerzel);
+// Datum = Ortstermin der Runde (Projektdaten), Projekt = Rundennummer
+const pj9 = U.projektdaten(9, heute, 'Rita Beispiel');
+assert.equal(U.musterZeiten(U.nummer(9), pj9.ortstermin).eintraege[0].datum, pj9.ortstermin);
+assert.equal(U.musterZeiten(U.nummer(9), pj9.ortstermin).projekt, '26.9909');
+assert.throws(() => U.musterZeiten('26.0612', '2026-11-27'), /Übungsrunde/, 'nie für ein echtes Projekt');
+assert.throws(() => U.musterZeiten('26.9907', ''), /Ortstermin/);
+// gegen BelegKits eigene Prüfregel (time-store.js aus ../aufwandkit), wenn das Repo daneben liegt
+const TS = path.join(root, '..', 'aufwandkit', 'time-store.js');
+if (fs.existsSync(TS)){
+  const TimeStore = require(TS);
+  const bytes = new TextEncoder().encode(U.musterZeitenText('26.9907', '2026-11-27'));
+  assert.deepEqual(TimeStore.parse({ exists: true, bytes }, { projekt: '26.9907', kuerzel: 'MUSTER' }), mz, 'BelegKit liest die Datei');
+  assert.throws(() => TimeStore.parse({ exists: true, bytes }, { projekt: '26.9908', kuerzel: 'MUSTER' }), /Projektnummer/, 'Gegenprobe: andere Runde');
+  assert.throws(() => TimeStore.parse({ exists: true, bytes }, { projekt: '26.9907', kuerzel: 'RIC' }), /Mitarbeiterkürzel/, 'Gegenprobe: anderes Kürzel');
+}else{ if (process.env.AUFWANDKIT_PFLICHT) throw Error('BelegKit fehlt neben der Projektzentrale (../aufwandkit)'); console.log('(BelegKit nicht daneben – Prüfung gegen time-store.js übersprungen)'); }
+
+// ---- 1.62: Kürzel-Schutz ----
+const ma = (...p) => ({ format: 'spektron-mitarbeiter', version: 1, personen: p });
+assert.equal(U.musterErlaubt(null), true, 'keine Mitarbeiterliste');
+// Liste da, aber nicht im Format der Projektzentrale (maLesen: „unbekanntes Format“) → nicht prüfbar → keine Datei (Codex)
+assert.equal(U.musterErlaubt({}), false, 'ohne format/personen');
+assert.equal(U.musterErlaubt({ format: 'spektron-mitarbeiter', version: 1 }), false, 'ohne personen');
+assert.equal(U.musterErlaubt({ format: 'spektron-mitarbeiter', version: 1, personen: {} }), false, 'personen kein Array');
+assert.equal(U.musterErlaubt({ format: 'etwas-anderes', personen: [] }), false, 'falsches Format');
+assert.equal(U.musterErlaubt([]), false, 'Array statt Objekt');
+assert.equal(U.musterErlaubt('x'), false);
+assert.equal(U.musterErlaubt(ma()), true, 'leere, gültige Liste');
+assert.equal(U.musterErlaubt(ma({ ordnerKuerzel: 'Ric', appKuerzel: 'RIC', name: 'Rita' }, { ordnerKuerzel: 'Luc', appKuerzel: '', name: 'Lukas' })), true);
+assert.equal(U.musterErlaubt(ma({ ordnerKuerzel: 'Mus', appKuerzel: 'Muster', name: 'M' })), false, 'App-Kürzel „Muster“');
+assert.equal(U.musterErlaubt(ma({ ordnerKuerzel: 'Mus', appKuerzel: ' MUSTER ', name: 'M' })), false, 'mit Leerzeichen');
+assert.equal(U.musterErlaubt(ma({ ordnerKuerzel: 'Mus', appKuerzel: 'muster', name: 'M', aktiv: false })), false, 'auch inaktiv');
+assert.equal(U.musterErlaubt(ma({ ordnerKuerzel: 'Muster', appKuerzel: '', name: 'M' })), false, 'ohne App-Kürzel: Ordnerkürzel zählt');
+assert.equal(U.musterErlaubt(ma({ ordnerKuerzel: 'Muster', appKuerzel: 'MU', name: 'M' })), true, 'App-Kürzel gesetzt und anders');
+assert.equal(U.musterErlaubt(ma({ ordnerKuerzel: 'Ric', appKuerzel: 'MUSTERX', name: 'M' })), true);
+// „Ihr Kürzel“ in BelegKit/LabelKit (localStorage) – von Hand getippt
+assert.equal(U.musterErlaubt(null, ['muster', '']), false, 'mosaik-kuerzel „muster“');
+assert.equal(U.musterErlaubt(null, [null, ' MUSTER']), false, 'aufwandkit-kuerzel „MUSTER“');
+assert.equal(U.musterErlaubt(null, ['RIC', null]), true);
+
+console.log('Übung: Runde, Projektdaten, LabelKit-Vorlage, Fotos, Grundriss, Löschregel (13 Gegenfälle), Erkennung, Kopien, Probenehmer MUSTER' + (fs.existsSync(TS) ? ' (gegen BelegKits time-store.js)' : '') + ', Kürzel-Schutz – OK');

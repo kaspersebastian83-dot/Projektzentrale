@@ -149,11 +149,20 @@ jobs:
         env:
           ZWEIG: ${{ github.head_ref }}
         run: git clone --quiet --depth 1 --branch "$ZWEIG" https://github.com/kaspersebastian83-dot/labelkit.git ../labelkit 2>/dev/null || git clone --quiet --depth 1 https://github.com/kaspersebastian83-dot/labelkit.git ../labelkit
-      - name: Practice run (1.61) – create, band, real LabelKit opens the template, end, continue, reset with counter-cases, hand-picked archive; real archive byte-identical; without practice like 1.60.0
+      - name: BelegKit daneben holen (Übung 1.62 – echtes BelegKit liest Kopie und Probenehmer MUSTER)
+        env:
+          ZWEIG: ${{ github.head_ref }}
+        run: git clone --quiet --depth 1 --branch "$ZWEIG" https://github.com/kaspersebastian83-dot/aufwandkit.git ../aufwandkit 2>/dev/null || git clone --quiet --depth 1 https://github.com/kaspersebastian83-dot/aufwandkit.git ../aufwandkit
+      - name: Practice run (1.61/1.62) – create (incl. BelegKit settings copy and sampler MUSTER), band, real LabelKit and BelegKit, end, continue, reset with counter-cases, hand-picked archive; real archive byte-identical; without practice like 1.61.0
         run: node tests/uebung-browser.cjs ${{ matrix.browser }}
         env:
           LABELKIT_PFLICHT: '1'
+          AUFWANDKIT_PFLICHT: '1'
           GIT_HISTORIE_PFLICHT: '1'
+      - name: Practice rules against BelegKit's time-store.js (BelegKit is next to it here)
+        run: node tests/uebung.cjs
+        env:
+          AUFWANDKIT_PFLICHT: '1'
       - name: TeamKit daneben holen (Anbindung im Rahmen prüfen)
         env:
           ZWEIG: ${{ github.head_ref }}

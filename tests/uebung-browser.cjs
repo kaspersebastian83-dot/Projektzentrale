@@ -1,6 +1,6 @@
 // 1.61: Übung „Lernen durch Machen“ im echten Browser – node tests/uebung-browser.cjs [chromium]
 // Erfundenes Archiv im OPFS (zwei echte Projekte, Mitarbeiterliste, Skalen, BerichtKit-Einstellungen, Unterschriften, _TeamKit).
-//  0. Ohne Übung wie 1.60.0 (Git-Historie, gleiche Adresse): Liste, Fortschritt, Durchlaufzeiten, Auslastung, _Projekt.json eines
+//  0. Ohne Übung wie 1.61.0 (Git-Historie, gleiche Adresse): Liste, Fortschritt, Durchlaufzeiten, Auslastung, _Projekt.json eines
 //     echten Projekts (öffnen schreibt nichts; eine Änderung schreibt dieselbe Datei bis auf Zeit und Fassung); kein Band.
 //  1. Anlegen ohne „Ich bin …“: Rückfrage, dann „Wer bist du?“ → Übungsordner, Kopien (ohne Unterschriften), Runde 26.9901 mit
 //     _Spektron, Projektdaten (uebung: true, alle Pflichtangaben), LabelKit-Datei, 8 Fotos, Grundriss; Band; Liste nur Übung; AidKit #uebung.
@@ -11,24 +11,35 @@
 //  6. Zwei Fenster: Beenden im einen, Zurücksetzen im anderen gleichzeitig → echtes Archiv unverändert; ein altes Fenster folgt in die
 //     Übung und wieder hinaus; Zurücksetzen ohne „Ich bin …“ verweigert; Archivordner von Hand wählen beendet die Übung.
 //  7. Echtes Archiv byte-gleich (alle Dateien vorher/nachher) bis auf den neuen Ordner _Spektron-Uebung; keine Skriptfehler.
+// 1.62 (Nebentour BelegKit): erfundene BelegKit-Einstellungen im Archiv → Kopie im Übungsordner byte-gleich; Zeitdatei des erfundenen
+//     Probenehmers „MUSTER“ in _Spektron/BelegKit der Runde; Kachel „Abrechnung“ weiter „Noch keine Zeiten erfasst“. Mit ../aufwandkit
+//     daneben echtes BelegKit: „Alle Kollegen“ mit MUSTER 5 Std., Asbest aus den kopierten Einstellungen zugeordnet (kein gelber Hinweis).
+//     Zurücksetzen ohne Einstellungen im Archiv → alte Kopie weg; mit „Muster“ als App-Kürzel in der Mitarbeiterliste → keine Zeitdatei.
 const assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), http = require('node:http'), path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const playwright = require('playwright');
-const name = process.argv[2] || 'chromium', root = path.join(__dirname, '..'), STAND_1_60 = '8240f89';
-const LK = path.join(root, '..', 'labelkit');
+const name = process.argv[2] || 'chromium', root = path.join(__dirname, '..'), STAND_VOR = '0779f36';
+const LK = path.join(root, '..', 'labelkit'), AWK = path.join(root, '..', 'aufwandkit');
 const R1 = '26.0612 Teststraße Köln Ric', R2 = '26.0613 Beispielweg Bonn Luc', RUNDE1 = '26.9901 ÜBUNG Musterstraße Musterstadt Ric', RUNDE2 = '26.9902 ÜBUNG Musterstraße Musterstadt Ric';
 const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const errors = [];
 let altRoot = '';
-const lkDa = fs.existsSync(path.join(LK, 'index.html'));
+const lkDa = fs.existsSync(path.join(LK, 'index.html')), awDa = fs.existsSync(path.join(AWK, 'index.html'));
+// Erfundene BelegKit-Einstellungen (keine echten Preise): mit Asbestposition und Sätzen für 3.002, damit die Kopie sichtbar wirkt
+const EINST = { format: 'aufwandkit-einstellungen', version: 1,
+  positionen: [{ key: 'lab-asbest', titel: 2, nr: '2.010', text: 'Asbestanalyse(n)', einheit: '', preis: '7,00' }],
+  zuordnung: { 'pak-wisch': 'lab-pak', 'pak-material': 'lab-pak', 'chlorid-wisch': 'lab-chlorid-wisch', 'brandgeruch': '-', 'asbest-material': 'lab-asbest' },
+  personen: [{ kuerzel: 'RIC', name: 'Rita Beispiel', rolle: 'Sachverständiger' }], saetze: { seite: '1,00', foto: '0,50', pauschale: '3,00' }, erfunden: 'Testdaten' };
+const EINST_TEXT = '\uFEFF' + JSON.stringify(EINST, null, 2) + '\r\n';   // mit BOM und CRLF: die Kopie muss byte-gleich sein, nicht nur gleich gelesen
 (async () => {
-  try{ altRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'pz-1.60.0-')); execFileSync('sh', ['-c', `git -C "${root}" archive ${STAND_1_60} | tar -x -C "${altRoot}"`]); }
-  catch(e){ if (process.env.GIT_HISTORIE_PFLICHT) throw e; altRoot = ''; console.log('(Projektzentrale 1.60.0 nicht in der Git-Historie – Vergleich übersprungen)'); }
+  try{ altRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'pz-1.61.0-')); execFileSync('sh', ['-c', `git -C "${root}" archive ${STAND_VOR} | tar -x -C "${altRoot}"`]); }
+  catch(e){ if (process.env.GIT_HISTORIE_PFLICHT) throw e; altRoot = ''; console.log('(Projektzentrale 1.61.0 nicht in der Git-Historie – Vergleich übersprungen)'); }
   if (!lkDa){ if (process.env.LABELKIT_PFLICHT) throw Error('LabelKit fehlt neben der Projektzentrale (../labelkit)'); console.log('(LabelKit nicht daneben – LabelKit-Teil übersprungen)'); }
+  if (!awDa){ if (process.env.AUFWANDKIT_PFLICHT) throw Error('BelegKit fehlt neben der Projektzentrale (../aufwandkit)'); console.log('(BelegKit nicht daneben – BelegKit-Teil übersprungen)'); }
   const server = http.createServer((req, res) => {
     const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (p.startsWith('/teamkit/') || p.startsWith('/aidkit/')){ res.writeHead(200, { 'content-type': TYP['.html'] }); return res.end('<!doctype html><title>Testziel</title>'); }
-    const [base, rel] = p.startsWith('/pz/') ? [root, p.slice(4)] : p.startsWith('/alt/') && altRoot ? [altRoot, p.slice(5)] : p.startsWith('/labelkit/') && lkDa ? [LK, p.slice(10)] : [null, ''];
+    const [base, rel] = p.startsWith('/pz/') ? [root, p.slice(4)] : p.startsWith('/alt/') && altRoot ? [altRoot, p.slice(5)] : p.startsWith('/labelkit/') && lkDa ? [LK, p.slice(10)] : p.startsWith('/aufwandkit/') && awDa ? [AWK, p.slice(12)] : [null, ''];
     const f = base && path.join(base, rel || 'index.html');
     if (!f || !f.startsWith(base) || !fs.existsSync(f) || fs.statSync(f).isDirectory()){ res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'content-type': TYP[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f));
@@ -47,7 +58,7 @@ const lkDa = fs.existsSync(path.join(LK, 'index.html'));
     const kann = await page.evaluate(async () => { try{ const r = await navigator.storage.getDirectory(); const h = await r.getFileHandle('probe', { create: true }); if (!h.createWritable) return false; await r.removeEntry('probe'); return true; }catch(e){ return false; } });
     if (!kann){ console.log(`OK (${name}, ohne Ordnerzugriff übersprungen)`); return; }
     // ---- erfundenes Archiv ----
-    await page.evaluate(async ([R1, R2]) => {
+    await page.evaluate(async ([R1, R2, EINST_TEXT]) => {
       const root = await navigator.storage.getDirectory(); for await (const [k] of root.entries()) await root.removeEntry(k, { recursive: true });
       const A = await root.getDirectoryHandle('Mosaik Archivordner', { create: true });
       const put = async (d, n, t) => { const w = await (await d.getFileHandle(n, { create: true })).createWritable(); await w.write(t); await w.close(); };
@@ -55,6 +66,7 @@ const lkDa = fs.existsSync(path.join(LK, 'index.html'));
       await put(A, '_Spektron-Mitarbeiter.json', JSON.stringify({ format: 'spektron-mitarbeiter', version: 1, personen: [{ ordnerKuerzel: 'Ric', appKuerzel: 'Ric', name: 'Rita Beispiel', aktiv: true }, { ordnerKuerzel: 'Luc', appKuerzel: 'Luc', name: 'Lukas Muster', aktiv: true }] }, null, 2));
       await put(A, '_Spektron-Skalen.json', '{"format":"spektron-skalen","version":1,"erfunden":true}');
       await put(A, '_Spektron-BerichtKit.json', '{"format":"spektron-berichtkit-einstellungen","version":1,"labor":"Erfundenes Labor"}');
+      await put(A, '_AufwandKit-Einstellungen.json', EINST_TEXT);
       await put(await sub(A, '_Spektron-Unterschriften'), 'Ric.png', 'keine echte Unterschrift');
       await put(await sub(A, '_TeamKit'), 'beitraege.json', '[]');
       const projekt = async (name, d) => {
@@ -69,7 +81,7 @@ const lkDa = fs.existsSync(path.join(LK, 'index.html'));
       await projekt(R2, { ortstermin: '2026-11-21' });
       await new Promise((ok, no) => { const r = indexedDB.open('mosaik-suite', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => no(r.error);
         r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'); const s = t.objectStore('kv'); s.put(A, 'archiv'); s.put([R1], 'zuletzt'); t.oncomplete = () => { r.result.close(); ok(); }; }; });
-    }, [R1, R2]);
+    }, [R1, R2, EINST_TEXT]);
     const kv = k => page.evaluate(k => new Promise(ok => { const r = indexedDB.open('mosaik-suite', 1); r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => { const v = q.result; r.result.close(); ok(v && v.kind ? v.name : v === undefined ? null : v); }; }; }), k);
     /** Alle Dateien des echten Archivs (Pfad → SHA-256), ohne den Übungsordner. */
     const abbild = () => page.evaluate(async () => {
@@ -84,10 +96,13 @@ const lkDa = fs.existsSync(path.join(LK, 'index.html'));
       try{ for (const x of t.slice(0, -1)) d = await d.getDirectoryHandle(x); const f = await (await d.getFileHandle(t.at(-1))).getFile(); return { text: await f.text(), size: f.size, bytes: [...new Uint8Array(await f.slice(0, 4).arrayBuffer())] }; }catch(e){ return null; } }, t);
     const liste = (...t) => page.evaluate(async t => { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');
       try{ for (const x of t) d = await d.getDirectoryHandle(x); const o = []; for await (const [n, h] of d.entries()) o.push(n + (h.kind === 'directory' ? '/' : '')); return o.sort(); }catch(e){ return null; } }, t);
+    const hash = (...t) => page.evaluate(async t => { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');
+      try{ for (const x of t.slice(0, -1)) d = await d.getDirectoryHandle(x); return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await (await (await d.getFileHandle(t.at(-1))).getFile()).arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join(''); }catch(e){ return null; } }, t);
+    const KOPIEN = ['_AufwandKit-Einstellungen.json', '_Spektron-BerichtKit.json', '_Spektron-Mitarbeiter.json', '_Spektron-Skalen.json'];
     let vorher = await abbild();
     const listeFertig = async () => { await page.locator('.proj').first().waitFor(); await page.waitForFunction(() => ![...document.querySelectorAll('.proj')].some(e => e.dataset.gruppe === 'lesen'), null, { timeout: 15000 }); };
 
-    // ---- 0. Ohne Übung wie 1.60.0 ----
+    // ---- 0. Ohne Übung wie 1.61.0 (1.62: Vergleich mit dem Stand vor diesem Zweig; bis 1.61 mit 1.60.0) ----
     const stand = async (basis) => {
       await page.goto(url(basis)); await listeFertig();
       const r = { liste: await page.locator('#list').innerHTML() };
@@ -119,7 +134,7 @@ const lkDa = fs.existsSync(path.join(LK, 'index.html'));
     assert.match(neu.fortschritt, /2 Projekte im Büro/);
     if (altRoot){
       const alt = await stand('/alt/');
-      for (const k of ['liste', 'fortschritt', 'durchlauf', 'auslastung', 'offenUnveraendert', 'pjNachher']) assert.equal(neu[k], alt[k], `ohne Übung wie 1.60.0: ${k}`);
+      for (const k of ['liste', 'fortschritt', 'durchlauf', 'auslastung', 'offenUnveraendert', 'pjNachher']) assert.equal(neu[k], alt[k], `ohne Übung wie 1.61.0: ${k}`);
     }
     // „Heute für dich“ (mit Kürzel und ohne): kleiner Link zur Übung
     await page.evaluate(() => localStorage.setItem('spektron-ich', 'Ric'));
@@ -150,11 +165,12 @@ const lkDa = fs.existsSync(path.join(LK, 'index.html'));
     assert.ok(geoeffnet.some(u => /\/aidkit\/#uebung$/.test(u)), 'Handbuch beim Kapitel „uebung“ geöffnet: ' + geoeffnet.join(', '));
     assert.equal(await kv('archiv'), 'Übung Ric'); assert.equal(await kv('archiv-echt'), 'Mosaik Archivordner');
     assert.deepEqual(await liste('_Spektron-Uebung'), ['Übung Ric/']);
-    assert.deepEqual(await liste('_Spektron-Uebung', 'Übung Ric'), [RUNDE1 + '/', '_Spektron-BerichtKit.json', '_Spektron-Mitarbeiter.json', '_Spektron-Skalen.json'], 'Kopien, keine Unterschriften/_TeamKit');
-    for (const n of ['_Spektron-BerichtKit.json', '_Spektron-Mitarbeiter.json', '_Spektron-Skalen.json']) assert.equal((await liesDatei('_Spektron-Uebung', 'Übung Ric', n)).text, (await liesDatei(n)).text, 'Kopie gleich: ' + n);
+    assert.deepEqual(await liste('_Spektron-Uebung', 'Übung Ric'), [RUNDE1 + '/', ...KOPIEN], 'Kopien (1.62: mit BelegKit-Einstellungen), keine Unterschriften/_TeamKit');
+    for (const n of KOPIEN){ assert.ok(await hash(n)); assert.equal(await hash('_Spektron-Uebung', 'Übung Ric', n), await hash(n), 'Kopie byte-gleich: ' + n); }
     const U1 = ['_Spektron-Uebung', 'Übung Ric', RUNDE1];
     assert.deepEqual(await liste(...U1), ['Emails/', 'Fotos/', 'Laboraufträge/', 'Laborergebnisse/', 'Mitteilungen/', 'Pläne/', 'Rechnung Labore/', '_Spektron/']);
-    assert.deepEqual(await liste(...U1, '_Spektron'), ['BITTE NICHT ANFASSEN.txt', 'LabelKit/', '_Projekt.json', '_Projekt_Sicherungen/'], 'wie jedes Spektron-Projekt (Sicherung von project-store.js)');
+    assert.deepEqual(await liste(...U1, '_Spektron'), ['BITTE NICHT ANFASSEN.txt', 'BelegKit/', 'LabelKit/', '_Projekt.json', '_Projekt_Sicherungen/'], 'wie jedes Spektron-Projekt (Sicherung von project-store.js); 1.62: BelegKit/');
+    assert.equal(await liste(...U1, 'Abrechnung'), null, 'kein alter Ort „Abrechnung“');
     const pj = JSON.parse((await liesDatei(...U1, '_Spektron', '_Projekt.json')).text);
     assert.equal(pj.uebung, true); assert.equal(pj.format, 'mosaik-projekt'); assert.equal(pj.projektnummer, '26.9901'); assert.equal(pj.schadenort, 'ÜBUNG Musterstraße Musterstadt');
     assert.equal(pj.sachverstaendiger, 'Rita Beispiel'); assert.equal(pj.schadennummer, 'ÜBUNG-0001');
@@ -171,6 +187,14 @@ const lkDa = fs.existsSync(path.join(LK, 'index.html'));
       const b = await createImageBitmap(await (await d.getFileHandle((await (async () => { for await (const [n] of d.entries()) return n; })()))).getFile()); return [b.width, b.height]; }, [...U1, 'Fotos']);
     assert.deepEqual(dim, [1600, 1200]);
     assert.match((await liesDatei(...U1, 'Pläne', 'Grundriss EG ÜBUNG.svg')).text, /ÜBUNG – erfundener Grundriss EG, Musterstraße 12/);
+    // 1.62: Zeitdatei des erfundenen Probenehmers – nur im BelegKit-Ort der Runde, genau wie BelegKit schreibt
+    assert.deepEqual(await liste(...U1, '_Spektron', 'BelegKit'), ['Aufwand_MUSTER.json']);
+    const mz = { format: 'aufwandkit-zeiten', version: 1, projekt: '26.9901', kuerzel: 'MUSTER', eintraege: [{ id: 'uebung-pn-1', datum: pj.ortstermin, art: 'ort', rolle: 'Probenehmer',
+      stunden: '5', km: '', spesen: '1', hotelAnzahl: '', hotelBetrag: '', notiz: 'ÜBUNG – vorbereitet (erfundener Probenehmer)' }] };
+    assert.equal((await liesDatei(...U1, '_Spektron', 'BelegKit', 'Aufwand_MUSTER.json')).text, JSON.stringify(mz, null, 2) + '\n', 'Zeitdatei MUSTER');
+    // Kachel „Abrechnung“ liest nur gespeicherte Stände – unverändert
+    await page.waitForFunction(() => /\S/.test(document.querySelector('[data-kachel="abrechnung"] [data-ktext]')?.textContent || ''), null, { timeout: 10000 });
+    assert.equal((await page.locator('[data-kachel="abrechnung"] [data-ktext]').textContent()).trim(), 'Noch keine Zeiten erfasst', 'Kachel „Abrechnung“ unverändert');
     assert.deepEqual(await abbild(), vorher, 'echtes Archiv unverändert (bis auf _Spektron-Uebung)');
 
     // ---- 2. Echtes LabelKit öffnet die Vorlage ----
@@ -186,6 +210,28 @@ const lkDa = fs.existsSync(path.join(LK, 'index.html'));
       if (lkd.brandgeruchProben.length) assert.ok(kacheln.some(t => /^Brandgeruch ?3 erfasst/.test(t)), 'Kachel Brandgeruch: ' + kacheln.join(' | '));
       await lk.close();
       assert.deepEqual(await kv('zuletzt'), [RUNDE1, R1], 'LabelKit führt die Übung in „zuletzt“');
+    }
+    // ---- 2b. Echtes BelegKit im Übungsprojekt (1.62): MUSTER unter „Alle Kollegen“, Einstellungen aus der Kopie ----
+    if (awDa){
+      const aw = await ctx.newPage();
+      await aw.goto(url('/aufwandkit/?projekt=' + encodeURIComponent(RUNDE1)));
+      await aw.waitForFunction(() => /›/.test(document.getElementById('projekt').textContent), null, { timeout: 20000 });
+      await aw.locator('button[data-tab="zeiten"]').waitFor({ timeout: 15000 }); await aw.locator('button[data-tab="zeiten"]').click();
+      await aw.locator('#kollegen table').waitFor({ timeout: 10000 });
+      const kol = await aw.locator('#kollegen tbody tr').evaluateAll(rs => rs.map(r => [...r.cells].map(c => c.textContent.trim())));
+      const muster = kol.find(z => z[0] === 'MUSTER');
+      assert.ok(muster, 'Alle Kollegen: MUSTER – ' + JSON.stringify(kol));
+      assert.equal(muster[1], '5', 'MUSTER: 5 Std. Ortstermin – ' + JSON.stringify(muster));
+      await aw.locator('button[data-tab="einst"]').click();
+      assert.match(await aw.locator('#inhalt .kopfzeile .m').first().textContent(), /gilt für alle Projekte · _AufwandKit-Einstellungen\.json im Archivordner/, 'Einstellungen aus der Kopie');
+      await aw.locator('button[data-tab="abrechnung"]').click();
+      const abr = (await aw.locator('#inhalt').textContent()).replace(/\s+/g, ' ');
+      assert.doesNotMatch(abr, /keiner Position zugeordnet/, 'kein Asbest-Hinweis');
+      assert.match(abr, /2\.010 ?Asbestanalyse\(n\) ?LabelKit: 1 Asbest – Materialproben ?1/, 'Asbest auf der Position aus den kopierten Einstellungen');
+      assert.match(abr, /1\.006 ?Probenehmer ?Zeiten \(Ortstermin\) ?5 ?Std\./, 'Probenehmer 5 Std. in Titel 1');
+      await aw.close();
+      assert.deepEqual(await liste(...U1, '_Spektron', 'BelegKit'), ['Aufwand_MUSTER.json'], 'BelegKit öffnen schreibt nichts');
+      assert.equal(await hash('_Spektron-Uebung', 'Übung Ric', '_AufwandKit-Einstellungen.json'), await hash('_AufwandKit-Einstellungen.json'), 'Kopie unverändert');
     }
 
     // ---- 3. Übung beenden ----
@@ -205,7 +251,7 @@ const lkDa = fs.existsSync(path.join(LK, 'index.html'));
     assert.match(await page.locator('#dialog').textContent(), /Deine Übung „26\.9901 ÜBUNG Musterstraße Musterstadt Ric“ ist noch da\. Dorthin wechseln\?/);
     await page.locator('#dYes', { hasText: 'Wechseln' }).click();
     await page.locator('#uebungBand').waitFor(); await page.waitForFunction(n => document.querySelector('.proj.active')?.dataset.name === n, RUNDE1);
-    assert.deepEqual(await liste('_Spektron-Uebung', 'Übung Ric'), [RUNDE1 + '/', '_Spektron-BerichtKit.json', '_Spektron-Mitarbeiter.json', '_Spektron-Skalen.json'], 'nichts neu angelegt');
+    assert.deepEqual(await liste('_Spektron-Uebung', 'Übung Ric'), [RUNDE1 + '/', ...KOPIEN], 'nichts neu angelegt');
 
     // ---- 5. Zurücksetzen mit Gegenfällen ----
     const G_NAME = '26.9901-Kopie ÜBUNG Musterstraße Musterstadt Ric', G_OHNE = '26.9901 ÜBUNG ohne Kennzeichen Ric', G_LUC = '26.9901 ÜBUNG Musterstraße Musterstadt Luc';
@@ -218,8 +264,11 @@ const lkDa = fs.existsSync(path.join(LK, 'index.html'));
       await mk(ric, b, { format: 'mosaik-projekt', version: 1 });
       await mk(await U.getDirectoryHandle('Übung Luc', { create: true }), c, { format: 'mosaik-projekt', version: 1, uebung: true });
     }, [G_NAME, G_OHNE, G_LUC]);
-    const skalen = (await liesDatei('_Spektron-Skalen.json')).text;
-    await page.evaluate(async () => { const A = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner'); await A.removeEntry('_Spektron-Skalen.json'); });
+    const skalen = (await liesDatei('_Spektron-Skalen.json')).text, maText = (await liesDatei('_Spektron-Mitarbeiter.json')).text;
+    // 1.62: Einstellungen fehlen im Archiv → alte Kopie weg; jemand mit App-Kürzel „Muster“ → keine Zeitdatei (Kürzel-Schutz)
+    await page.evaluate(async ma => { const A = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner'); await A.removeEntry('_Spektron-Skalen.json'); await A.removeEntry('_AufwandKit-Einstellungen.json');
+      const o = JSON.parse(ma); o.personen.push({ ordnerKuerzel: 'Mus', appKuerzel: 'Muster', name: 'Max Erfunden', aktiv: true });
+      const w = await (await A.getFileHandle('_Spektron-Mitarbeiter.json')).createWritable(); await w.write(JSON.stringify(o, null, 2)); await w.close(); }, maText);
     await page.locator('#uebReset').click(); await page.locator('#dYes').waitFor();
     const frage = await page.locator('#dialog').textContent();
     assert.match(frage, /Gelöscht werden in _Spektron-Uebung\\Übung Ric/); assert.match(frage, /26\.9901 ÜBUNG Musterstraße Musterstadt Ric/);
@@ -228,8 +277,10 @@ const lkDa = fs.existsSync(path.join(LK, 'index.html'));
     await page.locator('#dYes', { hasText: 'Zurücksetzen' }).click();
     await page.waitForFunction(() => /Übung zurückgesetzt/.test(document.getElementById('banner').textContent), null, { timeout: 20000 });
     await page.waitForFunction(n => document.querySelector('.proj.active')?.dataset.name === n, RUNDE2);
-    assert.deepEqual(await liste('_Spektron-Uebung', 'Übung Ric'), [G_OHNE + '/', G_NAME + '/', RUNDE2 + '/', '_Spektron-BerichtKit.json', '_Spektron-Mitarbeiter.json'].sort(), 'nur die Runde gelöscht; Skalen fehlen im Archiv → alte Kopie weg (Codex)');
-    await page.evaluate(async t => { const A = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner'); const w = await (await A.getFileHandle('_Spektron-Skalen.json', { create: true })).createWritable(); await w.write(t); await w.close(); }, skalen);
+    assert.deepEqual(await liste('_Spektron-Uebung', 'Übung Ric'), [G_OHNE + '/', G_NAME + '/', RUNDE2 + '/', '_Spektron-BerichtKit.json', '_Spektron-Mitarbeiter.json'].sort(), 'nur die Runde gelöscht; Skalen und BelegKit-Einstellungen fehlen im Archiv → alte Kopien weg');
+    assert.equal(await liste('_Spektron-Uebung', 'Übung Ric', RUNDE2, '_Spektron', 'BelegKit'), null, 'Kürzel-Schutz: „Muster“ in der Mitarbeiterliste → keine Zeitdatei, kein BelegKit-Ordner');
+    await page.evaluate(async ([skalen, ma, einst]) => { const A = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');
+      for (const [n, t] of [['_Spektron-Skalen.json', skalen], ['_Spektron-Mitarbeiter.json', ma], ['_AufwandKit-Einstellungen.json', einst]]){ const w = await (await A.getFileHandle(n, { create: true })).createWritable(); await w.write(t); await w.close(); } }, [skalen, maText, EINST_TEXT]);
     assert.deepEqual(await liste('_Spektron-Uebung', 'Übung Luc'), [G_LUC + '/'], 'fremdes Kürzel unberührt');
     assert.equal(JSON.parse((await liesDatei('_Spektron-Uebung', 'Übung Ric', RUNDE2, '_Spektron', '_Projekt.json')).text).schadennummer, 'ÜBUNG-0002');
     assert.ok(await liesDatei('_Spektron-Uebung', 'Übung Ric', RUNDE2, '_Spektron', 'LabelKit', '26.9902_Daten.json'));
@@ -275,7 +326,7 @@ const lkDa = fs.existsSync(path.join(LK, 'index.html'));
     // ---- 7. Echtes Archiv byte-gleich, keine Skriptfehler ----
     assert.deepEqual(await abbild(), vorher, 'echtes Archiv byte-gleich (alle Dateien) bis auf _Spektron-Uebung');
     assert.deepEqual(errors, []);
-    console.log(`OK (${name}): ohne Übung wie 1.60.0${altRoot ? '' : ' (Vergleich übersprungen)'}, anlegen, ${lkDa ? 'LabelKit öffnet die Vorlage, ' : ''}beenden, fortsetzen, zurücksetzen mit Gegenfällen, zweites Fenster, Hand-Wahl – Archiv byte-gleich`);
+    console.log(`OK (${name}): ohne Übung wie 1.61.0${altRoot ? '' : ' (Vergleich übersprungen)'}, anlegen (mit BelegKit-Einstellungen und Probenehmer MUSTER), ${lkDa ? 'LabelKit öffnet die Vorlage, ' : ''}${awDa ? 'BelegKit zeigt MUSTER und rechnet mit der Kopie, ' : ''}beenden, fortsetzen, zurücksetzen mit Gegenfällen, zweites Fenster, Hand-Wahl – Archiv byte-gleich`);
   }catch(e){
     console.error(e); console.error('Seitenfehler:', errors);
     console.log(`::error title=Browsertest Übung ${name}::${String(e && e.message || e).split('\n')[0]}`);
