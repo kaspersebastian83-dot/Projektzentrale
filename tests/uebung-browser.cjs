@@ -302,6 +302,25 @@ const EINST_TEXT = '\uFEFF' + JSON.stringify(EINST, null, 2) + '\r\n';   // mit 
       await page.bringToFront(); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.locator('#uebFotos2').waitFor({ timeout: 10000 }); await leeren(page); await page.locator('#uebFotos2').click();
       await page.waitForFunction(() => /4 Übungsfotos in/.test(document.getElementById('banner').textContent), null, { timeout: 15000 });
       assert.deepEqual(await Promise.all(FOTOS2.map(f => hash(...U1, 'Fotos', ORD2, f))), h0, 'gleiche Fotos');
+      // abgebrochener Lauf (Fotos fehlen, eine leere Datei): Knopf erscheint wieder und ergänzt nur die fehlenden; vorhandene bleiben byte-gleich
+      const ordTun = (was, f) => page.evaluate(async ([U1, o, was, f]) => { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner'); for (const x of [...U1, 'Fotos', o]) d = await d.getDirectoryHandle(x);
+        if (was === 'weg') await d.removeEntry(f); else { const w = await (await d.getFileHandle(f, { create: true })).createWritable(); await w.write(was === 'leer' ? '' : 'fremd'); await w.close(); } }, [U1, ORD2, was, f]);
+      const knopfNachFokus = async () => { await leeren(page); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.locator('#uebFotos2').waitFor({ timeout: 10000 }); };
+      await ordTun('weg', FOTOS2[2]); await ordTun('weg', FOTOS2[3]); await ordTun('leer', FOTOS2[1]);
+      await knopfNachFokus(); await page.locator('#uebFotos2').click();
+      await page.waitForFunction(o => document.getElementById('banner').textContent.includes(`3 Übungsfotos in „Fotos/${o}“ angelegt (1 war schon da) – in FotoKit dem Termin zuordnen.`), ORD2, { timeout: 15000 });
+      assert.deepEqual(await liste(...U1, 'Fotos', ORD2), FOTOS2);
+      assert.deepEqual(await Promise.all(FOTOS2.map(f => hash(...U1, 'Fotos', ORD2, f))), h0, 'ergänzt: gleiche Fotos, das vorhandene unverändert');
+      // fremde Datei im Ordner: nie anfassen – kein Knopf, nichts geschrieben
+      await ordTun('weg', FOTOS2[3]); await ordTun('fremd', 'notiz.txt');
+      await leeren(page); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(1500);
+      assert.equal(await page.locator('#uebFotos2').count(), 0, 'fremde Datei im Ordner: kein Knopf');
+      assert.deepEqual(await liste(...U1, 'Fotos', ORD2), [...FOTOS2.slice(0, 3), 'notiz.txt'].sort());
+      await ordTun('weg', 'notiz.txt');
+      await knopfNachFokus(); await page.locator('#uebFotos2').click();
+      await page.waitForFunction(o => document.getElementById('banner').textContent.includes(`1 Übungsfoto in „Fotos/${o}“ angelegt (3 waren schon da)`), ORD2, { timeout: 15000 });
+      assert.deepEqual(await Promise.all(FOTOS2.map(f => hash(...U1, 'Fotos', ORD2, f))), h0, 'gleiche Fotos');
+      await page.waitForFunction(() => !document.getElementById('uebFotos2'), null, { timeout: 5000 });
       assert.deepEqual(await abbild(), vorher, 'echtes Archiv unverändert (bis auf _Spektron-Uebung)');
       // echtes FotoKit: Termin des neuen Ordners „Datum im Ordnernamen“
       if (fkDa){
