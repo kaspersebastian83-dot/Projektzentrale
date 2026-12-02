@@ -8,7 +8,8 @@
 //  3. Übung beenden → echtes Archiv, „zuletzt“ ohne Übungsnamen, Band weg; „Andere Ordner“ ohne _Spektron-Uebung.
 //  4. Fortsetzen: derselbe Eintrag wechselt zur vorhandenen Runde, nichts Neues.
 //  5. Zurücksetzen: nur die Runde weg, Gegenfälle bleiben (Name ohne „ÜBUNG “, ohne Kennzeichen, fremdes Kürzel), neue Runde 26.9902.
-//  6. Ein zweites Fenster folgt beim Zurückkommen; Archivordner von Hand wählen beendet die Übung.
+//  6. Zwei Fenster: Beenden im einen, Zurücksetzen im anderen gleichzeitig → echtes Archiv unverändert; ein altes Fenster folgt in die
+//     Übung und wieder hinaus; Zurücksetzen ohne „Ich bin …“ verweigert; Archivordner von Hand wählen beendet die Übung.
 //  7. Echtes Archiv byte-gleich (alle Dateien vorher/nachher) bis auf den neuen Ordner _Spektron-Uebung; keine Skriptfehler.
 const assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), http = require('node:http'), path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -145,6 +146,7 @@ const lkDa = fs.existsSync(path.join(LK, 'index.html'));
     assert.deepEqual(await page.locator('.proj').evaluateAll(es => es.map(e => e.dataset.name)), [RUNDE1], 'Liste nur die Übung');
     await page.waitForFunction(() => /Übung bereit: 26\.9901 ÜBUNG Musterstraße Musterstadt Ric/.test(document.getElementById('banner').textContent), null, { timeout: 10000 });
     assert.equal(await page.evaluate(() => localStorage.getItem('spektron-ich')), 'Ric', '„Ich bin …“ gesetzt');
+    for (let i = 0; i < 50 && !geoeffnet.some(u => /\/aidkit\/#uebung$/.test(u)); i++) await page.waitForTimeout(100);
     assert.ok(geoeffnet.some(u => /\/aidkit\/#uebung$/.test(u)), 'Handbuch beim Kapitel „uebung“ geöffnet: ' + geoeffnet.join(', '));
     assert.equal(await kv('archiv'), 'Übung Ric'); assert.equal(await kv('archiv-echt'), 'Mosaik Archivordner');
     assert.deepEqual(await liste('_Spektron-Uebung'), ['Übung Ric/']);
@@ -230,18 +232,40 @@ const lkDa = fs.existsSync(path.join(LK, 'index.html'));
     assert.ok(await liesDatei('_Spektron-Uebung', 'Übung Ric', RUNDE2, '_Spektron', 'LabelKit', '26.9902_Daten.json'));
     assert.deepEqual(await abbild(), vorher);
 
-    // ---- 6. Zweites Fenster folgt; Hand-Wahl beendet die Übung ----
+    // ---- 6. Zwei Fenster: Beenden im einen, Zurücksetzen im anderen (Wettlauf) – nichts landet im echten Archiv ----
     const zwei = await ctx.newPage();
     await zwei.goto(url('/pz/')); await zwei.locator('#uebungBand').waitFor();
     assert.equal(await zwei.locator('#archiveName').textContent(), 'Übung Ric', 'neues Fenster öffnet die Übung mit Band');
+    await page.locator('#uebEnde').click();
+    await page.waitForFunction(() => !document.getElementById('uebungBand'), null, { timeout: 15000 });
+    await zwei.bringToFront();
+    await Promise.all([zwei.evaluate(() => window.dispatchEvent(new Event('focus'))), zwei.locator('#uebReset').click().catch(() => {})]);
+    if (await zwei.locator('#dYes', { hasText: 'Zurücksetzen' }).waitFor({ timeout: 3000 }).then(() => true, () => false)) await zwei.locator('#dYes', { hasText: 'Zurücksetzen' }).click();
+    await zwei.waitForTimeout(1500); await zwei.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await zwei.waitForFunction(() => !document.getElementById('uebungBand') && document.getElementById('archiveName').textContent === 'Mosaik Archivordner', null, { timeout: 15000 });
+    assert.deepEqual(await abbild(), vorher, 'Wettlauf Beenden/Zurücksetzen: echtes Archiv unverändert');
+    assert.deepEqual(await liste('_Spektron-Uebung', 'Übung Ric'), [G_OHNE + '/', G_NAME + '/', RUNDE2 + '/', '_Spektron-BerichtKit.json', '_Spektron-Mitarbeiter.json', '_Spektron-Skalen.json'].sort(), 'Übungsordner unverändert');
+    // altes Fenster (echtes Archiv) folgt in die Übung, wenn sie woanders beginnt
+    await page.bringToFront(); await page.locator('#btnMehr').click(); await page.locator('#btnUebung').click(); await page.locator('#dYes', { hasText: 'Wechseln' }).click();
+    await page.locator('#uebungBand').waitFor();
+    await zwei.bringToFront(); await zwei.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await zwei.locator('#uebungBand').waitFor({ timeout: 15000 });
+    // „Ich bin …“ leer: Zurücksetzen verweigert
+    await page.evaluate(() => localStorage.removeItem('spektron-ich'));
+    await page.bringToFront(); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(800);
+    await page.locator('#uebReset').click(); await page.locator('#dYes', { hasText: 'OK' }).waitFor({ timeout: 8000 }).catch(async e => { console.log(await page.locator('#banner').textContent(), await page.evaluate(() => [document.getElementById('archiveName').textContent, !!document.getElementById('uebungBand')])); throw e; });
+    assert.match(await page.locator('#dialog').textContent(), /niemand bei „Ich bin …“ gewählt/); await page.locator('#dYes').click();
+    await page.evaluate(() => localStorage.setItem('spektron-ich', 'Ric'));
+    // Hand-Wahl beendet die Übung; das andere Fenster folgt beim Zurückkommen
     await page.evaluate(async () => { const A = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner'); window.showDirectoryPicker = async () => A; });
     await page.locator('#btnArchive').click();
     await page.waitForFunction(() => !document.getElementById('uebungBand') && document.getElementById('archiveName').textContent === 'Mosaik Archivordner', null, { timeout: 15000 });
     assert.equal(await kv('archiv-echt'), null, 'Hand-Wahl: archiv-echt gelöscht'); assert.equal(await kv('archiv'), 'Mosaik Archivordner');
+    assert.ok(!(await kv('zuletzt') || []).some(n => /^26\.99\d\d ÜBUNG /.test(n)), 'Hand-Wahl: „zuletzt“ ohne Übung');
     await zwei.bringToFront(); await zwei.evaluate(() => window.dispatchEvent(new Event('focus')));
     await zwei.waitForFunction(() => !document.getElementById('uebungBand') && document.getElementById('archiveName').textContent === 'Mosaik Archivordner', null, { timeout: 15000 });
     await zwei.close();
-    // Alt-Fenster ohne Übung bleibt still: Fokus liest nichts Neues
+    // Fenster ohne Übung bleibt still: Fokus liest nichts Neues
     await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(400);
     assert.equal(await page.locator('#uebungBand').count(), 0);
 

@@ -1472,7 +1472,7 @@ async function pickArchive(){
     return;
   }
   await SUITE.set('archiv', dir).catch(() => {});
-  await SUITE.del('archiv-echt').catch(() => {});   // 1.61: von Hand gewählt – eine laufende Übung gilt als beendet (sie bleibt im Übungsordner)
+  if (await SUITE.get('archiv-echt').catch(() => null)){ await SUITE.del('archiv-echt').catch(() => {}); await uebZuletztPutzen([]); }   // 1.61: von Hand gewählt – eine laufende Übung gilt als beendet (sie bleibt im Übungsordner)
   await useArchive(dir);
 }
 async function restoreArchive(){
@@ -1482,14 +1482,14 @@ async function restoreArchive(){
   if (!dir){ showStart(); return; }
   const st = await dir.queryPermission({ mode: 'readwrite' }).catch(() => 'denied');
   if (st === 'granted'){ await useArchive(dir); return; }
-  showStart(dir);
+  showStart(dir, !!(await SUITE.get('archiv-echt').catch(() => null)));
 }
-function showStart(dir){
+function showStart(dir, uebung){
   document.body.classList.add('ohne-archiv');
   $('list').innerHTML = dir
     ? `<div class="empty"><h2>Zugriff erneut erlauben</h2>
          <p>Der Browser fragt nach jedem Neustart einmal nach, ob die Projektzentrale auf <code>${esc(dir.name)}</code> zugreifen darf.</p>
-         <button class="primary" id="btnGrant">Zugriff auf „${esc(dir.name)}“ erlauben</button>
+         ${uebung ? '<p><b>Das ist dein Übungsordner</b> (Übung „Lernen durch Machen“). Nach dem Erlauben steht oben „Übung beenden“ – damit kommst du zurück zu deinen echten Projekten.</p>\n         ' : ''}<button class="primary" id="btnGrant">Zugriff auf „${esc(dir.name)}“ erlauben</button>
          <p><small>Anderer Ordner? Oben rechts auf den Ordnernamen klicken.</small></p></div>`
     : `<div class="empty"><h2>Archivordner wählen</h2>
          <p>Einmal den Ordner wählen, in dem alle Projektordner liegen – im Büro <code>C:\\daten\\Mosaik Archivordner</code>. Der Browser merkt sich die Auswahl.</p>
@@ -4725,6 +4725,16 @@ const UEB_ZAEHLER = 'spektron-uebung-zaehler:';   // + Kürzel: höchste in dies
 const UEB_FRAGE = 'Übungsordner anlegen und dorthin wechseln? Deine echten Projekte siehst du erst wieder nach ‚Übung beenden‘.';
 const uebOrt = (ordner, name) => `${Uebung.ORDNER}\\${ordner}${name ? '\\' + name : ''}`;
 async function uebNamen(dir){ const n = []; for await (const h of dir.values()) n.push(h.name); return n; }
+/** Sicherung vor jedem Schreiben oder Löschen: uebDir muss genau „_Spektron-Uebung/Übung <k>“ im echten Archiv sein. */
+async function uebPruefen(echt, uebDir, k){
+  let pfad = null; try{ pfad = await echt.resolve(uebDir); }catch(e){}
+  const u = pfad && Uebung.erkennen({ pfad });
+  if (!u || !u.sicher || maNorm(u.kuerzel) !== maNorm(k)) throw Error(`Ordner „${uebDir.name}“ ist nicht dein Übungsordner im Archiv – nichts geschrieben`);
+}
+/** Übungsnamen aus „zuletzt“ streichen (Format bleibt: Liste von Namen). */
+async function uebZuletztPutzen(namen){
+  try{ const z = await SUITE.get('zuletzt'); const neu = Uebung.zuletztOhne(z, namen); if (Array.isArray(z) && neu.length !== z.length) await SUITE.set('zuletzt', neu); }catch(e){}
+}
 async function uebSchreiben(dir, name, inhalt){
   const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
   try{ await w.write(inhalt); await w.close(); }catch(e){ try{ await w.abort(); }catch(_){} throw e; }
@@ -4739,7 +4749,7 @@ async function uebungErkennen(dir){
   try{ echt = await SUITE.get('archiv-echt'); }catch(e){}
   if (echt){
     try{ pfad = await echt.resolve(dir); }catch(e){ pfad = null; }
-    if (!pfad || !Uebung.erkennen({ pfad })){ echt = null; pfad = null; await SUITE.del('archiv-echt').catch(() => {}); }   // anderer Ordner gewählt (z. B. in BüroKit): Übung ist beendet
+    if (!pfad || !Uebung.erkennen({ pfad })){ echt = null; pfad = null; await SUITE.del('archiv-echt').catch(() => {}); await uebZuletztPutzen([]); }   // anderer Ordner gewählt (z. B. in BüroKit): Übung ist beendet
   }
   let u = null;
   if (pfad) u = Uebung.erkennen({ pfad });
@@ -4788,6 +4798,7 @@ function uebungAnleitung(){ try{ projektNavigation(AIDKIT_URL + '#uebung', 'aidk
 const uebAnleitungLink = () => `<a href="${AIDKIT_URL}#uebung" target="aidkit" rel="noopener">Anleitung im Handbuch öffnen ↗</a>`;
 /** Neue Runde im Übungsordner anlegen. Kopien aus dem echten Archiv frisch; wirft Fehler mit .ort (halb angelegte Runde bleibt liegen). */
 async function uebungRundeAnlegen(echt, uebDir, k, svName){
+  await uebPruefen(echt, uebDir, k);
   for (const n of Uebung.KOPIEN){
     let fh; try{ fh = await echt.getFileHandle(n); }catch(e){ if (e.name === 'NotFoundError') continue; throw Object.assign(Error(`„${n}“ im Archivordner nicht lesbar (${e.message})`), { ort: uebOrt(uebDir.name) }); }
     await uebSchreiben(uebDir, n, await (await fh.getFile()).arrayBuffer());
@@ -4796,11 +4807,14 @@ async function uebungRundeAnlegen(echt, uebDir, k, svName){
   if (z.voll) throw Object.assign(Error(Uebung.VOLL_TEXT), { voll: true });
   const name = Uebung.rundenName(z.nn, k), nr = Uebung.nummer(z.nn), ort = uebOrt(uebDir.name, name);
   lsSet(UEB_ZAEHLER + maNorm(k), String(z.nn));   // auch eine halb angelegte Runde verbraucht ihre Nummer
+  let markiert = false;
   try{
     const pd = await uebDir.getDirectoryHandle(name, { create: true });
-    for (const [, n] of SUBS) await pd.getDirectoryHandle(n, { create: true });
     const daten = Uebung.projektdaten(z.nn, new Date(), svName);
+    // zuerst das Kennzeichen (uebung: true) – nur dann darf „Übung zurücksetzen“ eine halb angelegte Runde aufräumen (Löschregel 3)
     await patchPJ((await SO.ort(pd, 'projekt', { anlegen: true })).dir, name, daten);   // _Spektron mit „BITTE NICHT ANFASSEN.txt“, _Projekt.json wie jedes Projekt
+    markiert = true;
+    for (const [, n] of SUBS) await pd.getDirectoryHandle(n, { create: true });
     const res = await fetch(new URL('uebung-labelkit-vorlage.json', location.href));
     if (!res.ok) throw Error('Vorlage für LabelKit nicht geladen');
     const lk = Uebung.labelkitDaten(await res.json(), nr, daten.ortstermin);
@@ -4814,8 +4828,12 @@ async function uebungRundeAnlegen(echt, uebDir, k, svName){
     }
     await uebSchreiben(await pd.getDirectoryHandle('Pläne'), Uebung.GRUNDRISS_DATEI, Uebung.grundrissSvg());
     return name;
-  }catch(e){ throw Object.assign(e instanceof Error ? e : Error(String(e)), { ort }); }
+  }catch(e){ throw Object.assign(e instanceof Error ? e : Error(String(e)), { ort, markiert }); }
 }
+/** Ehrliche Meldung zu einer halb angelegten Runde: aufräumen kann „Übung zurücksetzen“ nur mit Kennzeichen. */
+const uebHalbText = f => f.markiert
+  ? `Halb angelegt liegt: <code>${esc(f.ort)}</code>. Oben „Übung zurücksetzen“ räumt das auf und legt eine neue Runde an.`
+  : f.ort ? `Der Ordner <code>${esc(f.ort)}</code> hat noch kein Übungs-Kennzeichen und bleibt liegen – er stört nicht, die nächste Runde bekommt eine neue Nummer.` : '';
 /** „Übung: ein Brandschaden zum Üben“: anlegen (oder vorhandene Runde fortsetzen) und umschalten. */
 async function uebungStarten(){
   mehrZu();
@@ -4825,19 +4843,20 @@ async function uebungStarten(){
 }
 async function uebungStartenLauf(){
   if (!S.archive){ banner('err', 'Für die Übung erst den Archivordner wählen.'); return; }
+  const echt = S.archive;   // Stand beim Klick – ändert er sich während der Rückfragen (anderes Fenster), bricht die Übung ab
   if (S.uebung){   // schon im Übungsordner: Runde wählen, Anleitung öffnen
     const p = S.projects.find(x => Uebung.RUNDE_RE.test(x.name.normalize('NFC'))); if (p) await selectProject(p);
     uebungAnleitung(); return;
   }
   await flushPJ();
   if (S.sel && Object.keys(S.pjDirty).length && !(await confirmDialog('Änderungen nicht gespeichert', `In „${esc(S.sel.name)}“ konnten Angaben nicht gespeichert werden. Beim Wechsel gehen sie verloren.`, 'Trotzdem wechseln'))) return;
-  const echt = S.archive;
   let k = maPerson(lsGet(ICH_KEY)) ? lsGet(ICH_KEY) : '';
   let runde = null;
   if (k){ try{ const d = await uebungOrdnerHolen(echt, k, false); if (d) runde = await uebungRunde(d); }catch(e){} }
   const frage = runde ? `Deine Übung „${esc(runde)}“ ist noch da. Dorthin wechseln? Deine echten Projekte siehst du erst wieder nach ‚Übung beenden‘.` : esc(UEB_FRAGE);
   if (!(await confirmDialog('Übung: ein Brandschaden zum Üben', frage, runde ? 'Wechseln' : 'Anlegen und wechseln'))) return;
   if (!k){ k = await uebungWerBistDu(); if (!k) return; }
+  if (S.archive !== echt || S.uebung){ banner('err', 'Der Archivordner hat sich inzwischen geändert (anderes Fenster) – Übung nicht gestartet. Bitte noch einmal versuchen.'); return; }
   let uebDir;
   try{ Uebung.personOrdner(k); uebDir = await uebungOrdnerHolen(echt, k, true); }
   catch(e){ banner('err', `Der Übungsordner <code>${esc(uebOrt('Übung ' + k))}</code> konnte nicht angelegt werden: ${esc(e.message)}`); return; }
@@ -4848,7 +4867,7 @@ async function uebungStartenLauf(){
     catch(e){ if (e.voll){ banner('err', esc(e.message)); return; } fehler = e; }
   }
   await uebungWechseln(echt, uebDir, runde);
-  if (fehler){ banner('err', `Die Übung wurde nicht vollständig angelegt (${esc(fehler.message)}). Halb angelegt liegt: <code>${esc(fehler.ort || uebOrt(uebDir.name))}</code>. Oben „Übung zurücksetzen“ räumt das auf und legt eine neue Runde an.`); return; }
+  if (fehler){ banner('err', `Die Übung wurde nicht vollständig angelegt (${esc(fehler.message)}). ${uebHalbText(fehler)}`); return; }
   banner('ok', `Übung bereit: <b>${esc(runde)}</b> · ${uebAnleitungLink()}`);
   uebungAnleitung();
 }
@@ -4868,10 +4887,12 @@ async function uebungBeendenLauf(){
   if (S.sel && Object.keys(S.pjDirty).length && !(await confirmDialog('Änderungen nicht gespeichert', `In „${esc(S.sel.name)}“ konnten Angaben nicht gespeichert werden. Beim Wechsel gehen sie verloren.`, 'Trotzdem beenden'))) return;
   const u = S.uebung; let namen = [];
   try{ namen = await uebNamen(S.archive); }catch(e){}
-  try{ const z = await SUITE.get('zuletzt'); const neu = Uebung.zuletztOhne(z, namen); if (Array.isArray(z) && neu.length !== z.length) await SUITE.set('zuletzt', neu); }catch(e){}
-  S.uebung = null; S.sel = null; S.pj = null; S.pjDirty = {}; uebungBandZeigen(); hideBanner();
-  if (!u || !u.echt){ banner('info', 'Übung beendet. Bitte deinen echten Archivordner wählen.'); await SUITE.del('archiv-echt').catch(() => {}); await pickArchive(); return; }
+  await uebZuletztPutzen(namen);
+  hideBanner();
+  // Zustand (Band) bleibt, bis der echte Ordner wirklich da ist – useArchive erkennt dann „keine Übung“
+  if (!u || !u.echt){ banner('info', 'Zum Beenden bitte deinen echten Archivordner wählen (oben rechts auf den Ordnernamen).'); await pickArchive(); return; }
   await SUITE.set('archiv', u.echt); await SUITE.del('archiv-echt');
+  S.sel = null; S.pj = null; S.pjDirty = {};
   await restoreArchive();   // fragt nach „Zugriff erlauben“, falls der Browser das Recht inzwischen vergessen hat
 }
 /** „Übung zurücksetzen“ (mit Rückfrage): löscht nur Runden nach der Löschregel, danach neue Runde mit der nächsten Nummer. */
@@ -4881,46 +4902,64 @@ async function uebungZuruecksetzen(){
   try{ await uebungZuruecksetzenLauf(); }finally{ S.uebungLaeuft = false; }
 }
 async function uebungZuruecksetzenLauf(){
-  const u = S.uebung; if (!u) return;
+  const u = S.uebung, dir = S.archive; if (!u || !dir) return;   // Ordner beim Klick – alles Weitere nur in genau diesem
   if (!u.sicher || !u.echt){ hinweisDialog('Übung zurücksetzen', 'Zurücksetzen geht nur in einer Übung, die über die Projektzentrale gestartet wurde. Bitte erst „Übung beenden“ und die Übung dann über <b>⋯ Büro &amp; Apps</b> › <b>Übung: ein Brandschaden zum Üben</b> neu starten.'); return; }
   const ich = lsGet(ICH_KEY);
-  if (ich && maNorm(ich) !== maNorm(u.kuerzel)){ hinweisDialog('Übung zurücksetzen', `Dieser Übungsordner gehört zu <b>${esc(u.kuerzel)}</b>, links oben ist aber <b>${esc(ich)}</b> gewählt. Zurückgesetzt wird nur der eigene Übungsordner.`); return; }
+  if (!ich || maNorm(ich) !== maNorm(u.kuerzel)){ hinweisDialog('Übung zurücksetzen', `Dieser Übungsordner gehört zu <b>${esc(u.kuerzel)}</b>${ich ? `, links oben ist aber <b>${esc(ich)}</b> gewählt` : ', links oben ist aber niemand bei „Ich bin …“ gewählt'}. Zurückgesetzt wird nur der eigene Übungsordner.`); return; }
+  // Die neue Runde holt die Kopien aus dem echten Archiv – nach einem Browserneustart braucht das einmal das Recht dafür
+  if ((await u.echt.queryPermission({ mode: 'read' }).catch(() => 'denied')) !== 'granted' && (await u.echt.requestPermission({ mode: 'read' }).catch(() => 'denied')) !== 'granted'){
+    banner('err', `Für eine neue Runde braucht die Projektzentrale Lesezugriff auf „${esc(u.echt.name)}“ – nichts zurückgesetzt.`); return; }
   await flushPJ();
   const k = u.kuerzel, weg = [], bleibt = [];
-  try{
-    for await (const h of S.archive.values()){
+  const pruefen = async () => { weg.length = 0; bleibt.length = 0;
+    for await (const h of dir.values()){
       if (h.kind !== 'directory') continue;   // Kopien (Mitarbeiterliste usw.) bleiben, werden nicht genannt
       let pfad = null; try{ pfad = await u.echt.resolve(h); }catch(e){}
       const r = Uebung.loeschbar({ pfad, kuerzel: k, art: h.kind, pj: await uebPj(h) });
       (r.ok ? weg : bleibt).push({ name: h.name, grund: r.grund });
-    }
-  }catch(e){ banner('err', 'Übungsordner nicht lesbar: ' + esc(e.message)); return; }
-  const ort = uebOrt(S.archive.name);
+    } };
+  try{ await uebPruefen(u.echt, dir, k); await pruefen(); }catch(e){ banner('err', 'Übungsordner nicht lesbar: ' + esc(e.message)); return; }
+  const ort = uebOrt(dir.name);
   const naechste = Uebung.naechsteNummer([...weg, ...bleibt].map(x => x.name), +lsGet(UEB_ZAEHLER + maNorm(k)) || 0);
   if (naechste.voll){ banner('err', esc(Uebung.VOLL_TEXT)); return; }
   const html = (weg.length ? `Gelöscht werden in <code>${esc(ort)}</code> – mit allen Dateien darin (Proben, Fotos, Bericht, Übergabe):<ul>${weg.map(x => `<li>${esc(x.name)}</li>`).join('')}</ul>` : `In <code>${esc(ort)}</code> ist keine Übungsrunde zu löschen.`)
     + (bleibt.length ? `Bleibt liegen (wird nicht angefasst):<ul>${bleibt.map(x => `<li>${esc(x.name)} – ${esc(x.grund)}</li>`).join('')}</ul>` : '')
-    + `Danach legt die Projektzentrale eine neue Runde an: <b>${esc(Uebung.rundenName(naechste.nn, k))}</b>. Deine echten Projekte bleiben unberührt.`;
+    + `Danach legt die Projektzentrale eine neue Runde an: <b>${esc(Uebung.rundenName(naechste.nn, k))}</b> (Mitarbeiterliste und Einstellungen werden dafür neu aus dem Archivordner geholt). Deine echten Projekte bleiben unberührt.`;
   if (!(await confirmDialog('Übung zurücksetzen', html, 'Zurücksetzen'))) return;
+  // Nach der Rückfrage: immer noch derselbe Übungsordner? (Ein anderes Fenster kann die Übung inzwischen beendet haben.)
+  try{
+    if (S.archive !== dir || S.uebung !== u) throw Error('der Archivordner hat sich inzwischen geändert');
+    await uebPruefen(u.echt, dir, k);
+    const vorher = new Set(weg.map(x => x.name)); await pruefen();
+    for (let i = weg.length - 1; i >= 0; i--) if (!vorher.has(weg[i].name)){ bleibt.push({ ...weg[i], grund: 'erst nach der Rückfrage aufgetaucht' }); weg.splice(i, 1); }
+  }catch(e){ banner('err', `Nicht zurückgesetzt: ${esc(e.message)}. Bitte noch einmal versuchen.`); return; }
+  // Erst die neue Runde, dann löschen – scheitert die neue, bleibt die alte unberührt
+  let runde = null;
+  try{ runde = await uebungRundeAnlegen(u.echt, dir, k, (maPerson(k) || {}).name || k); }
+  catch(e){ banner('err', `Nicht zurückgesetzt – die neue Runde ließ sich nicht anlegen (${esc(e.message)}). Die bisherige Runde ist unverändert. ${uebHalbText(e)}`); return; }
   const fehlt = [];
-  for (const x of weg){ try{ await S.archive.removeEntry(x.name, { recursive: true }); }catch(e){ fehlt.push(`${x.name} (${e.message})`); } }
-  try{ const z = await SUITE.get('zuletzt'); const neu = Uebung.zuletztOhne(z, weg.map(x => x.name)); if (Array.isArray(z) && neu.length !== z.length) await SUITE.set('zuletzt', neu); }catch(e){}
-  let runde = null, fehler = null;
-  try{ runde = await uebungRundeAnlegen(u.echt, S.archive, k, (maPerson(k) || {}).name || k); }catch(e){ fehler = e; }
-  S.sel = null; S.projects.forEach(p => p.st = null); await maLaden(); await listProjects();
-  const p = runde && S.projects.find(x => x.name === runde); if (p) await selectProject(p);
+  for (const x of weg){ try{ await dir.removeEntry(x.name, { recursive: true }); }catch(e){ fehlt.push(`${x.name} (${e.message})`); } }
+  await uebZuletztPutzen(weg.map(x => x.name));
+  if (S.archive === dir){
+    S.sel = null; S.projects.forEach(p => p.st = null); await maLaden(); await listProjects();
+    const p = S.projects.find(x => x.name === runde); if (p) await selectProject(p);
+  }
   const rest = [...fehlt.map(f => 'nicht gelöscht: ' + f), ...bleibt.map(x => `geblieben: ${x.name} (${x.grund})`)];
-  if (fehler) banner('err', `Neue Runde nicht vollständig angelegt (${esc(fehler.message)}) – <code>${esc(fehler.ort || ort)}</code>. „Übung zurücksetzen“ noch einmal versuchen.${rest.length ? ' · ' + rest.map(esc).join(' · ') : ''}`);
-  else banner(rest.length ? 'info' : 'ok', `Übung zurückgesetzt – neue Runde: <b>${esc(runde)}</b>. Die Haken im Handbuch setzt du dort mit „Haken zurücksetzen“ zurück.${rest.length ? '<br>' + rest.map(esc).join(' · ') : ''}`);
+  banner(rest.length ? 'info' : 'ok', `Übung zurückgesetzt – neue Runde: <b>${esc(runde)}</b>. Die Haken im Handbuch setzt du dort mit „Haken zurücksetzen“ zurück.${rest.length ? '<br>' + rest.map(esc).join(' · ') : ''}`);
 }
 /** Ein anderes Fenster hat die Übung begonnen oder beendet: beim Zurückkommen dem gemeinsamen Griff folgen. Ohne Übung: nichts. */
 async function uebungAbgleich(){
   if (!S.archive || S.uebungLaeuft) return;
+  const offen = () => $('dlgBack').classList.contains('show') || !$('mehr').hidden;   // nie unter einem offenen Dialog umschalten
   let a = null, echt = null; try{ a = await SUITE.get('archiv'); echt = await SUITE.get('archiv-echt'); }catch(e){ return; }
   if (!a || !(S.uebung || echt)) return;
   try{ if (await a.isSameEntry(S.archive)) return; }catch(e){ return; }
-  await flushPJ(); if (Object.keys(S.pjDirty).length) return;
-  await restoreArchive();
+  if (S.uebungLaeuft || offen()){ banner('info', 'In einem anderen Fenster wurde die Übung begonnen oder beendet. Nach dem Schließen des Dialogs „⟳“ drücken.'); return; }
+  S.uebungLaeuft = true;
+  try{
+    await flushPJ(); if (Object.keys(S.pjDirty).length || offen()) return;
+    await restoreArchive();
+  }finally{ S.uebungLaeuft = false; }
 }
 $('btnUebung').onclick = uebungStarten;
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-uebung]')) uebungStarten(); });
