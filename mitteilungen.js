@@ -412,10 +412,36 @@
       Termindatum im Namen (O4). t.id 'alle' (ab 1.57.0, B10): die Bilddoku „alle Termine“ (bilddokus.alle), nie nach dem Namen.
       o.fund (ab 1.57.0, für BerichtKit): zusätzlich der Fund, wie anlagen.js ihn für die Haken braucht (key, veraltet, unklar …).
       → { dateien: ['Fotos/…'], quelle: 'fotokit'|'name', veraltet[, fund] } | null */
+  /** Fotos, mit denen der Stand einer Bilddoku je Termin (bilddokus[id].bestand) verglichen wird – ab 1.62.1 (Fehler 4a,
+      claude/spektron-tour-ortstermin2-plan.md). FotoKit 2.7 merkt dort nur die Fotos dieses Termins, auch aus Unterordnern
+      („Ordner/Datei“). e.bilderAlle (BerichtKit): [{ name }] direkt in „Fotos“ und eine Ebene darunter, gelesen wie FotoKit.
+      Gefiltert nach FotoKits Zuordnung (wie dessen terminVon; nur gelesen): Unterordner → ordnerTermine[Ordner]; direkt in „Fotos“
+      → bilder[Datei].termin, sonst ordnerTermine[""]. Eine Kennung, die es nicht (mehr) gibt, zählt zu keinem Termin; 'alle' → alle
+      Fotos. Ein Foto, das FotoKit wegen „Fotos übernehmen“ (bis 2.6.0) selbst noch ohne Termin zeigt, zählt hier nach
+      ordnerTermine[""] – dann meldet BerichtKit eher „veraltet“, nie still „aktuell“.
+      Nur noch ein Termin, aber Dokus je Termin gemerkt (früher mehrere Termine): alle Fotos – für FotoKit gehört dann jedes Foto,
+      auch aus Unterordnern, zu Termin 1 (terminVon), und so steht es im bestand einer danach erstellten Doku.
+      Ohne e.bilderAlle (Projektzentrale): e.bilder wie bis 1.62.0. */
+  function bilderJeTermin(id, e, fk){
+    const alle = e && Array.isArray(e.bilderAlle) ? e.bilderAlle : null, ts = termine(e && e.pj);
+    if (!alle) return e ? e.bilder : undefined;
+    if (id === 'alle' || ts.length < 2) return alle.slice();
+    const ids = new Set(ts.map(x => x.id)), eigen = (o, k) => o && typeof o === 'object' && !Array.isArray(o) && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined;
+    const gilt = v => typeof v === 'string' && ids.has(v) ? v : null;
+    const ausOrdner = o => { const v = eigen(fk && fk.ordnerTermine, o); return gilt(v && typeof v === 'object' ? v.termin : null); };
+    return alle.filter(f => {
+      const n = text(f && f.name), i = n.indexOf('/');
+      if (i >= 0) return ausOrdner(n.slice(0, i)) === id;
+      const b = eigen(fk && fk.bilder, n);
+      if (b && typeof b === 'object' && b.termin !== undefined) return gilt(b.termin) === id;
+      return ausOrdner('') === id;
+    });
+  }
   function bilddokuFuer(t, e, A, o){
     const fotos = (e && e.fotos) || [], fk = e && e.fk && typeof e.fk === 'object' ? e.fk : null, mitFund = !!(o && o.fund);
     const da = new Map(fotos.map(f => [key(f.name), f]));
-    const vermerk = fk && fk.bilddokus && typeof fk.bilddokus === 'object' && fk.bilddokus[t.id] ? fk.bilddokus[t.id]
+    const jeTermin = !!(fk && fk.bilddokus && typeof fk.bilddokus === 'object' && fk.bilddokus[t.id]);
+    const vermerk = jeTermin ? fk.bilddokus[t.id]
       : fk && t.id === 't1' && !fk.bilddokus && fk.bilddoku && (!fk.bilddoku.termin || fk.bilddoku.termin === 't1') ? fk.bilddoku : null;
     if (vermerk){
       const namen = (Array.isArray(vermerk.dateien) ? vermerk.dateien : [vermerk.dateien]).map(text).filter(Boolean).map(base);
@@ -423,7 +449,8 @@
         let veraltet = null, k = null;
         if (A && typeof A.bilddokuFinden === 'function'){
           const fk2 = { ...fk, bilddoku: vermerk, dokuGeaendert: fk.dokuGeaendertJe && fk.dokuGeaendertJe[t.id] !== undefined ? fk.dokuGeaendertJe[t.id] : fk.bilddokus ? undefined : fk.dokuGeaendert };
-          k = A.bilddokuFinden(namen.map(n => da.get(key(n))), fk2, e.projektNr || '', [], e.bilder, e.projekt);   // Fotos und Deckblatt (o15), wenn bekannt (BerichtKit)
+          const bilder = jeTermin ? bilderJeTermin(t.id, e, fk) : e.bilder;   // 4a: Doku je Termin nur mit den Fotos dieses Termins
+          k = A.bilddokuFinden(namen.map(n => da.get(key(n))), fk2, e.projektNr || '', [], bilder, e.projekt);   // Fotos und Deckblatt (o15), wenn bekannt (BerichtKit)
           veraltet = k ? k.veraltet : null;
         }
         const dateien = namen.map(n => 'Fotos/' + nfc(da.get(key(n)).name));
@@ -795,7 +822,7 @@
   }
 
   const api = Object.freeze({ MITTEILUNG, nrAusName, eintraege, zaehler, naechsteKennung, zaehlerNach, naechsteNr, bereinigt, termine, terminText,
-    liste, zustandText, entfernbar, vorwahl, ende, grenze, vorwahlTermine, artVon, nummerieren, sortiert, bilddokuFuer, berichtEintrag, anlagenListen, pfade, vergleich,
+    liste, zustandText, entfernbar, vorwahl, ende, grenze, vorwahlTermine, artVon, nummerieren, sortiert, bilddokuFuer, bilderJeTermin, berichtEintrag, anlagenListen, pfade, vergleich,
     pruefberichteFuer, bilddokuJeMitteilung, planJeMitteilung, wordJeMitteilung,
     kachelTexte, angebot, tag, nummer, ergebnisAuszug, auftragsLage, auftraegeVon, frei, freiText, auftragText, vorwahlAuftraege, GRUND });
   root.Mitteilungen = api;

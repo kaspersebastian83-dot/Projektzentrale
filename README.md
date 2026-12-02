@@ -2,7 +2,12 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.62.0** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.62.1** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.62.1 · 02.12.2026 – Bilddoku je Ortstermin mit Fotos im Unterordner (Spektron-Tour „Zweiter Ortstermin“, PR K1, Fehler 4a)
+
+- **`mitteilungen.js`** (byte-gleich mit BerichtKit 1.29.3): neue reine Funktion `bilderJeTermin(id, e, fk)`; `bilddokuFuer` vergleicht eine Bilddoku **je Termin** (`bilddokus[t]`) nur mit den Fotos dieses Termins, wenn der Aufrufer die Fotoliste mit Unterordnern mitgibt (`e.bilderAlle`, nur BerichtKit) – nach FotoKits Zuordnung (`ordnerTermine`, `bilder[…].termin`), nur gelesen. Hat das Projekt nur noch einen Termin, aber gemerkte Dokus je Termin, zählen dabei alle Fotos zu Termin 1 (wie in FotoKit). Bis 1.62.0 verglich BerichtKit sie mit den Fotos direkt in „Fotos“ → mit Fotos im Unterordner immer „veraltet“, nicht im Bericht, nicht in der Übergabe „aus BerichtKit“.
+- **Projektzentrale unverändert:** sie gibt keine Fotoliste mit (wie bisher), ihre Listen und Vorschläge sind byte-gleich mit 1.62.0 (BerichtKit `tests/bilddoku-termin.cjs` vergleicht mit der Fassung davor). `anlagen.js` unverändert. Formate, Dateinamen unverändert. sw.js Cache v62.
 
 ## Neu in 1.62.0 · 02.12.2026 – Übung: BelegKit-Einstellungen und ein erfundener Probenehmer (Nebentour „Abrechnung mit BelegKit“, PR A)
 
