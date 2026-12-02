@@ -18,13 +18,17 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), http = require('node:http'), path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const playwright = require('playwright');
-const name = process.argv[2] || 'chromium', root = path.join(__dirname, '..'), STAND_VOR = '0779f36';
+const name = process.argv[2] || 'chromium', root = path.join(__dirname, '..'), STAND_VOR = '3f2042c';   // 1.63: Vergleich „ohne Übung“ mit 1.62.1
 const LK = path.join(root, '..', 'labelkit'), AWK = path.join(root, '..', 'aufwandkit');
+const FK = ['bildumbenenner', 'Bildumbenenner'].map(n => path.join(root, '..', n)).find(d => fs.existsSync(path.join(d, 'index.html'))) || '';
+// 1.63 (Nebentour „Zweiter Ortstermin“): Teil 2c – zweiter Termin über die Oberfläche → Knopf „Fotos für Termin 2 anlegen“ → Ordner
+//     „Fotos/fotos Ric <TT.MM>“ mit 4 Fotos; Knopf weg, kein Überschreiben (auch andere Schreibweise), nur mit uebung: true; Vorlage mit
+//     Datum JJJJ-MM-TT; mit ../bildumbenenner echtes FotoKit „Datum im Ordnernamen“, mit ../labelkit keine gelbe Datumszeile.
 const R1 = '26.0612 Teststraße Köln Ric', R2 = '26.0613 Beispielweg Bonn Luc', RUNDE1 = '26.9901 ÜBUNG Musterstraße Musterstadt Ric', RUNDE2 = '26.9902 ÜBUNG Musterstraße Musterstadt Ric';
 const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const errors = [];
 let altRoot = '';
-const lkDa = fs.existsSync(path.join(LK, 'index.html')), awDa = fs.existsSync(path.join(AWK, 'index.html'));
+const lkDa = fs.existsSync(path.join(LK, 'index.html')), awDa = fs.existsSync(path.join(AWK, 'index.html')), fkDa = !!FK;
 // Erfundene BelegKit-Einstellungen (keine echten Preise): mit Asbestposition und Sätzen für 3.002, damit die Kopie sichtbar wirkt
 const EINST = { format: 'aufwandkit-einstellungen', version: 1,
   positionen: [{ key: 'lab-asbest', titel: 2, nr: '2.010', text: 'Asbestanalyse(n)', einheit: '', preis: '7,00' }],
@@ -35,11 +39,12 @@ const EINST_TEXT = '\uFEFF' + JSON.stringify(EINST, null, 2) + '\r\n';   // mit 
   try{ altRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'pz-1.61.0-')); execFileSync('sh', ['-c', `git -C "${root}" archive ${STAND_VOR} | tar -x -C "${altRoot}"`]); }
   catch(e){ if (process.env.GIT_HISTORIE_PFLICHT) throw e; altRoot = ''; console.log('(Projektzentrale 1.61.0 nicht in der Git-Historie – Vergleich übersprungen)'); }
   if (!lkDa){ if (process.env.LABELKIT_PFLICHT) throw Error('LabelKit fehlt neben der Projektzentrale (../labelkit)'); console.log('(LabelKit nicht daneben – LabelKit-Teil übersprungen)'); }
+  if (!fkDa){ if (process.env.FOTOKIT_PFLICHT) throw Error('FotoKit fehlt neben der Projektzentrale (../bildumbenenner)'); console.log('(FotoKit nicht daneben – FotoKit-Teil übersprungen)'); }
   if (!awDa){ if (process.env.AUFWANDKIT_PFLICHT) throw Error('BelegKit fehlt neben der Projektzentrale (../aufwandkit)'); console.log('(BelegKit nicht daneben – BelegKit-Teil übersprungen)'); }
   const server = http.createServer((req, res) => {
     const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (p.startsWith('/teamkit/') || p.startsWith('/aidkit/')){ res.writeHead(200, { 'content-type': TYP['.html'] }); return res.end('<!doctype html><title>Testziel</title>'); }
-    const [base, rel] = p.startsWith('/pz/') ? [root, p.slice(4)] : p.startsWith('/alt/') && altRoot ? [altRoot, p.slice(5)] : p.startsWith('/labelkit/') && lkDa ? [LK, p.slice(10)] : p.startsWith('/aufwandkit/') && awDa ? [AWK, p.slice(12)] : [null, ''];
+    const [base, rel] = p.startsWith('/pz/') ? [root, p.slice(4)] : p.startsWith('/alt/') && altRoot ? [altRoot, p.slice(5)] : p.startsWith('/labelkit/') && lkDa ? [LK, p.slice(10)] : p.startsWith('/aufwandkit/') && awDa ? [AWK, p.slice(12)] : p.startsWith('/bildumbenenner/') && fkDa ? [FK, p.slice(16)] : [null, ''];
     const f = base && path.join(base, rel || 'index.html');
     if (!f || !f.startsWith(base) || !fs.existsSync(f) || fs.statSync(f).isDirectory()){ res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'content-type': TYP[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f));
@@ -134,7 +139,7 @@ const EINST_TEXT = '\uFEFF' + JSON.stringify(EINST, null, 2) + '\r\n';   // mit 
     assert.match(neu.fortschritt, /2 Projekte im Büro/);
     if (altRoot){
       const alt = await stand('/alt/');
-      for (const k of ['liste', 'fortschritt', 'durchlauf', 'auslastung', 'offenUnveraendert', 'pjNachher']) assert.equal(neu[k], alt[k], `ohne Übung wie 1.61.0: ${k}`);
+      for (const k of ['liste', 'fortschritt', 'durchlauf', 'auslastung', 'offenUnveraendert', 'pjNachher']) assert.equal(neu[k], alt[k], `ohne Übung wie vor diesem Zweig: ${k}`);
     }
     // „Heute für dich“ (mit Kürzel und ohne): kleiner Link zur Übung
     await page.evaluate(() => localStorage.setItem('spektron-ich', 'Ric'));
@@ -178,8 +183,9 @@ const EINST_TEXT = '\uFEFF' + JSON.stringify(EINST, null, 2) + '\r\n';   // mit 
     assert.equal(await page.locator('#pflichtFehlt:visible').count(), 0, 'keine fehlende Pflichtangabe');
     const lkd = JSON.parse((await liesDatei(...U1, '_Spektron', 'LabelKit', '26.9901_Daten.json')).text);
     assert.equal(lkd.projekt.nr, '26.9901'); assert.equal(lkd.proben.length, 3); assert.equal(lkd.asbestProben.length, 1);
-    const otDe = pj.ortstermin.split('-').reverse().join('.');
-    assert.ok([...lkd.proben, ...lkd.asbestProben].every(p => p.datum === otDe), 'Probenahmedatum = Ortstermin');
+    // 1.63 (Z-T10): Probenahmedatum JJJJ-MM-TT wie LabelKits eigene Proben; Brandgeruch-Datum TT.MM.JJJJ (so schreibt LabelKit es)
+    assert.ok([...lkd.proben, ...lkd.asbestProben].every(p => p.datum === pj.ortstermin), 'Probenahmedatum = Ortstermin (JJJJ-MM-TT)');
+    if (lkd.brandgeruchProben.length) assert.equal(lkd.brandgeruchDatum, pj.ortstermin.split('-').reverse().join('.'));
     const fotos = await liste(...U1, 'Fotos'), tag = pj.ortstermin.replace(/-/g, '');
     assert.deepEqual(fotos, [0, 1, 2, 3, 4, 5, 6, 7].map(i => `IMG_${tag}_${1000 + i}.jpg`));
     for (const f of fotos){ const d = await liesDatei(...U1, 'Fotos', f); assert.deepEqual(d.bytes.slice(0, 3), [0xff, 0xd8, 0xff], 'JPEG ' + f); assert.ok(d.size > 15000 && d.size < 200000, `Größe ${f}: ${d.size}`); }
@@ -234,6 +240,115 @@ const EINST_TEXT = '\uFEFF' + JSON.stringify(EINST, null, 2) + '\r\n';   // mit 
       assert.equal(await hash('_Spektron-Uebung', 'Übung Ric', '_AufwandKit-Einstellungen.json'), await hash('_AufwandKit-Einstellungen.json'), 'Kopie unverändert');
     }
 
+    // ---- 2c. 1.63: zweiter Ortstermin – „Fotos für Termin 2 anlegen“ (Z-T4), FotoKit erkennt den Ordner, LabelKit ohne gelbe Datumszeile ----
+    {
+      const heuteIso = await page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+      const ORD2 = `fotos Ric ${heuteIso.slice(8, 10)}.${heuteIso.slice(5, 7)}`, tag2 = heuteIso.replace(/-/g, '');
+      const FOTOS2 = [0, 1, 2, 3].map(i => `IMG_${tag2}_${2000 + i}.jpg`), fotos8 = await liste(...U1, 'Fotos');
+      assert.equal(await page.locator('#uebFotos2').count(), 0, 'ohne zweiten Termin kein Knopf');
+      // Termin 2 wie der Kollege: Projektdaten → „+ Weiterer Ortstermin“ → Bezeichnung, Datum (erst dann gespeichert)
+      if (!await page.locator('#pjBox').evaluate(d => d.open)) await page.locator('#pjBox > summary').click();
+      await page.locator('#otNeu').click(); await page.locator('#pj_ot_t2_datum').waitFor();
+      await page.locator('#pj_ot_t2_bezeichnung').fill('Freimessung');
+      assert.equal(await page.locator('#uebFotos2').count(), 0, 'Termin ohne Datum (Entwurf): kein Knopf');
+      await page.locator('#pj_ot_t2_datum').fill(heuteIso);
+      await page.locator('#uebFotos2').waitFor({ timeout: 15000 });
+      assert.equal((await page.locator('#uebungBand').textContent()).replace(/\s+/g, ' ').trim(), 'ÜBUNG – du arbeitest im Übungsordner·Fotos für Termin 2 anlegen·Übung zurücksetzen·Übung beenden');
+      const pj2 = JSON.parse((await liesDatei(...U1, '_Spektron', '_Projekt.json')).text);
+      assert.deepEqual(pj2.weitereOrtstermine.map(t => [t.id, t.datum, t.bezeichnung]), [['t2', heuteIso, 'Freimessung']]);
+      // zweites Fenster mit demselben Stand: Knopf da – nach dem Anlegen im ersten ist es veraltet und darf nichts doppelt schreiben
+      const alt = await ctx.newPage();
+      await alt.goto(url('/pz/')); await alt.locator('#uebungBand').waitFor();
+      await alt.waitForFunction(n => document.querySelector('.proj.active')?.dataset.name === n, RUNDE1, { timeout: 15000 }).catch(async () => { await alt.locator(`.proj[data-name="${RUNDE1}"]`).click(); });
+      await alt.locator('#uebFotos2').waitFor({ timeout: 15000 });
+      await page.bringToFront();
+      await page.locator('#uebFotos2').click();
+      await page.waitForFunction(o => document.getElementById('banner').textContent.includes(`4 Übungsfotos in „Fotos/${o}“ angelegt – in FotoKit dem Termin zuordnen.`), ORD2, { timeout: 15000 });
+      assert.deepEqual(await liste(...U1, 'Fotos'), [...fotos8, ORD2 + '/'].sort(), 'nur der neue Unterordner in „Fotos“');
+      assert.deepEqual(await liste(...U1, 'Fotos', ORD2), FOTOS2);
+      for (const f of FOTOS2){ const d = await liesDatei(...U1, 'Fotos', ORD2, f); assert.deepEqual(d.bytes.slice(0, 3), [0xff, 0xd8, 0xff], 'JPEG ' + f); assert.ok(d.size > 15000 && d.size < 200000, `Größe ${f}: ${d.size}`); }
+      await page.waitForFunction(() => !document.getElementById('uebFotos2'), null, { timeout: 5000 });
+      const h0 = await Promise.all(FOTOS2.map(f => hash(...U1, 'Fotos', ORD2, f)));
+      const banner = pg => pg.locator('#banner').textContent();
+      const leeren = pg => pg.evaluate(() => { document.getElementById('banner').textContent = ''; });   // alte Meldung weg, damit das Warten die neue sieht
+      await alt.bringToFront(); await leeren(alt); await alt.locator('#uebFotos2').click({ noWaitAfter: true }).catch(() => {});   // Fokus kann den Knopf schon entfernt haben
+      await alt.waitForFunction(() => /\S/.test(document.getElementById('banner').textContent) || !document.getElementById('uebFotos2'), null, { timeout: 10000 }); await alt.waitForTimeout(500);
+      assert.ok(!(await banner(alt)).includes('angelegt –'), 'zweites Fenster legt nichts an: ' + await banner(alt));
+      if (/gibt es schon/.test(await banner(alt))) assert.match(await banner(alt), new RegExp(`„Fotos/${ORD2.replace(/\./g, '\\.')}“ gibt es schon – nichts angelegt\.`));
+      assert.equal(await alt.locator('#uebFotos2').count(), 0, 'zweites Fenster: Knopf weg');
+      assert.deepEqual(await Promise.all(FOTOS2.map(f => hash(...U1, 'Fotos', ORD2, f))), h0, 'nichts überschrieben');
+      // gleicher Name in anderer Schreibweise (Windows: Groß/klein egal) zählt als vorhanden – Knopf erscheint nicht, nichts hineingeschrieben
+      const fotosDirTun = (was, o) => page.evaluate(async ([U1, was, o]) => { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner'); for (const x of [...U1, 'Fotos']) d = await d.getDirectoryHandle(x);
+        if (was === 'weg') await d.removeEntry(o, { recursive: true }); else await d.getDirectoryHandle(o, { create: true }); }, [U1, was, o]);
+      await fotosDirTun('weg', ORD2);
+      await alt.evaluate(() => window.dispatchEvent(new Event('focus'))); await alt.locator('#uebFotos2').waitFor({ timeout: 10000 });   // Ordner fehlt → Knopf
+      await fotosDirTun('an', ORD2.toUpperCase());
+      await leeren(alt); await alt.locator('#uebFotos2').click();
+      await alt.waitForFunction(() => /gibt es schon – nichts angelegt/.test(document.getElementById('banner').textContent), null, { timeout: 10000 });
+      assert.deepEqual(await liste(...U1, 'Fotos', ORD2.toUpperCase()), [], 'nichts in den vorhandenen Ordner geschrieben');
+      await fotosDirTun('weg', ORD2.toUpperCase());
+      // nur in einer Runde mit Übungs-Kennzeichen: Projektdaten inzwischen ohne „uebung: true“ → nichts angelegt
+      const pjText = (await liesDatei(...U1, '_Spektron', '_Projekt.json')).text;
+      await alt.evaluate(() => window.dispatchEvent(new Event('focus'))); await alt.locator('#uebFotos2').waitFor({ timeout: 10000 });
+      const pjSchreiben = t => page.evaluate(async ([U1, t]) => { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner'); for (const x of [...U1, '_Spektron']) d = await d.getDirectoryHandle(x);
+        const w = await (await d.getFileHandle('_Projekt.json')).createWritable(); await w.write(t); await w.close(); }, [U1, t]);
+      await pjSchreiben(JSON.stringify({ ...JSON.parse(pjText), uebung: false }, null, 2));
+      await leeren(alt); await alt.locator('#uebFotos2').click();
+      await alt.waitForFunction(() => /Fotos für Termin 2 nicht angelegt: .*Projektdaten ohne Übungs-Kennzeichen – nichts angelegt/.test(document.getElementById('banner').textContent), null, { timeout: 10000 });
+      assert.deepEqual(await liste(...U1, 'Fotos'), fotos8, 'ohne Kennzeichen: kein Ordner');
+      await pjSchreiben(pjText);
+      await alt.close();
+      // wieder anlegen – dieselben Fotos wie beim ersten Mal (gleiche Rechnung)
+      await page.bringToFront(); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.locator('#uebFotos2').waitFor({ timeout: 10000 }); await leeren(page); await page.locator('#uebFotos2').click();
+      await page.waitForFunction(() => /4 Übungsfotos in/.test(document.getElementById('banner').textContent), null, { timeout: 15000 });
+      assert.deepEqual(await Promise.all(FOTOS2.map(f => hash(...U1, 'Fotos', ORD2, f))), h0, 'gleiche Fotos');
+      // abgebrochener Lauf (Fotos fehlen, eine leere Datei): Knopf erscheint wieder und ergänzt nur die fehlenden; vorhandene bleiben byte-gleich
+      const ordTun = (was, f) => page.evaluate(async ([U1, o, was, f]) => { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner'); for (const x of [...U1, 'Fotos', o]) d = await d.getDirectoryHandle(x);
+        if (was === 'weg') await d.removeEntry(f); else { const w = await (await d.getFileHandle(f, { create: true })).createWritable(); await w.write(was === 'leer' ? '' : 'fremd'); await w.close(); } }, [U1, ORD2, was, f]);
+      const knopfNachFokus = async () => { await leeren(page); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.locator('#uebFotos2').waitFor({ timeout: 10000 }); };
+      await ordTun('weg', FOTOS2[2]); await ordTun('weg', FOTOS2[3]); await ordTun('leer', FOTOS2[1]);
+      await knopfNachFokus(); await page.locator('#uebFotos2').click();
+      await page.waitForFunction(o => document.getElementById('banner').textContent.includes(`3 Übungsfotos in „Fotos/${o}“ angelegt (1 war schon da) – in FotoKit dem Termin zuordnen.`), ORD2, { timeout: 15000 });
+      assert.deepEqual(await liste(...U1, 'Fotos', ORD2), FOTOS2);
+      assert.deepEqual(await Promise.all(FOTOS2.map(f => hash(...U1, 'Fotos', ORD2, f))), h0, 'ergänzt: gleiche Fotos, das vorhandene unverändert');
+      // fremde Datei im Ordner: nie anfassen – kein Knopf, nichts geschrieben
+      await ordTun('weg', FOTOS2[3]); await ordTun('fremd', 'notiz.txt');
+      await leeren(page); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(1500);
+      assert.equal(await page.locator('#uebFotos2').count(), 0, 'fremde Datei im Ordner: kein Knopf');
+      assert.deepEqual(await liste(...U1, 'Fotos', ORD2), [...FOTOS2.slice(0, 3), 'notiz.txt'].sort());
+      await ordTun('weg', 'notiz.txt');
+      await knopfNachFokus(); await page.locator('#uebFotos2').click();
+      await page.waitForFunction(o => document.getElementById('banner').textContent.includes(`1 Übungsfoto in „Fotos/${o}“ angelegt (3 waren schon da)`), ORD2, { timeout: 15000 });
+      assert.deepEqual(await Promise.all(FOTOS2.map(f => hash(...U1, 'Fotos', ORD2, f))), h0, 'gleiche Fotos');
+      await page.waitForFunction(() => !document.getElementById('uebFotos2'), null, { timeout: 5000 });
+      assert.deepEqual(await abbild(), vorher, 'echtes Archiv unverändert (bis auf _Spektron-Uebung)');
+      // echtes FotoKit: Termin des neuen Ordners „Datum im Ordnernamen“
+      if (fkDa){
+        const fk = await ctx.newPage();
+        await fk.goto(url('/bildumbenenner/index.html#projekt=' + encodeURIComponent(RUNDE1)));
+        await fk.waitForFunction(o => [...document.querySelectorAll('#list .fk-ordner')].some(e => e.querySelector('.o-name')?.textContent === o && e.querySelector('.o-frage')), ORD2, { timeout: 25000 });
+        const kopf = await fk.locator('#list .fk-ordner').evaluateAll((es, o) => es.filter(e => e.querySelector('.o-name').textContent === o).map(e => e.querySelector('.o-frage').textContent.replace(/\s+/g, ' ').trim())[0], ORD2);
+        assert.match(kopf, new RegExp(`Ortstermin am ${heuteIso.slice(8, 10)}\\.${heuteIso.slice(5, 7)}\\.${heuteIso.slice(0, 4)} \\(Freimessung\\)\\? \\(Datum im Ordnernamen\\)`), 'FotoKit: ' + kopf);
+        assert.equal(await fk.locator('#list .row').count(), 12, '8 + 4 Fotos');
+        await fk.close();
+      }
+      // echtes LabelKit mit zwei Terminen: keine gelbe Zeile „Probenahmedatum passt zu keinem Ortstermin“ (Vorlage JJJJ-MM-TT)
+      if (lkDa){
+        const lk = await ctx.newPage();
+        await lk.goto(url('/labelkit/#projekt=' + encodeURIComponent(RUNDE1)));
+        await lk.waitForFunction(() => typeof PROJEKTORDNER !== 'undefined' && PROJEKTORDNER.state.proj?.nr === '26.9901', null, { timeout: 20000 });
+        await lk.waitForFunction(() => typeof ortstermineAlle === 'function' && ortstermineAlle().length === 2, null, { timeout: 15000 });
+        await lk.locator('#lk-kacheln .lk-kachel[data-art]').first().waitFor();
+        for (const art of ['pak', 'asbest']){
+          await lk.locator(`#lk-kacheln .lk-kachel[data-art="${art}"]`).click(); await lk.waitForTimeout(400);
+          assert.equal(await lk.evaluate(a => typeof datumOhneTermin === 'function' ? datumOhneTermin(a).length : -1, art), 0, 'LabelKit: kein Probendatum ohne Termin (' + art + ')');
+        }
+        assert.doesNotMatch(await lk.evaluate(() => document.body.innerText), /Probenahmedatum passt zu keinem Ortstermin/, 'keine gelbe Datumszeile');
+        await lk.close();
+      }
+      assert.deepEqual(await abbild(), vorher, 'echtes Archiv unverändert nach FotoKit/LabelKit');
+    }
+
     // ---- 3. Übung beenden ----
     await page.locator('#uebEnde').click();
     await page.waitForFunction(() => !document.getElementById('uebungBand'), null, { timeout: 15000 }); await listeFertig();
@@ -243,7 +358,7 @@ const EINST_TEXT = '\uFEFF' + JSON.stringify(EINST, null, 2) + '\r\n';   // mit 
     assert.deepEqual(await kv('zuletzt'), [R1], '„zuletzt“ ohne Übungsnamen, Format: Liste von Namen');
     const andere = await page.locator('#list').evaluate(l => [...l.querySelectorAll('.group')].filter(g => /Andere Ordner/.test(g.textContent)).map(g => g.nextElementSibling.textContent));
     assert.deepEqual(andere, ['_Spektron-Unterschriften · _TeamKit'], '„Andere Ordner“ ohne _Spektron-Uebung');
-    assert.deepEqual(await liste(...U1, '_Spektron', 'LabelKit'), ['26.9901_Daten.json'], 'Beenden löscht nichts');
+    assert.ok((await liste(...U1, '_Spektron', 'LabelKit')).includes('26.9901_Daten.json'), 'Beenden löscht nichts');
     assert.deepEqual(await abbild(), vorher);
 
     // ---- 4. Fortsetzen ----
@@ -326,7 +441,7 @@ const EINST_TEXT = '\uFEFF' + JSON.stringify(EINST, null, 2) + '\r\n';   // mit 
     // ---- 7. Echtes Archiv byte-gleich, keine Skriptfehler ----
     assert.deepEqual(await abbild(), vorher, 'echtes Archiv byte-gleich (alle Dateien) bis auf _Spektron-Uebung');
     assert.deepEqual(errors, []);
-    console.log(`OK (${name}): ohne Übung wie 1.61.0${altRoot ? '' : ' (Vergleich übersprungen)'}, anlegen (mit BelegKit-Einstellungen und Probenehmer MUSTER), ${lkDa ? 'LabelKit öffnet die Vorlage, ' : ''}${awDa ? 'BelegKit zeigt MUSTER und rechnet mit der Kopie, ' : ''}beenden, fortsetzen, zurücksetzen mit Gegenfällen, zweites Fenster, Hand-Wahl – Archiv byte-gleich`);
+    console.log(`OK (${name}): ohne Übung wie 1.62.1${altRoot ? '' : ' (Vergleich übersprungen)'}, anlegen (mit BelegKit-Einstellungen und Probenehmer MUSTER), ${lkDa ? 'LabelKit öffnet die Vorlage, ' : ''}Fotos für Termin 2${fkDa ? ' (FotoKit: Datum im Ordnernamen)' : ''}, ${awDa ? 'BelegKit zeigt MUSTER und rechnet mit der Kopie, ' : ''}beenden, fortsetzen, zurücksetzen mit Gegenfällen, zweites Fenster, Hand-Wahl – Archiv byte-gleich`);
   }catch(e){
     console.error(e); console.error('Seitenfehler:', errors);
     console.log(`::error title=Browsertest Übung ${name}::${String(e && e.message || e).split('\n')[0]}`);

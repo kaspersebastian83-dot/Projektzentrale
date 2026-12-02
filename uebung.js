@@ -72,12 +72,15 @@ function projektdaten(nn, heute, sachverstaendiger){
 }
 
 /** LabelKit-Datei der Runde aus der Vorlage (von LabelKit selbst geschrieben): nur Projektnummer, Projektnummer-Felder,
-    Datum (Probenahme, Brandgeruch) und gespeichertAm ersetzt – alles andere bleibt Zeichen für Zeichen, wie LabelKit es schrieb. */
+    Datum (Probenahme, Brandgeruch) und gespeichertAm ersetzt – alles andere bleibt Zeichen für Zeichen, wie LabelKit es schrieb.
+    1.63 (Z-T10): Das Probenahmedatum (Feld „datum“ einer Probe) kommt als JJJJ-MM-TT – so speichert LabelKit neue Proben
+    (setDatumValue/neuesProbenDatum); bis 1.62 stand dort TT.MM.JJJJ wie in älteren LabelKit-Dateien. „brandgeruchDatum“ bleibt
+    TT.MM.JJJJ – so schreibt LabelKit es selbst (fmtDatum). Laufende Runden bleiben, wie sie sind (die Datei wird nur beim Anlegen geschrieben). */
 function labelkitDaten(vorlage, nr, ortsterminIso, jetzt){
   const datum = deDatum(ortsterminIso);
-  const ersetzen = v => Array.isArray(v) ? v.map(ersetzen)
-    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, ersetzen(x)]))
-    : v === VORLAGE_NR ? nr : v === VORLAGE_DATUM ? datum : v;
+  const ersetzen = (v, k) => Array.isArray(v) ? v.map(x => ersetzen(x))
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([kk, x]) => [kk, ersetzen(x, kk)]))
+    : v === VORLAGE_NR ? nr : v === VORLAGE_DATUM ? (k === 'datum' ? ortsterminIso : datum) : v;
   const o = ersetzen(vorlage);
   o.gespeichertAm = (jetzt || new Date()).toISOString();
   return o;
@@ -105,6 +108,30 @@ function fotoZeichnen(ctx, foto, w, h, nr){
   ctx.fillStyle = '#1d2a33'; ctx.font = `${Math.round(h * 0.05)}px Arial, sans-serif`; ctx.fillText(foto.motiv, w / 2, h * 0.59);
   ctx.font = `${Math.round(h * 0.028)}px Arial, sans-serif`; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left';
   ctx.fillText('Erfundenes Übungsfoto – Musterstraße 12, Musterstadt', w * 0.03, h * 0.95);
+}
+
+/* 1.63 (Nebentour „Zweiter Ortstermin“, Z-T4): Fotos für Termin 2 – erst auf Knopfdruck im Übungsband, weil das Datum von Termin 2
+   erst am Tag der Nebentour feststeht. Unterordner „Fotos/fotos <Kürzel> <TT.MM>“ – FotoKit 2.7 schlägt den Termin dann nach dem
+   „Datum im Ordnernamen“ vor; vier Fotos IMG_<JJJJMMTT>_2000…2003.jpg (Freimessung nach der Sanierung, Aufschrift „ÜBUNG“). */
+const MOTIVE_TERMIN2 = [
+  ['Küche nach der Sanierung', '#c8c2b6'], ['Küche Decke gereinigt', '#d9d6cf'], ['Küche Wand B gereinigt', '#cfc8bb'], ['Flur Wand A gereinigt', '#ddd5c6'],
+];
+const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
+const isoGueltig = s => { if (typeof s !== 'string' || !ISO_RE.test(s)) return false; const d = new Date(s + 'T12:00:00Z'); return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === s; };
+/** Termin 2 aus den Projektdaten: der erste weitere Ortstermin (Reihenfolge = Nummer, Kennung t2, t3 … wie ortstermine.js liste) –
+    nur mit gültigem Datum JJJJ-MM-TT. Sonst null (kein Knopf). */
+function termin2(pj){
+  const l = pj && Array.isArray(pj.weitereOrtstermine) ? pj.weitereOrtstermine : [];
+  const t = l.find(e => e && typeof e === 'object' && (/^t(\d+)$/.exec(String(e.id)) || [])[1] >= 2);
+  return t && isoGueltig(t.datum) ? { id: String(t.id), datum: t.datum, bezeichnung: String(t.bezeichnung || '').trim() } : null;
+}
+/** Ordner und Fotos für Termin 2: { ordner: „fotos Ric 02.12“, fotos: [{ datei, motiv, farbe }] }. Fehler ohne gültiges Datum oder Kürzel. */
+function fotosTermin2(termin, kuerzel){
+  if (!termin || !isoGueltig(termin.datum)) throw Error('Termin 2 hat kein gültiges Datum.');
+  personOrdner(kuerzel);   // gleiches Kürzel wie der Übungsordner (wirft bei einem Kürzel, das nicht in einen Ordnernamen passt)
+  const tag = termin.datum.replace(/-/g, '');
+  return { ordner: `fotos ${nfc(kuerzel).trim()} ${termin.datum.slice(8, 10)}.${termin.datum.slice(5, 7)}`,
+    fotos: MOTIVE_TERMIN2.map(([motiv, farbe], i) => ({ datei: `IMG_${tag}_${2000 + i}.jpg`, motiv, farbe })) };
 }
 
 /** Grundriss EG der Übung (SVG): Küche, Flur, Wohnzimmer, Gäste-WC – alle Proben liegen im EG. */
@@ -192,8 +219,8 @@ function musterErlaubt(ma, lokal){
   return !pers.some(p => p && (gleich(p.appKuerzel) || (!String(p.appKuerzel || '').trim() && gleich(p.ordnerKuerzel))));
 }
 
-const api = Object.freeze({ ORDNER, ORT, RUNDE_RE, VORLAGE_NR, VORLAGE_DATUM, KOPIEN, GRUNDRISS_DATEI, VOLL_TEXT, MOTIVE, MUSTER_KUERZEL, MUSTER_DATEI,
-  personOrdner, nummer, rundenName, naechsteNummer, vorTagen, deDatum, projektdaten, labelkitDaten, labelkitDatei, fotos, fotoZeichnen, grundrissSvg,
+const api = Object.freeze({ ORDNER, ORT, RUNDE_RE, VORLAGE_NR, VORLAGE_DATUM, KOPIEN, GRUNDRISS_DATEI, VOLL_TEXT, MOTIVE, MOTIVE_TERMIN2, MUSTER_KUERZEL, MUSTER_DATEI,
+  personOrdner, nummer, rundenName, naechsteNummer, vorTagen, deDatum, projektdaten, labelkitDaten, labelkitDatei, fotos, termin2, fotosTermin2, fotoZeichnen, grundrissSvg,
   loeschbar, erkennen, zuletztOhne, musterZeiten, musterZeitenText, musterErlaubt });
 root.Uebung = api;
 if (typeof module !== 'undefined' && module.exports) module.exports = api;

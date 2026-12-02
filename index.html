@@ -1082,9 +1082,10 @@ const ANLAGE = (() => {
    ===================================================================================================== */
 
 /* ---------- version ---------- */
-const APP_VERSION = '1.62.1';
+const APP_VERSION = '1.63.0';
 const APP_DATE = '2026-12-02';
 const CHANGELOG = [
+  ['1.63.0', '02.12.2026', 'Übung: zweiter Ortstermin. Hat die Übungsrunde einen zweiten Ortstermin mit Datum, steht im roten Übungsband „Fotos für Termin 2 anlegen“. Der Knopf legt in „Fotos“ den Unterordner „fotos <Kürzel> <TT.MM>“ mit vier erfundenen Fotos der Freimessung an – FotoKit schlägt den Termin dann nach dem Datum im Ordnernamen vor. Er schreibt nur in die eigene Übungsrunde und nie über etwas, das schon da ist; gibt es den Ordner schon, verschwindet er. Bricht das Anlegen ab (z. B. Datei gesperrt), bleiben die schon geschriebenen Fotos; der Knopf erscheint wieder und ergänzt nur die fehlenden. Außerdem trägt die LabelKit-Vorlage neuer Runden das Probenahmedatum jetzt so, wie LabelKit selbst speichert (JJJJ-MM-TT) – dann gibt es mit zwei Terminen keine falsche gelbe Datumszeile. Laufende Runden und alles ohne Übung bleiben, wie sie sind.'],
   ['1.62.1', '02.12.2026', 'Bilddokumentation je Ortstermin mit Fotos im Unterordner (gemeinsamer Baustein mit BerichtKit 1.29.3): Die Projektzentrale schlug sie schon richtig vor – BerichtKit hielt sie aber für „veraltet“, deshalb fehlte sie im Bericht der 2. Mitteilung und in der Übergabe „aus BerichtKit“. Mit BerichtKit 1.29.3 ist sie dort dabei. In der Projektzentrale selbst ändert sich nichts.'],
   ['1.62.0', '02.12.2026', 'Übung: Jede neue Runde bekommt jetzt auch die Abrechnungs-Einstellungen von BelegKit aus dem Archivordner als Kopie (wie Mitarbeiterliste und Berichtseinstellungen) – so rechnet BelegKit in der Übung mit denselben Positionen wie im Büro. Änderungen daran in der Übung treffen nur die Kopie. Außerdem hat ein erfundener Probenehmer „MUSTER“ seine 5 Stunden am Ortstermin schon eingetragen, damit man in BelegKit sieht, wie mehrere Kollegen zusammen abgerechnet werden. Ohne Übung bleibt alles wie bisher.'],
   ['1.61.0', '02.12.2026', 'Neu: Übung „Lernen durch Machen“. Unter „⋯ Büro & Apps“ (und klein auf „Heute für dich“) legt „Übung: ein Brandschaden zum Üben“ einen erfundenen Küchenbrand in deinem eigenen Übungsordner an – im Archivordner unter „_Spektron-Uebung\\Übung <Kürzel>“, mit Projektdaten, vorbereiteten Proben, acht Übungsfotos und einem Grundriss – und wechselt dorthin. Alle Apps arbeiten dann im Übungsordner; im Büro kommt nichts davon an. Solange steht oben ein rotes Band „ÜBUNG – du arbeitest im Übungsordner“ mit „Übung zurücksetzen“ (löscht nur die Übungsrunde, danach eine neue mit neuer Nummer) und „Übung beenden“ (zurück zu deinen Projekten, nichts wird gelöscht). Die Anleitung dazu steht im Handbuch. Ohne Übung bleibt alles wie bisher; der Übungsordner steht nicht unter „Andere Ordner“.'],
@@ -2261,6 +2262,7 @@ async function selectProject(p){
   if (S.sel !== p) return;   // inzwischen ein anderes Projekt gewählt: dessen Daten nicht überschreiben
   S.pjDirH = dirH; S.pj = pj;
   renderDetail();
+  if (S.uebung) uebungBandZeigen();   // 1.63: Knopf „Fotos für Termin 2 anlegen“ hängt an der gewählten Runde
   meilensteineLaden(p);
   azPruefen(p);   // 1.48: Arbeitszettel im Projektordner – nur beim Öffnen, nie beim Hintergrund-Scan
 }
@@ -3625,6 +3627,7 @@ function flushPJ(){
         if ($('pjSumme')) $('pjSumme').textContent = kopfSumme(o);
         const el = $('pjSave'); if (el){ el.className = 'save ok'; el.textContent = `✓ Gespeichert ${new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`; el.title = `in ${PJ_FILE} im Projektordner`; }
         if ('weitereOrtstermine' in patch || 'weitereMitteilungen' in patch) bueroZeigen(p);   // 1.53.1: Vorauswahl der Anlagen hängt daran (Review #92, P2); 1.54: Mitteilungen
+        if ('weitereOrtstermine' in patch && S.uebung) uebungBandZeigen();   // 1.63: Knopf „Fotos für Termin 2 anlegen“
       }
       if (p.st) p.st.pj = true;
     }catch(e){
@@ -4763,9 +4766,86 @@ function uebungBandZeigen(){
   let b = $('uebungBand');
   if (!S.uebung){ if (b) b.remove(); return; }
   if (!b){ b = document.createElement('div'); b.id = 'uebungBand'; b.setAttribute('role', 'status'); document.body.prepend(b); }
-  b.innerHTML = `<span><b>ÜBUNG</b> – du arbeitest im Übungsordner</span><span aria-hidden="true">·</span><button type="button" id="uebReset">Übung zurücksetzen</button><span aria-hidden="true">·</span><button type="button" id="uebEnde">Übung beenden</button>`;
+  const z = uebFotoZiel(), fotoKnopf = !!(z && S.uebFoto && S.uebFoto.key === z.key && S.uebFoto.fehlt);
+  b.innerHTML = `<span><b>ÜBUNG</b> – du arbeitest im Übungsordner</span>`
+    + (fotoKnopf ? `<span aria-hidden="true">·</span><button type="button" id="uebFotos2" title="Legt „Fotos/${esc(z.ordner)}“ mit 4 Übungsfotos in deiner Übungsrunde an">Fotos für Termin 2 anlegen</button>` : '')
+    + `<span aria-hidden="true">·</span><button type="button" id="uebReset">Übung zurücksetzen</button><span aria-hidden="true">·</span><button type="button" id="uebEnde">Übung beenden</button>`;
   b.title = S.uebung.sicher ? `Archivordner gerade: ${uebOrt(S.archive ? S.archive.name : '')} im echten Archivordner „${S.uebung.echt.name}“` : 'Archivordner gerade: ein Übungsordner';
   $('uebReset').onclick = uebungZuruecksetzen; $('uebEnde').onclick = uebungBeenden;
+  if (fotoKnopf) $('uebFotos2').onclick = uebungFotosTermin2;
+  if (z && (!S.uebFoto || S.uebFoto.key !== z.key)) uebFotoPruefen(z);   // gibt es den Ordner schon? Danach neu zeichnen
+}
+/* 1.63 (Nebentour „Zweiter Ortstermin“, Z-T4): „Fotos für Termin 2 anlegen“ im Übungsband. Sichtbar nur in einer Übung, die über die
+   Projektzentrale gestartet wurde (sicher), mit gewählter Runde (uebung: true), gespeichertem zweitem Termin mit gültigem Datum und
+   noch fehlendem (oder nach einem Abbruch nur angefangenem) Ordner „Fotos/fotos <Kürzel> <TT.MM>“. Schreibt nur dort, nie über eine
+   vorhandene Datei (nur eine leere aus einem Abbruch wird ersetzt); Rechnung in uebung.js. */
+function uebFotoZiel(){
+  const u = S.uebung, p = S.sel, d = S.pj && S.pj.data;
+  if (!u || !u.sicher || !u.echt || !p || !d || d.uebung !== true || !Uebung.RUNDE_RE.test(p.name.normalize('NFC'))) return null;
+  const t = Uebung.termin2(d); if (!t) return null;
+  let f; try{ f = Uebung.fotosTermin2(t, u.kuerzel); }catch(e){ return null; }
+  return { p, termin: t, ...f, key: `${p.name}|${f.ordner}` };
+}
+/** Unterordner in „Fotos“ gleichen Namens (Groß/klein egal, wie Windows) – oder null. */
+async function uebFotoOrdnerDa(fotosDir, ordner){
+  const soll = ordner.normalize('NFC').toLowerCase();
+  for await (const h of fotosDir.values()) if (h.name.normalize('NFC').toLowerCase() === soll) return h;
+  return null;
+}
+/** Stand des Ordners „Fotos/<ordner>“: fehlt ganz (alle Fotos fehlen), angefangen (nur erwartete Fotos darin – leere zählen als fehlend;
+    nach einem abgebrochenen Lauf) oder fremd (andere Schreibweise, andere Dateien, Unterordner → nie anfassen). */
+async function uebFotoStand(fotosDir, z){
+  const h = await uebFotoOrdnerDa(fotosDir, z.ordner), alle = z.fotos.map(f => f.datei);
+  if (!h) return { name: null, fehlen: alle, fremd: false };
+  if (h.kind !== 'directory' || h.name.normalize('NFC') !== z.ordner.normalize('NFC')) return { name: h.name, fehlen: [], fremd: true };
+  const voll = new Set();
+  for await (const e of h.values()){
+    if (e.kind !== 'file' || !alle.includes(e.name)) return { name: h.name, fehlen: [], fremd: true };
+    if ((await e.getFile()).size > 0) voll.add(e.name);
+  }
+  return { name: h.name, fehlen: alle.filter(d => !voll.has(d)), fremd: false };
+}
+async function uebFotoPruefen(z){
+  const tok = S.uebFoto = { key: z.key, fehlt: false };   // bis zur Antwort kein Knopf
+  let fehlt = false; try{ const st = await uebFotoStand(await z.p.handle.getDirectoryHandle('Fotos'), z); fehlt = !st.fremd && st.fehlen.length > 0; }catch(e){ fehlt = false; }
+  if (S.uebFoto !== tok) return;   // inzwischen neu geprüft oder angelegt
+  tok.fehlt = fehlt;
+  if (fehlt) uebungBandZeigen();
+}
+async function uebungFotosTermin2(){
+  if (S.uebungLaeuft) return;
+  S.uebungLaeuft = true;
+  try{ await uebungFotosTermin2Lauf(); }finally{ S.uebungLaeuft = false; uebungBandZeigen(); }
+}
+async function uebungFotosTermin2Lauf(){
+  const z = uebFotoZiel(), u = S.uebung, dir = S.archive; if (!z || !u || !dir) return;
+  const ort = `Fotos/${z.ordner}`;
+  try{
+    // nur im eigenen Übungsordner und nur in einer echten Runde darin (gleiche Prüfung wie „Übung zurücksetzen“: Ort, Name, uebung: true)
+    await uebPruefen(u.echt, dir, u.kuerzel);
+    let pfad = null; try{ pfad = await u.echt.resolve(z.p.handle); }catch(e){}
+    const pj = await uebPj(z.p.handle), r = Uebung.loeschbar({ pfad, kuerzel: u.kuerzel, art: z.p.handle.kind, pj });
+    if (!r.ok) throw Error(`„${z.p.name}“ ${r.grund} – nichts angelegt`);
+    const t = Uebung.termin2(pj); if (!t || t.datum !== z.termin.datum) throw Error('Termin 2 wurde inzwischen geändert – bitte noch einmal versuchen');
+    const fotosDir = await z.p.handle.getDirectoryHandle('Fotos'), st = await uebFotoStand(fotosDir, z);
+    if (st.fremd || !st.fehlen.length){ S.uebFoto = { key: z.key, fehlt: false }; banner('info', `„Fotos/${esc(st.name)}“ gibt es schon – nichts angelegt.`); return; }
+    const od = await fotosDir.getDirectoryHandle(z.ordner, { create: true }), cv = document.createElement('canvas'); cv.width = 1600; cv.height = 1200;
+    const ctx = cv.getContext('2d'); let neu = 0;
+    for (const [i, f] of z.fotos.entries()){
+      if (!st.fehlen.includes(f.datei)) continue;
+      // nie überschreiben: nur eine fehlende oder leere (abgebrochene) Datei dieses Namens wird geschrieben
+      try{ if ((await (await od.getFileHandle(f.datei)).getFile()).size > 0) continue; }catch(e){ if (e.name !== 'NotFoundError') throw e; }
+      Uebung.fotoZeichnen(ctx, f, cv.width, cv.height, 8 + i);
+      const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.8)); if (!blob) throw Error('Foto konnte nicht erzeugt werden');
+      await uebSchreiben(od, f.datei, blob); neu++;
+    }
+    S.uebFoto = { key: z.key, fehlt: false };
+    const schon = z.fotos.length - neu;
+    banner('ok', `${neu} Übungsfoto${neu === 1 ? '' : 's'} in „${esc(ort)}“ angelegt${schon ? ` (${schon} ${schon === 1 ? 'war' : 'waren'} schon da)` : ''} – in FotoKit dem Termin zuordnen.`);
+  }catch(e){
+    S.uebFoto = null;   // neu prüfen: ist der Ordner nur angefangen, erscheint der Knopf wieder und ergänzt die fehlenden Fotos
+    banner('err', `Fotos für Termin 2 nicht angelegt: ${esc(e.message)} – schon geschriebene Fotos bleiben; ein neuer Klick ergänzt die fehlenden.`);
+  }
 }
 function uebungLinkHtml(){
   if (S.uebung || !S.archive) return '';
@@ -4973,7 +5053,7 @@ async function uebungAbgleich(){
 }
 $('btnUebung').onclick = uebungStarten;
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-uebung]')) uebungStarten(); });
-window.addEventListener('focus', () => { uebungAbgleich(); });
+window.addEventListener('focus', () => { uebungAbgleich(); if (S.uebung && S.uebFoto){ S.uebFoto = null; uebungBandZeigen(); } });   // 1.63: Fotos-Ordner neu prüfen (z. B. im Explorer gelöscht)
 /* ===== Ende ÜBUNG ===== */
 
 /* ===== TEAMKIT-ANBINDUNG ===== TeamKit (TEAMKIT_URL, gleiche Adresse) liegt unsichtbar in einem Rahmen unter dem Kopf und meldet per
@@ -5046,7 +5126,7 @@ window.addEventListener('focus', () => { S.pjRecoveryRefresh?.(); const p = S.se
     });
     return;
   }
-  S.pj = pj; scanProject(p).then(st => { p.st = st; updateRow(p); if (S.sel === p) renderDetail(); });
+  S.pj = pj; if (S.uebung) uebungBandZeigen(); scanProject(p).then(st => { p.st = st; updateRow(p); if (S.sel === p) renderDetail(); });
 }); });
 
 renderDetail();   // Startansicht schon vor der Archivwahl
