@@ -4799,8 +4799,9 @@ const uebAnleitungLink = () => `<a href="${AIDKIT_URL}#uebung" target="aidkit" r
 /** Neue Runde im Übungsordner anlegen. Kopien aus dem echten Archiv frisch; wirft Fehler mit .ort (halb angelegte Runde bleibt liegen). */
 async function uebungRundeAnlegen(echt, uebDir, k, svName){
   await uebPruefen(echt, uebDir, k);
+  // Kopien frisch; fehlt eine im Archiv, kommt auch die alte Kopie im Übungsordner weg (nur diese drei Dateinamen, nur dort)
   for (const n of Uebung.KOPIEN){
-    let fh; try{ fh = await echt.getFileHandle(n); }catch(e){ if (e.name === 'NotFoundError') continue; throw Object.assign(Error(`„${n}“ im Archivordner nicht lesbar (${e.message})`), { ort: uebOrt(uebDir.name) }); }
+    let fh; try{ fh = await echt.getFileHandle(n); }catch(e){ if (e.name === 'NotFoundError'){ await uebDir.removeEntry(n).catch(() => {}); continue; } throw Object.assign(Error(`„${n}“ im Archivordner nicht lesbar (${e.message})`), { ort: uebOrt(uebDir.name) }); }
     await uebSchreiben(uebDir, n, await (await fh.getFile()).arrayBuffer());
   }
   const z = Uebung.naechsteNummer(await uebNamen(uebDir), +lsGet(UEB_ZAEHLER + maNorm(k)) || 0);
