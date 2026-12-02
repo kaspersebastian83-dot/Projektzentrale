@@ -148,5 +148,9 @@ assert.equal(U.musterErlaubt(ma({ ordnerKuerzel: 'Mus', appKuerzel: 'muster', na
 assert.equal(U.musterErlaubt(ma({ ordnerKuerzel: 'Muster', appKuerzel: '', name: 'M' })), false, 'ohne App-Kürzel: Ordnerkürzel zählt');
 assert.equal(U.musterErlaubt(ma({ ordnerKuerzel: 'Muster', appKuerzel: 'MU', name: 'M' })), true, 'App-Kürzel gesetzt und anders');
 assert.equal(U.musterErlaubt(ma({ ordnerKuerzel: 'Ric', appKuerzel: 'MUSTERX', name: 'M' })), true);
+// „Ihr Kürzel“ in BelegKit/LabelKit (localStorage) – von Hand getippt
+assert.equal(U.musterErlaubt(null, ['muster', '']), false, 'mosaik-kuerzel „muster“');
+assert.equal(U.musterErlaubt(null, [null, ' MUSTER']), false, 'aufwandkit-kuerzel „MUSTER“');
+assert.equal(U.musterErlaubt(null, ['RIC', null]), true);
 
 console.log('Übung: Runde, Projektdaten, LabelKit-Vorlage, Fotos, Grundriss, Löschregel (13 Gegenfälle), Erkennung, Kopien, Probenehmer MUSTER' + (fs.existsSync(TS) ? ' (gegen BelegKits time-store.js)' : '') + ', Kürzel-Schutz – OK');

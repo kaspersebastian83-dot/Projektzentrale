@@ -4833,8 +4833,9 @@ async function uebungRundeAnlegen(echt, uebDir, k, svName){
     }
     await uebSchreiben(await pd.getDirectoryHandle('Pläne'), Uebung.GRUNDRISS_DATEI, Uebung.grundrissSvg());
     // 1.62: erfundener Probenehmer „MUSTER“ (B-T3) – Zeitdatei nur im BelegKit-Ort dieser Runde (_Spektron/BelegKit). Nicht, wenn jemand
-    // in der Mitarbeiterliste „MUSTER“ als Kürzel hat oder die Liste nicht lesbar ist (dann ist das nicht prüfbar).
-    if (maLesbar && Uebung.musterErlaubt(maKopie)) await uebSchreiben((await SO.ort(pd, 'belegkit', { anlegen: true })).dir, Uebung.MUSTER_DATEI, Uebung.musterZeitenText(nr, daten.ortstermin));
+    // in der Mitarbeiterliste „MUSTER“ als Kürzel hat, BelegKit/LabelKit in diesem Browser „MUSTER“ als „Ihr Kürzel“ führen
+    // oder die Liste nicht lesbar ist (dann ist das nicht prüfbar).
+    if (maLesbar && Uebung.musterErlaubt(maKopie, [lsGet('mosaik-kuerzel'), lsGet('aufwandkit-kuerzel')])) await uebSchreiben((await SO.ort(pd, 'belegkit', { anlegen: true })).dir, Uebung.MUSTER_DATEI, Uebung.musterZeitenText(nr, daten.ortstermin));
     return name;
   }catch(e){ throw Object.assign(e instanceof Error ? e : Error(String(e)), { ort, markiert }); }
 }

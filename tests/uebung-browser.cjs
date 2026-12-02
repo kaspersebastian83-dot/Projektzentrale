@@ -193,7 +193,8 @@ const EINST_TEXT = '\uFEFF' + JSON.stringify(EINST, null, 2) + '\r\n';   // mit 
       stunden: '5', km: '', spesen: '1', hotelAnzahl: '', hotelBetrag: '', notiz: 'ÜBUNG – vorbereitet (erfundener Probenehmer)' }] };
     assert.equal((await liesDatei(...U1, '_Spektron', 'BelegKit', 'Aufwand_MUSTER.json')).text, JSON.stringify(mz, null, 2) + '\n', 'Zeitdatei MUSTER');
     // Kachel „Abrechnung“ liest nur gespeicherte Stände – unverändert
-    await page.waitForFunction(() => /Noch keine Zeiten erfasst/.test(document.body.textContent), null, { timeout: 10000 });
+    await page.waitForFunction(() => /\S/.test(document.querySelector('[data-kachel="abrechnung"] [data-ktext]')?.textContent || ''), null, { timeout: 10000 });
+    assert.equal((await page.locator('[data-kachel="abrechnung"] [data-ktext]').textContent()).trim(), 'Noch keine Zeiten erfasst', 'Kachel „Abrechnung“ unverändert');
     assert.deepEqual(await abbild(), vorher, 'echtes Archiv unverändert (bis auf _Spektron-Uebung)');
 
     // ---- 2. Echtes LabelKit öffnet die Vorlage ----
