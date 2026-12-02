@@ -1,0 +1,284 @@
+// 1.61: Übung „Lernen durch Machen“ im echten Browser – node tests/uebung-browser.cjs [chromium]
+// Erfundenes Archiv im OPFS (zwei echte Projekte, Mitarbeiterliste, Skalen, BerichtKit-Einstellungen, Unterschriften, _TeamKit).
+//  0. Ohne Übung wie 1.60.0 (Git-Historie, gleiche Adresse): Liste, Fortschritt, Durchlaufzeiten, Auslastung, _Projekt.json eines
+//     echten Projekts (öffnen schreibt nichts; eine Änderung schreibt dieselbe Datei bis auf Zeit und Fassung); kein Band.
+//  1. Anlegen ohne „Ich bin …“: Rückfrage, dann „Wer bist du?“ → Übungsordner, Kopien (ohne Unterschriften), Runde 26.9901 mit
+//     _Spektron, Projektdaten (uebung: true, alle Pflichtangaben), LabelKit-Datei, 8 Fotos, Grundriss; Band; Liste nur Übung; AidKit #uebung.
+//  2. Echtes LabelKit (../labelkit, gleiche Adresse) öffnet die Vorlage: „PAK-Wischproben 3 erfasst“, Asbest nicht „unvollständig“.
+//  3. Übung beenden → echtes Archiv, „zuletzt“ ohne Übungsnamen, Band weg; „Andere Ordner“ ohne _Spektron-Uebung.
+//  4. Fortsetzen: derselbe Eintrag wechselt zur vorhandenen Runde, nichts Neues.
+//  5. Zurücksetzen: nur die Runde weg, Gegenfälle bleiben (Name ohne „ÜBUNG “, ohne Kennzeichen, fremdes Kürzel), neue Runde 26.9902.
+//  6. Zwei Fenster: Beenden im einen, Zurücksetzen im anderen gleichzeitig → echtes Archiv unverändert; ein altes Fenster folgt in die
+//     Übung und wieder hinaus; Zurücksetzen ohne „Ich bin …“ verweigert; Archivordner von Hand wählen beendet die Übung.
+//  7. Echtes Archiv byte-gleich (alle Dateien vorher/nachher) bis auf den neuen Ordner _Spektron-Uebung; keine Skriptfehler.
+const assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), http = require('node:http'), path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const playwright = require('playwright');
+const name = process.argv[2] || 'chromium', root = path.join(__dirname, '..'), STAND_1_60 = '8240f89';
+const LK = path.join(root, '..', 'labelkit');
+const R1 = '26.0612 Teststraße Köln Ric', R2 = '26.0613 Beispielweg Bonn Luc', RUNDE1 = '26.9901 ÜBUNG Musterstraße Musterstadt Ric', RUNDE2 = '26.9902 ÜBUNG Musterstraße Musterstadt Ric';
+const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const errors = [];
+let altRoot = '';
+const lkDa = fs.existsSync(path.join(LK, 'index.html'));
+(async () => {
+  try{ altRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'pz-1.60.0-')); execFileSync('sh', ['-c', `git -C "${root}" archive ${STAND_1_60} | tar -x -C "${altRoot}"`]); }
+  catch(e){ if (process.env.GIT_HISTORIE_PFLICHT) throw e; altRoot = ''; console.log('(Projektzentrale 1.60.0 nicht in der Git-Historie – Vergleich übersprungen)'); }
+  if (!lkDa){ if (process.env.LABELKIT_PFLICHT) throw Error('LabelKit fehlt neben der Projektzentrale (../labelkit)'); console.log('(LabelKit nicht daneben – LabelKit-Teil übersprungen)'); }
+  const server = http.createServer((req, res) => {
+    const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p.startsWith('/teamkit/') || p.startsWith('/aidkit/')){ res.writeHead(200, { 'content-type': TYP['.html'] }); return res.end('<!doctype html><title>Testziel</title>'); }
+    const [base, rel] = p.startsWith('/pz/') ? [root, p.slice(4)] : p.startsWith('/alt/') && altRoot ? [altRoot, p.slice(5)] : p.startsWith('/labelkit/') && lkDa ? [LK, p.slice(10)] : [null, ''];
+    const f = base && path.join(base, rel || 'index.html');
+    if (!f || !f.startsWith(base) || !fs.existsSync(f) || fs.statSync(f).isDirectory()){ res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'content-type': TYP[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f));
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const url = p => `http://127.0.0.1:${server.address().port}${p}`;
+  const browser = await playwright[name].launch(); require('./spektron-start-test.cjs')(browser, '26.0560');
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 860 }, serviceWorkers: 'block', timezoneId: 'Europe/Berlin', locale: 'de-DE' });
+  await ctx.addInitScript(() => { try{ localStorage.setItem('willkommen-gelesen', '1'); }catch(e){} });
+  const geoeffnet = [];
+  ctx.on('page', p => { p.on('pageerror', e => errors.push(e.message)); p.on('framenavigated', f => { if (f === p.mainFrame()) geoeffnet.push(f.url()); }); });
+  const page = await ctx.newPage();
+  page.on('console', m => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); });
+  try{
+    await page.goto(url('/pz/manifest.webmanifest'));
+    const kann = await page.evaluate(async () => { try{ const r = await navigator.storage.getDirectory(); const h = await r.getFileHandle('probe', { create: true }); if (!h.createWritable) return false; await r.removeEntry('probe'); return true; }catch(e){ return false; } });
+    if (!kann){ console.log(`OK (${name}, ohne Ordnerzugriff übersprungen)`); return; }
+    // ---- erfundenes Archiv ----
+    await page.evaluate(async ([R1, R2]) => {
+      const root = await navigator.storage.getDirectory(); for await (const [k] of root.entries()) await root.removeEntry(k, { recursive: true });
+      const A = await root.getDirectoryHandle('Mosaik Archivordner', { create: true });
+      const put = async (d, n, t) => { const w = await (await d.getFileHandle(n, { create: true })).createWritable(); await w.write(t); await w.close(); };
+      const sub = async (d, ...t) => { for (const x of t) d = await d.getDirectoryHandle(x, { create: true }); return d; };
+      await put(A, '_Spektron-Mitarbeiter.json', JSON.stringify({ format: 'spektron-mitarbeiter', version: 1, personen: [{ ordnerKuerzel: 'Ric', appKuerzel: 'Ric', name: 'Rita Beispiel', aktiv: true }, { ordnerKuerzel: 'Luc', appKuerzel: 'Luc', name: 'Lukas Muster', aktiv: true }] }, null, 2));
+      await put(A, '_Spektron-Skalen.json', '{"format":"spektron-skalen","version":1,"erfunden":true}');
+      await put(A, '_Spektron-BerichtKit.json', '{"format":"spektron-berichtkit-einstellungen","version":1,"labor":"Erfundenes Labor"}');
+      await put(await sub(A, '_Spektron-Unterschriften'), 'Ric.png', 'keine echte Unterschrift');
+      await put(await sub(A, '_TeamKit'), 'beitraege.json', '[]');
+      const projekt = async (name, d) => {
+        const p = await sub(A, name); for (const s of ['Fotos', 'Pläne', 'Laboraufträge', 'Laborergebnisse', 'Mitteilungen', 'Emails', 'Rechnung Labore']) await sub(p, s);
+        await put(await sub(p, '_Spektron'), '_Projekt.json', JSON.stringify({ format: 'mosaik-projekt', version: 1, projektnummer: name.slice(0, 7), objekt: 'Erfunden', nutzung: 'Wohnen', ...d }, null, 2));
+        return p;
+      };
+      const p1 = await projekt(R1, { ortstermin: '2026-11-20', auftraggeber: 'Erfundene AG', schadendatum: '2026-11-18', sachverstaendiger: 'Rita Beispiel' });
+      const id = 'aufgabe-26-0612-1';
+      await put(await sub(p1, '_Spektron', 'Buero', 'aufgaben'), id + '.json', JSON.stringify({ format: 'spektron-buerokit', version: 1, typ: 'aufgabe', id, erstellt: '2026-11-25T09:00:00.000Z', von: 'Ric', projekt: { name: R1, nr: '26.0612' }, art: 'gutachten', word: 'Mitteilungen/1._Mitteilung_26.0612.docx', empfaenger: [] }));
+      await put(await sub(p1, 'Laboraufträge'), '26.0612_PAK_2026-11-20_Laborübergabe.xls', 'erfunden');
+      await projekt(R2, { ortstermin: '2026-11-21' });
+      await new Promise((ok, no) => { const r = indexedDB.open('mosaik-suite', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => no(r.error);
+        r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'); const s = t.objectStore('kv'); s.put(A, 'archiv'); s.put([R1], 'zuletzt'); t.oncomplete = () => { r.result.close(); ok(); }; }; });
+    }, [R1, R2]);
+    const kv = k => page.evaluate(k => new Promise(ok => { const r = indexedDB.open('mosaik-suite', 1); r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => { const v = q.result; r.result.close(); ok(v && v.kind ? v.name : v === undefined ? null : v); }; }; }), k);
+    /** Alle Dateien des echten Archivs (Pfad → SHA-256), ohne den Übungsordner. */
+    const abbild = () => page.evaluate(async () => {
+      const A = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner'), o = {};
+      const lauf = async (d, pfad) => { for await (const [n, h] of d.entries()){ const p = pfad + '/' + n;
+        if (pfad === '' && n === '_Spektron-Uebung') continue;
+        if (h.kind === 'directory'){ o[p + '/'] = 'Ordner'; await lauf(h, p); }
+        else o[p] = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await (await h.getFile()).arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join(''); } };
+      await lauf(A, ''); return o;
+    });
+    const liesDatei = (...t) => page.evaluate(async t => { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');
+      try{ for (const x of t.slice(0, -1)) d = await d.getDirectoryHandle(x); const f = await (await d.getFileHandle(t.at(-1))).getFile(); return { text: await f.text(), size: f.size, bytes: [...new Uint8Array(await f.slice(0, 4).arrayBuffer())] }; }catch(e){ return null; } }, t);
+    const liste = (...t) => page.evaluate(async t => { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');
+      try{ for (const x of t) d = await d.getDirectoryHandle(x); const o = []; for await (const [n, h] of d.entries()) o.push(n + (h.kind === 'directory' ? '/' : '')); return o.sort(); }catch(e){ return null; } }, t);
+    let vorher = await abbild();
+    const listeFertig = async () => { await page.locator('.proj').first().waitFor(); await page.waitForFunction(() => ![...document.querySelectorAll('.proj')].some(e => e.dataset.gruppe === 'lesen'), null, { timeout: 15000 }); };
+
+    // ---- 0. Ohne Übung wie 1.60.0 ----
+    const stand = async (basis) => {
+      await page.goto(url(basis)); await listeFertig();
+      const r = { liste: await page.locator('#list').innerHTML() };
+      await page.evaluate(() => localStorage.setItem('spektron-ich', 'Ric')); await page.reload(); await listeFertig();
+      if (await page.locator('#heuteLink').count()) await page.locator('#heuteLink').click();
+      await page.locator('.fortschritt').waitFor(); r.fortschritt = await page.locator('.fortschritt').innerHTML();
+      await page.locator('#btnMehr').click(); await page.locator('#goDurch').click();
+      await page.waitForFunction(() => /Alle Projekte|keine|Noch/i.test(document.getElementById('dialog').textContent) && !/werden gelesen|Lese /.test(document.getElementById('dialog').textContent), null, { timeout: 15000 });
+      r.durchlauf = await page.locator('#dialog').innerHTML(); await page.keyboard.press('Escape');
+      await page.locator('#btnMehr').click(); await page.locator('#btnAusl').click(); await page.waitForTimeout(600);
+      r.auslastung = await page.locator('#dialog').innerHTML(); await page.keyboard.press('Escape');
+      const pjVor = (await liesDatei(R1, '_Spektron', '_Projekt.json')).text;
+      await page.locator(`.proj[data-name="${R1}"]`).click(); await page.locator('#jetzt').waitFor(); await page.waitForTimeout(800);
+      r.offenUnveraendert = (await liesDatei(R1, '_Spektron', '_Projekt.json')).text === pjVor;
+      await page.evaluate(() => { const t = document.getElementById('pj_notizen'); t.value = 'Notiz aus dem Test'; t.dispatchEvent(new Event('input', { bubbles: true })); });
+      await page.waitForFunction(() => true); await page.waitForTimeout(2500);
+      const pj = JSON.parse((await liesDatei(R1, '_Spektron', '_Projekt.json')).text);
+      r.pjNachher = JSON.stringify({ ...pj, geaendert: 'ZEIT', geaendertMit: String(pj.geaendertMit).replace(/\d+\.\d+\.\d+$/, 'X') });
+      // zurück auf den Anfangsstand der Datei (für die zweite Fassung und das Abbild)
+      await page.evaluate(async ([R1, t]) => { const d = await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner')).getDirectoryHandle(R1)).getDirectoryHandle('_Spektron');
+        const w = await (await d.getFileHandle('_Projekt.json')).createWritable(); await w.write(t); await w.close(); try{ await d.removeEntry('_Projekt_Sicherungen', { recursive: true }); }catch(e){} }, [R1, pjVor]);
+      await page.evaluate(() => localStorage.removeItem('spektron-ich'));
+      r.band = await page.locator('#uebungBand').count();
+      return r;
+    };
+    const neu = await stand('/pz/');
+    assert.equal(neu.band, 0, 'ohne Übung kein Band');
+    assert.equal(neu.offenUnveraendert, true, 'Projekt öffnen schreibt nichts');
+    assert.match(neu.fortschritt, /2 Projekte im Büro/);
+    if (altRoot){
+      const alt = await stand('/alt/');
+      for (const k of ['liste', 'fortschritt', 'durchlauf', 'auslastung', 'offenUnveraendert', 'pjNachher']) assert.equal(neu[k], alt[k], `ohne Übung wie 1.60.0: ${k}`);
+    }
+    // „Heute für dich“ (mit Kürzel und ohne): kleiner Link zur Übung
+    await page.evaluate(() => localStorage.setItem('spektron-ich', 'Ric'));
+    await page.goto(url('/pz/')); await listeFertig(); await page.locator('#heuteLink').click();
+    assert.equal(await page.locator('[data-uebung]').count(), 1, 'Link auf der Startseite');
+    assert.match(await page.locator('.heute-uebung').textContent(), /Übung: ein Brandschaden zum Üben/);
+    vorher = await abbild();   // Stand nach Teil 0 (die Änderung dort legt wie immer „BITTE NICHT ANFASSEN.txt“ an) – ab hier byte-gleich
+    await page.evaluate(() => { localStorage.removeItem('spektron-ich'); localStorage.removeItem('spektron-uebung-zaehler:ric'); });
+    await page.reload(); await listeFertig();
+
+    // ---- 1. Anlegen (ohne „Ich bin …“) ----
+    await page.locator('#btnMehr').click();
+    assert.equal(await page.locator('#btnUebung').textContent(), '🎓 Übung: ein Brandschaden zum Üben');
+    await page.locator('#btnUebung').click(); await page.locator('#dYes').waitFor();
+    assert.match(await page.locator('#dialog').textContent(), /Übungsordner anlegen und dorthin wechseln\? Deine echten Projekte siehst du erst wieder nach ‚Übung beenden‘\./);
+    await page.locator('#dYes', { hasText: 'Anlegen und wechseln' }).click();
+    await page.locator('#uebIch').waitFor();
+    assert.match(await page.locator('#dialog h3').textContent(), /Wer bist du\?/);
+    await page.locator('#uebIch').selectOption('Ric'); await page.locator('#dYes', { hasText: 'Weiter' }).click();
+    await page.locator('#uebungBand').waitFor({ timeout: 20000 });
+    await page.waitForFunction(n => document.querySelector('.proj.active')?.dataset.name === n, RUNDE1, { timeout: 15000 });
+    assert.equal((await page.locator('#uebungBand').textContent()).replace(/\s+/g, ' ').trim(), 'ÜBUNG – du arbeitest im Übungsordner·Übung zurücksetzen·Übung beenden');
+    assert.equal(await page.locator('#archiveName').textContent(), 'Übung Ric');
+    assert.deepEqual(await page.locator('.proj').evaluateAll(es => es.map(e => e.dataset.name)), [RUNDE1], 'Liste nur die Übung');
+    await page.waitForFunction(() => /Übung bereit: 26\.9901 ÜBUNG Musterstraße Musterstadt Ric/.test(document.getElementById('banner').textContent), null, { timeout: 10000 });
+    assert.equal(await page.evaluate(() => localStorage.getItem('spektron-ich')), 'Ric', '„Ich bin …“ gesetzt');
+    for (let i = 0; i < 50 && !geoeffnet.some(u => /\/aidkit\/#uebung$/.test(u)); i++) await page.waitForTimeout(100);
+    assert.ok(geoeffnet.some(u => /\/aidkit\/#uebung$/.test(u)), 'Handbuch beim Kapitel „uebung“ geöffnet: ' + geoeffnet.join(', '));
+    assert.equal(await kv('archiv'), 'Übung Ric'); assert.equal(await kv('archiv-echt'), 'Mosaik Archivordner');
+    assert.deepEqual(await liste('_Spektron-Uebung'), ['Übung Ric/']);
+    assert.deepEqual(await liste('_Spektron-Uebung', 'Übung Ric'), [RUNDE1 + '/', '_Spektron-BerichtKit.json', '_Spektron-Mitarbeiter.json', '_Spektron-Skalen.json'], 'Kopien, keine Unterschriften/_TeamKit');
+    for (const n of ['_Spektron-BerichtKit.json', '_Spektron-Mitarbeiter.json', '_Spektron-Skalen.json']) assert.equal((await liesDatei('_Spektron-Uebung', 'Übung Ric', n)).text, (await liesDatei(n)).text, 'Kopie gleich: ' + n);
+    const U1 = ['_Spektron-Uebung', 'Übung Ric', RUNDE1];
+    assert.deepEqual(await liste(...U1), ['Emails/', 'Fotos/', 'Laboraufträge/', 'Laborergebnisse/', 'Mitteilungen/', 'Pläne/', 'Rechnung Labore/', '_Spektron/']);
+    assert.deepEqual(await liste(...U1, '_Spektron'), ['BITTE NICHT ANFASSEN.txt', 'LabelKit/', '_Projekt.json', '_Projekt_Sicherungen/'], 'wie jedes Spektron-Projekt (Sicherung von project-store.js)');
+    const pj = JSON.parse((await liesDatei(...U1, '_Spektron', '_Projekt.json')).text);
+    assert.equal(pj.uebung, true); assert.equal(pj.format, 'mosaik-projekt'); assert.equal(pj.projektnummer, '26.9901'); assert.equal(pj.schadenort, 'ÜBUNG Musterstraße Musterstadt');
+    assert.equal(pj.sachverstaendiger, 'Rita Beispiel'); assert.equal(pj.schadennummer, 'ÜBUNG-0001');
+    for (const k of ['objekt', 'nutzung', 'auftraggeber', 'schadendatum', 'ortstermin', 'sachverstaendiger']) assert.ok(pj[k], 'Pflichtangabe ' + k);
+    assert.equal(await page.locator('#pflichtFehlt:visible').count(), 0, 'keine fehlende Pflichtangabe');
+    const lkd = JSON.parse((await liesDatei(...U1, '_Spektron', 'LabelKit', '26.9901_Daten.json')).text);
+    assert.equal(lkd.projekt.nr, '26.9901'); assert.equal(lkd.proben.length, 3); assert.equal(lkd.asbestProben.length, 1);
+    const otDe = pj.ortstermin.split('-').reverse().join('.');
+    assert.ok([...lkd.proben, ...lkd.asbestProben].every(p => p.datum === otDe), 'Probenahmedatum = Ortstermin');
+    const fotos = await liste(...U1, 'Fotos'), tag = pj.ortstermin.replace(/-/g, '');
+    assert.deepEqual(fotos, [0, 1, 2, 3, 4, 5, 6, 7].map(i => `IMG_${tag}_${1000 + i}.jpg`));
+    for (const f of fotos){ const d = await liesDatei(...U1, 'Fotos', f); assert.deepEqual(d.bytes.slice(0, 3), [0xff, 0xd8, 0xff], 'JPEG ' + f); assert.ok(d.size > 15000 && d.size < 200000, `Größe ${f}: ${d.size}`); }
+    const dim = await page.evaluate(async t => { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner'); for (const x of t) d = await d.getDirectoryHandle(x);
+      const b = await createImageBitmap(await (await d.getFileHandle((await (async () => { for await (const [n] of d.entries()) return n; })()))).getFile()); return [b.width, b.height]; }, [...U1, 'Fotos']);
+    assert.deepEqual(dim, [1600, 1200]);
+    assert.match((await liesDatei(...U1, 'Pläne', 'Grundriss EG ÜBUNG.svg')).text, /ÜBUNG – erfundener Grundriss EG, Musterstraße 12/);
+    assert.deepEqual(await abbild(), vorher, 'echtes Archiv unverändert (bis auf _Spektron-Uebung)');
+
+    // ---- 2. Echtes LabelKit öffnet die Vorlage ----
+    if (lkDa){
+      const lk = await ctx.newPage();
+      await lk.goto(url('/labelkit/#projekt=' + encodeURIComponent(RUNDE1)));
+      await lk.waitForFunction(() => typeof PROJEKTORDNER !== 'undefined' && PROJEKTORDNER.state.proj?.nr === '26.9901', null, { timeout: 20000 });
+      await lk.locator('#lk-kacheln .lk-kachel[data-art]').first().waitFor();
+      const kacheln = await lk.locator('#lk-kacheln .lk-kachel[data-art]').evaluateAll(es => es.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
+      assert.ok(kacheln.some(t => /^PAK-Wischproben ?3 erfasst/.test(t)), 'Kachel PAK: ' + kacheln.join(' | '));
+      assert.ok(kacheln.some(t => /^Asbestproben ?1 erfasst/.test(t)), 'Kachel Asbest: ' + kacheln.join(' | '));
+      assert.ok(kacheln.every(t => !/unvollständig/.test(t)), 'keine Kachel „unvollständig“: ' + kacheln.join(' | '));
+      if (lkd.brandgeruchProben.length) assert.ok(kacheln.some(t => /^Brandgeruch ?3 erfasst/.test(t)), 'Kachel Brandgeruch: ' + kacheln.join(' | '));
+      await lk.close();
+      assert.deepEqual(await kv('zuletzt'), [RUNDE1, R1], 'LabelKit führt die Übung in „zuletzt“');
+    }
+
+    // ---- 3. Übung beenden ----
+    await page.locator('#uebEnde').click();
+    await page.waitForFunction(() => !document.getElementById('uebungBand'), null, { timeout: 15000 }); await listeFertig();
+    assert.equal(await page.locator('#archiveName').textContent(), 'Mosaik Archivordner');
+    assert.deepEqual((await page.locator('.proj').evaluateAll(es => es.map(e => e.dataset.name))).sort(), [R1, R2]);
+    assert.equal(await kv('archiv'), 'Mosaik Archivordner'); assert.equal(await kv('archiv-echt'), null, 'archiv-echt gelöscht');
+    assert.deepEqual(await kv('zuletzt'), [R1], '„zuletzt“ ohne Übungsnamen, Format: Liste von Namen');
+    const andere = await page.locator('#list').evaluate(l => [...l.querySelectorAll('.group')].filter(g => /Andere Ordner/.test(g.textContent)).map(g => g.nextElementSibling.textContent));
+    assert.deepEqual(andere, ['_Spektron-Unterschriften · _TeamKit'], '„Andere Ordner“ ohne _Spektron-Uebung');
+    assert.deepEqual(await liste(...U1, '_Spektron', 'LabelKit'), ['26.9901_Daten.json'], 'Beenden löscht nichts');
+    assert.deepEqual(await abbild(), vorher);
+
+    // ---- 4. Fortsetzen ----
+    await page.locator('#btnMehr').click(); await page.locator('#btnUebung').click(); await page.locator('#dYes').waitFor();
+    assert.match(await page.locator('#dialog').textContent(), /Deine Übung „26\.9901 ÜBUNG Musterstraße Musterstadt Ric“ ist noch da\. Dorthin wechseln\?/);
+    await page.locator('#dYes', { hasText: 'Wechseln' }).click();
+    await page.locator('#uebungBand').waitFor(); await page.waitForFunction(n => document.querySelector('.proj.active')?.dataset.name === n, RUNDE1);
+    assert.deepEqual(await liste('_Spektron-Uebung', 'Übung Ric'), [RUNDE1 + '/', '_Spektron-BerichtKit.json', '_Spektron-Mitarbeiter.json', '_Spektron-Skalen.json'], 'nichts neu angelegt');
+
+    // ---- 5. Zurücksetzen mit Gegenfällen ----
+    const G_NAME = '26.9901-Kopie ÜBUNG Musterstraße Musterstadt Ric', G_OHNE = '26.9901 ÜBUNG ohne Kennzeichen Ric', G_LUC = '26.9901 ÜBUNG Musterstraße Musterstadt Luc';
+    await page.evaluate(async ([a, b, c]) => {
+      const A = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner'), U = await A.getDirectoryHandle('_Spektron-Uebung');
+      const put = async (d, n, t) => { const w = await (await d.getFileHandle(n, { create: true })).createWritable(); await w.write(t); await w.close(); };
+      const mk = async (eltern, name, pj) => { const p = await eltern.getDirectoryHandle(name, { create: true }); const s = await p.getDirectoryHandle('_Spektron', { create: true }); await put(s, '_Projekt.json', JSON.stringify(pj)); };
+      const ric = await U.getDirectoryHandle('Übung Ric');
+      await mk(ric, a, { format: 'mosaik-projekt', version: 1, uebung: true });
+      await mk(ric, b, { format: 'mosaik-projekt', version: 1 });
+      await mk(await U.getDirectoryHandle('Übung Luc', { create: true }), c, { format: 'mosaik-projekt', version: 1, uebung: true });
+    }, [G_NAME, G_OHNE, G_LUC]);
+    const skalen = (await liesDatei('_Spektron-Skalen.json')).text;
+    await page.evaluate(async () => { const A = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner'); await A.removeEntry('_Spektron-Skalen.json'); });
+    await page.locator('#uebReset').click(); await page.locator('#dYes').waitFor();
+    const frage = await page.locator('#dialog').textContent();
+    assert.match(frage, /Gelöscht werden in _Spektron-Uebung\\Übung Ric/); assert.match(frage, /26\.9901 ÜBUNG Musterstraße Musterstadt Ric/);
+    assert.match(frage, /Bleibt liegen.*26\.9901-Kopie ÜBUNG.*heißt nicht „26\.99NN ÜBUNG …“.*26\.9901 ÜBUNG ohne Kennzeichen Ric – Projektdaten ohne Übungs-Kennzeichen/s);
+    assert.match(frage, /neue Runde an: 26\.9902 ÜBUNG Musterstraße Musterstadt Ric/);
+    await page.locator('#dYes', { hasText: 'Zurücksetzen' }).click();
+    await page.waitForFunction(() => /Übung zurückgesetzt/.test(document.getElementById('banner').textContent), null, { timeout: 20000 });
+    await page.waitForFunction(n => document.querySelector('.proj.active')?.dataset.name === n, RUNDE2);
+    assert.deepEqual(await liste('_Spektron-Uebung', 'Übung Ric'), [G_OHNE + '/', G_NAME + '/', RUNDE2 + '/', '_Spektron-BerichtKit.json', '_Spektron-Mitarbeiter.json'].sort(), 'nur die Runde gelöscht; Skalen fehlen im Archiv → alte Kopie weg (Codex)');
+    await page.evaluate(async t => { const A = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner'); const w = await (await A.getFileHandle('_Spektron-Skalen.json', { create: true })).createWritable(); await w.write(t); await w.close(); }, skalen);
+    assert.deepEqual(await liste('_Spektron-Uebung', 'Übung Luc'), [G_LUC + '/'], 'fremdes Kürzel unberührt');
+    assert.equal(JSON.parse((await liesDatei('_Spektron-Uebung', 'Übung Ric', RUNDE2, '_Spektron', '_Projekt.json')).text).schadennummer, 'ÜBUNG-0002');
+    assert.ok(await liesDatei('_Spektron-Uebung', 'Übung Ric', RUNDE2, '_Spektron', 'LabelKit', '26.9902_Daten.json'));
+    assert.deepEqual(await abbild(), vorher);
+
+    // ---- 6. Zwei Fenster: Beenden im einen, Zurücksetzen im anderen (Wettlauf) – nichts landet im echten Archiv ----
+    const zwei = await ctx.newPage();
+    await zwei.goto(url('/pz/')); await zwei.locator('#uebungBand').waitFor();
+    assert.equal(await zwei.locator('#archiveName').textContent(), 'Übung Ric', 'neues Fenster öffnet die Übung mit Band');
+    await page.locator('#uebEnde').click();
+    await page.waitForFunction(() => !document.getElementById('uebungBand'), null, { timeout: 15000 });
+    await zwei.bringToFront();
+    await Promise.all([zwei.evaluate(() => window.dispatchEvent(new Event('focus'))), zwei.locator('#uebReset').click().catch(() => {})]);
+    if (await zwei.locator('#dYes', { hasText: 'Zurücksetzen' }).waitFor({ timeout: 3000 }).then(() => true, () => false)) await zwei.locator('#dYes', { hasText: 'Zurücksetzen' }).click();
+    await zwei.waitForTimeout(1500); await zwei.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await zwei.waitForFunction(() => !document.getElementById('uebungBand') && document.getElementById('archiveName').textContent === 'Mosaik Archivordner', null, { timeout: 15000 });
+    assert.deepEqual(await abbild(), vorher, 'Wettlauf Beenden/Zurücksetzen: echtes Archiv unverändert');
+    assert.deepEqual(await liste('_Spektron-Uebung', 'Übung Ric'), [G_OHNE + '/', G_NAME + '/', RUNDE2 + '/', '_Spektron-BerichtKit.json', '_Spektron-Mitarbeiter.json'].sort(), 'Übungsordner unverändert');
+    // altes Fenster (echtes Archiv) folgt in die Übung, wenn sie woanders beginnt
+    await page.bringToFront(); await page.locator('#btnMehr').click(); await page.locator('#btnUebung').click(); await page.locator('#dYes', { hasText: 'Wechseln' }).click();
+    await page.locator('#uebungBand').waitFor();
+    await zwei.bringToFront(); await zwei.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await zwei.locator('#uebungBand').waitFor({ timeout: 15000 });
+    // „Ich bin …“ leer: Zurücksetzen verweigert
+    await page.evaluate(() => localStorage.removeItem('spektron-ich'));
+    await page.bringToFront(); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(800);
+    await page.locator('#uebReset').click(); await page.locator('#dYes', { hasText: 'OK' }).waitFor({ timeout: 8000 }).catch(async e => { console.log(await page.locator('#banner').textContent(), await page.evaluate(() => [document.getElementById('archiveName').textContent, !!document.getElementById('uebungBand')])); throw e; });
+    assert.match(await page.locator('#dialog').textContent(), /niemand bei „Ich bin …“ gewählt/); await page.locator('#dYes').click();
+    await page.evaluate(() => localStorage.setItem('spektron-ich', 'Ric'));
+    // Hand-Wahl beendet die Übung; das andere Fenster folgt beim Zurückkommen
+    await page.evaluate(async () => { const A = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner'); window.showDirectoryPicker = async () => A; });
+    await page.locator('#btnArchive').click();
+    await page.waitForFunction(() => !document.getElementById('uebungBand') && document.getElementById('archiveName').textContent === 'Mosaik Archivordner', null, { timeout: 15000 });
+    assert.equal(await kv('archiv-echt'), null, 'Hand-Wahl: archiv-echt gelöscht'); assert.equal(await kv('archiv'), 'Mosaik Archivordner');
+    assert.ok(!(await kv('zuletzt') || []).some(n => /^26\.99\d\d ÜBUNG /.test(n)), 'Hand-Wahl: „zuletzt“ ohne Übung');
+    await zwei.bringToFront(); await zwei.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await zwei.waitForFunction(() => !document.getElementById('uebungBand') && document.getElementById('archiveName').textContent === 'Mosaik Archivordner', null, { timeout: 15000 });
+    await zwei.close();
+    // Fenster ohne Übung bleibt still: Fokus liest nichts Neues
+    await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(400);
+    assert.equal(await page.locator('#uebungBand').count(), 0);
+
+    // ---- 7. Echtes Archiv byte-gleich, keine Skriptfehler ----
+    assert.deepEqual(await abbild(), vorher, 'echtes Archiv byte-gleich (alle Dateien) bis auf _Spektron-Uebung');
+    assert.deepEqual(errors, []);
+    console.log(`OK (${name}): ohne Übung wie 1.60.0${altRoot ? '' : ' (Vergleich übersprungen)'}, anlegen, ${lkDa ? 'LabelKit öffnet die Vorlage, ' : ''}beenden, fortsetzen, zurücksetzen mit Gegenfällen, zweites Fenster, Hand-Wahl – Archiv byte-gleich`);
+  }catch(e){
+    console.error(e); console.error('Seitenfehler:', errors);
+    console.log(`::error title=Browsertest Übung ${name}::${String(e && e.message || e).split('\n')[0]}`);
+    process.exitCode = 1;
+  }finally{ await browser.close(); server.close(); if (altRoot) fs.rmSync(altRoot, { recursive: true, force: true }); }
+})();

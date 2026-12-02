@@ -1,0 +1,167 @@
+/* Spektron – Übung „Lernen durch Machen“ (reine Rechnung; liest und schreibt nichts selbst).
+   Ein erfundener Brandschaden in einem eigenen Übungsordner UNTER dem freigegebenen Archivordner:
+     <Archiv>/_Spektron-Uebung/Übung <Kürzel>/26.99NN ÜBUNG Musterstraße Musterstadt <Kürzel>/
+   Das echte Archiv sieht davon nur den Ordner „_Spektron-Uebung“ (kein Projektnummer-Schema → zählt nirgends mit).
+   Die Projektzentrale schaltet den gemeinsamen Archiv-Griff (IndexedDB „mosaik-suite“/„kv“/„archiv“) auf den Übungsordner;
+   alle Apps folgen ohne eigene Änderung. Der echte Griff liegt solange unter „archiv-echt“.
+   Hier: Name und Nummer der Runde, Projektdaten, LabelKit-Datei aus der Vorlage, Fotoliste, Grundriss, Löschregel, Erkennung.
+   Läuft im Browser (globalThis.Uebung) und in Node (module.exports, für tests/uebung.cjs). Keine Abhängigkeiten. */
+(function(root){
+'use strict';
+
+const ORDNER = '_Spektron-Uebung';                     // im echten Archiv – einziger neuer Eintrag dort
+const ORT = 'ÜBUNG Musterstraße Musterstadt';          // Schadenort im Ordnernamen
+const NR_JJ = '26', NR_VOR = '99';                      // Projektnummern 26.9901 … 26.9999
+const RUNDE_RE = /^26\.99(\d\d) ÜBUNG /;              // Name einer Runde (Löschregel, Bedingung 2)
+const NR_RE = /^26\.99(\d\d)(?:[\s_-]|$)/;             // jede Nummer 26.99NN im Übungsordner gilt als vergeben
+const VORLAGE_NR = '26.9901', VORLAGE_DATUM = '25.11.2026';   // Werte in der von LabelKit geschriebenen Vorlage
+const nfc = s => String(s == null ? '' : s).normalize('NFC');
+
+/** Ordner je Person im Übungsordner: „Übung Ric“. Fehler bei einem Kürzel, das Windows im Ordnernamen nicht hält. */
+function personOrdner(kuerzel){
+  const k = nfc(kuerzel).trim();
+  if (!k) throw Error('Ohne Kürzel keine Übung – oben „Ich bin …“ wählen.');
+  if (/[.\s]$/.test(k) || /[\\/:*?"<>|]/.test(k)) throw Error(`Das Kürzel „${k}“ passt nicht in einen Ordnernamen.`);
+  return 'Übung ' + k;
+}
+const nummer = nn => `${NR_JJ}.${NR_VOR}${String(nn).padStart(2, '0')}`;
+/** Ordnername der Runde: „26.9901 ÜBUNG Musterstraße Musterstadt Ric“. */
+function rundenName(nn, kuerzel){
+  if (!(Number.isInteger(nn) && nn >= 1 && nn <= 99)) throw Error('Übungsnummer außerhalb 01–99.');
+  personOrdner(kuerzel);
+  return `${nummer(nn)} ${ORT} ${nfc(kuerzel).trim()}`;
+}
+/** Nächste Nummer: eins über der höchsten, die je vergeben wurde – im Ordner (jeder Name „26.99NN …“) oder laut Zähler
+    (zuletzt, im Browser gemerkt; nach „Übung zurücksetzen“ ist der Ordner leer, die Nummer soll trotzdem neu sein – U4).
+    Lücken werden nicht wieder belegt. Über 99: { voll: true }. */
+function naechsteNummer(namen, zuletzt){
+  let max = Number.isInteger(+zuletzt) && +zuletzt > 0 ? Math.min(+zuletzt, 99) : 0;
+  for (const n of namen || []){ const m = NR_RE.exec(nfc(n)); if (m) max = Math.max(max, +m[1]); }
+  return max >= 99 ? { voll: true, nn: null } : { voll: false, nn: max + 1 };
+}
+const VOLL_TEXT = 'Alle Übungsnummern 26.9901 bis 26.9999 sind verbraucht. Bitte den Betreuer fragen.';
+
+/** Datum JJJJ-MM-TT, tage vor heute (Ortszeit). */
+function vorTagen(heute, tage){
+  const d = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate() - tage);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+const deDatum = iso => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+
+/** Projektdaten der Runde (Plan Abschnitt 4): alle Pflichtangaben, „ÜBUNG“ in Objekt, Auftraggeber, Versicherer, VN, Schaden-Nr.;
+    uebung: true (nur daran erkennt die Löschregel eine Runde). sachverstaendiger = Name aus der Mitarbeiterliste. */
+function projektdaten(nn, heute, sachverstaendiger){
+  const n2 = String(nn).padStart(2, '0');
+  return {
+    objekt: 'ÜBUNG – Einfamilienhaus, Musterstraße 12, 12345 Musterstadt',
+    nutzung: 'Wohnen',
+    auftraggeber: 'ÜBUNG – Muster-Versicherung AG (erfunden), Beispielallee 1, 12345 Musterstadt',
+    versicherer: 'ÜBUNG – Muster-Versicherung AG (erfunden)',
+    schadennummer: 'ÜBUNG-00' + n2,
+    schadenereignis: 'Küchenbrand im Erdgeschoss (Übungsfall)',
+    brandgut: 'Küche/Lebensmittel',
+    schadendatum: vorTagen(heute, 8),
+    ortstermin: vorTagen(heute, 5),
+    sachverstaendiger: String(sachverstaendiger || '').trim(),
+    auftragsdatum: vorTagen(heute, 7),
+    versicherungsnehmer: 'ÜBUNG – Familie Muster (erfunden), Musterstraße 12, 12345 Musterstadt',
+    notizen: 'Übungsprojekt aus dem Handbuch – alles erfunden. Nichts davon an Labor, Kunden oder Büro geben.',
+    uebung: true,
+  };
+}
+
+/** LabelKit-Datei der Runde aus der Vorlage (von LabelKit selbst geschrieben): nur Projektnummer, Projektnummer-Felder,
+    Datum (Probenahme, Brandgeruch) und gespeichertAm ersetzt – alles andere bleibt Zeichen für Zeichen, wie LabelKit es schrieb. */
+function labelkitDaten(vorlage, nr, ortsterminIso, jetzt){
+  const datum = deDatum(ortsterminIso);
+  const ersetzen = v => Array.isArray(v) ? v.map(ersetzen)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, ersetzen(x)]))
+    : v === VORLAGE_NR ? nr : v === VORLAGE_DATUM ? datum : v;
+  const o = ersetzen(vorlage);
+  o.gespeichertAm = (jetzt || new Date()).toISOString();
+  return o;
+}
+const labelkitDatei = nr => nr + '_Daten.json';   // wie LabelKit (projektdateiName)
+
+/** Acht Übungsfotos: Dateinamen wie von einer Kamera am Ortstermin, Motiv als Aufschrift. */
+const MOTIVE = [
+  ['Außenansicht mit Hausnummer', '#8aa0b4'], ['Küche Übersicht', '#6d5d52'], ['Küche Decke verrußt', '#3e3a38'], ['Küche Wand B', '#5a514b'],
+  ['Flur Wand A', '#9b8f80'], ['Wohnzimmer', '#a99b86'], ['Gäste-WC Referenz', '#c9c4bb'], ['Fliesenkleber Wand A', '#b7aea0'],
+];
+function fotos(ortsterminIso){
+  const tag = ortsterminIso.replace(/-/g, '');
+  return MOTIVE.map(([motiv, farbe], i) => ({ datei: `IMG_${tag}_${1000 + i}.jpg`, motiv, farbe }));
+}
+/** Foto zeichnen (Canvas 2D, nur Browser). Leicht strukturierter Hintergrund, damit die Datei nach einem Foto aussieht (≈ 50 KB). */
+function fotoZeichnen(ctx, foto, w, h, nr){
+  let s = 1 + (nr || 0) * 7919; const zufall = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  ctx.fillStyle = foto.farbe; ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 1400; i++){ const g = Math.floor(zufall() * 60) - 30; ctx.fillStyle = `rgba(${g > 0 ? 255 : 0},${g > 0 ? 255 : 0},${g > 0 ? 255 : 0},${Math.abs(g) / 220})`;
+    ctx.fillRect(zufall() * w, zufall() * h, 8 + zufall() * 90, 8 + zufall() * 60); }
+  ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.fillRect(0, h * 0.34, w, h * 0.34);
+  ctx.fillStyle = '#b3261e'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `bold ${Math.round(h * 0.15)}px Arial, sans-serif`; ctx.fillText('ÜBUNG', w / 2, h * 0.45);
+  ctx.fillStyle = '#1d2a33'; ctx.font = `${Math.round(h * 0.05)}px Arial, sans-serif`; ctx.fillText(foto.motiv, w / 2, h * 0.59);
+  ctx.font = `${Math.round(h * 0.028)}px Arial, sans-serif`; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left';
+  ctx.fillText('Erfundenes Übungsfoto – Musterstraße 12, Musterstadt', w * 0.03, h * 0.95);
+}
+
+/** Grundriss EG der Übung (SVG): Küche, Flur, Wohnzimmer, Gäste-WC – alle Proben liegen im EG. */
+const GRUNDRISS_DATEI = 'Grundriss EG ÜBUNG.svg';
+function grundrissSvg(){
+  const raum = (x, y, b, h, name) => `<rect x="${x}" y="${y}" width="${b}" height="${h}" fill="#fff" stroke="#222" stroke-width="8"/>`
+    + `<text x="${x + b / 2}" y="${y + h / 2}" font-family="Arial, sans-serif" font-size="30" text-anchor="middle" dominant-baseline="middle" fill="#444">${name}</text>`;
+  return '<?xml version="1.0" encoding="UTF-8"?>\n'
+    + '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="860" viewBox="0 0 1200 860">'
+    + '<rect width="1200" height="860" fill="#fff"/>'
+    + raum(60, 60, 460, 340, 'Küche') + raum(520, 60, 620, 560, 'Wohnzimmer') + raum(60, 400, 460, 220, 'Flur') + raum(60, 620, 260, 160, 'Gäste-WC')
+    + '<rect x="320" y="620" width="200" height="160" fill="#f3f3f3" stroke="#222" stroke-width="8"/>'
+    + '<text x="420" y="700" font-family="Arial, sans-serif" font-size="22" text-anchor="middle" dominant-baseline="middle" fill="#888">Treppe</text>'
+    + '<text x="60" y="830" font-family="Arial, sans-serif" font-size="26" fill="#b3261e">ÜBUNG – erfundener Grundriss EG, Musterstraße 12</text>'
+    + '</svg>\n';
+}
+
+/** Löschregel für „Übung zurücksetzen“. Gelöscht wird ein Ordner nur, wenn ALLE drei Bedingungen gelten:
+    (1) er liegt direkt in „_Spektron-Uebung/Übung <eigenes Kürzel>/“ – pfad = Weg ab dem echten Archivordner (resolve), mit dem Ordner selbst;
+    (2) er heißt „26.99NN ÜBUNG …“; (3) seine „_Spektron/_Projekt.json“ hat uebung: true (genau true).
+    → { ok, grund } – grund erklärt, warum ein Ordner bleibt. */
+function loeschbar(e){
+  const pfad = Array.isArray(e && e.pfad) ? e.pfad.map(nfc) : null;
+  let eigen; try{ eigen = personOrdner(e && e.kuerzel); }catch(x){ return { ok: false, grund: x.message }; }
+  if (!pfad || pfad.length !== 3 || pfad[0] !== ORDNER || pfad[1] !== nfc(eigen)) return { ok: false, grund: `liegt nicht direkt in „${ORDNER}/${eigen}“` };
+  if (e.art && e.art !== 'directory') return { ok: false, grund: 'ist kein Ordner' };
+  if (!RUNDE_RE.test(pfad[2])) return { ok: false, grund: 'heißt nicht „26.99NN ÜBUNG …“' };
+  if (!e.pj || e.pj.uebung !== true) return { ok: false, grund: 'Projektdaten ohne Übungs-Kennzeichen' };
+  return { ok: true, grund: '' };
+}
+
+/** Liegt der aktuelle Archiv-Griff im Übungsordner?
+    pfad = echt.resolve(aktuell) (Weg ab dem echten Archiv) → genau [„_Spektron-Uebung“, „Übung <Kürzel>“] = sicher.
+    Ohne echten Griff (pfad null): nur vermutet – Ordnername „Übung …“ und darin mindestens eine Runde „26.99NN ÜBUNG …“.
+    → null | { kuerzel, sicher } */
+function erkennen({ pfad, name, kinder }){
+  const ist = n => /^Übung \S/.test(nfc(n)) ? nfc(n).slice(6).trim() : null;
+  if (Array.isArray(pfad)){
+    if (pfad.length === 2 && nfc(pfad[0]) === ORDNER && ist(pfad[1])) return { kuerzel: ist(pfad[1]), sicher: true };
+    return null;
+  }
+  if (ist(name) && (kinder || []).some(k => RUNDE_RE.test(nfc(k)))) return { kuerzel: ist(name), sicher: false };
+  return null;
+}
+/** Liste „zuletzt“ ohne Übungsprojekte (Namen aus dem Übungsordner und jede Runde „26.99NN ÜBUNG …“). Format bleibt: Liste von Namen. */
+function zuletztOhne(zuletzt, namenImUebungsordner){
+  if (!Array.isArray(zuletzt)) return zuletzt;
+  const weg = new Set((namenImUebungsordner || []).map(nfc));
+  return zuletzt.filter(n => !(typeof n === 'string' && (weg.has(nfc(n)) || RUNDE_RE.test(nfc(n)))));
+}
+
+/* Kopien beim Anlegen einer Runde (frisch je Runde; fehlt eine im Archiv, wird sie nicht angelegt). NICHT kopiert (U10):
+   _Spektron-Unterschriften, BelegKit-Einstellungen, _TeamKit, _LagerKit, _LexiKit. */
+const KOPIEN = ['_Spektron-Mitarbeiter.json', '_Spektron-Skalen.json', '_Spektron-BerichtKit.json'];
+
+const api = Object.freeze({ ORDNER, ORT, RUNDE_RE, VORLAGE_NR, VORLAGE_DATUM, KOPIEN, GRUNDRISS_DATEI, VOLL_TEXT, MOTIVE,
+  personOrdner, nummer, rundenName, naechsteNummer, vorTagen, deDatum, projektdaten, labelkitDaten, labelkitDatei, fotos, fotoZeichnen, grundrissSvg,
+  loeschbar, erkennen, zuletztOhne });
+root.Uebung = api;
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -1,0 +1,129 @@
+{
+  "version": "5.6.4",
+  "gespeichertAm": "2026-12-02T09:28:14.698Z",
+  "nrSchutz": 1,
+  "projekt": {
+    "nr": "26.9901"
+  },
+  "ui": {
+    "asbestProjektNr": "26.9901",
+    "sonstigeProjektNr": "26.9901",
+    "brandgeruchProjektNr": "26.9901",
+    "chloridProjektNr": "26.9901",
+    "chloridLoeschpulverparameter": false,
+    "bohrmehlAktiv": false,
+    "eiligeProben": false,
+    "auftragsscheinNotiz": "",
+    "pakPruefberichtNr": "",
+    "textblockLabor": "",
+    "textblockHeadings": false,
+    "textblockBrandTabelle": false
+  },
+  "proben": [
+    {
+      "id": 1,
+      "datum": "25.11.2026",
+      "z1": "26.9901",
+      "z2": "EG Küche Brandraum Decke",
+      "z3": "verrußt",
+      "z4": "Untersicht",
+      "matrix": "Wischprobe",
+      "cm2": "600",
+      "notiz": "",
+      "_nr": 1
+    },
+    {
+      "id": 2,
+      "datum": "25.11.2026",
+      "z1": "26.9901",
+      "z2": "EG Küche Brandraum Wand B",
+      "z3": "verrußt",
+      "z4": "Ansicht",
+      "matrix": "Wischprobe",
+      "cm2": "600",
+      "notiz": "",
+      "_nr": 2
+    },
+    {
+      "id": 3,
+      "datum": "25.11.2026",
+      "z1": "26.9901",
+      "z2": "EG Gäste-WC Referenz unbelastet Wand B",
+      "z3": "mit Staub",
+      "z4": "Ansicht",
+      "matrix": "Wischprobe",
+      "cm2": "600",
+      "notiz": "",
+      "_nr": 3
+    }
+  ],
+  "chloridProben": [],
+  "asbestProben": [
+    {
+      "id": 1,
+      "datum": "25.11.2026",
+      "z1": "26.9901",
+      "z2": "EG Küche Brandraum Wand A",
+      "z3": "Fliesenkleber",
+      "z4": "fest gebunden",
+      "zustand": "brandbeaufschlagt",
+      "matrix": "Putze / Spachtelmassen",
+      "cm2": "",
+      "notiz": "Asbest VDI 3866-5 · NWG 0,001 – 0,003 %",
+      "_nr": 4
+    }
+  ],
+  "sonstigeProben": [],
+  "brandgeruchProben": [
+    {
+      "id": 1,
+      "z1": "EG Küche Brandraum",
+      "z2": "Tapete Wand B",
+      "p1": "++",
+      "p2": "++",
+      "p3": "++",
+      "p4": "+",
+      "p5": "++"
+    },
+    {
+      "id": 2,
+      "z1": "EG Flur",
+      "z2": "Tapete Wand A",
+      "p1": "+",
+      "p2": "+",
+      "p3": "(+)",
+      "p4": "+",
+      "p5": "+"
+    },
+    {
+      "id": 3,
+      "z1": "EG Wohnzimmer",
+      "z2": "Gardine",
+      "p1": "-",
+      "p2": "(+)",
+      "p3": "-",
+      "p4": "-",
+      "p5": "-"
+    }
+  ],
+  "pn98Proben": [],
+  "nextId": 4,
+  "sonstigeNextId": 1,
+  "asbestNextId": 2,
+  "probenStartNr": 1,
+  "brandgeruchNextId": 4,
+  "brandgeruchOrt": "",
+  "brandgeruchDatum": "25.11.2026",
+  "bgBlind": false,
+  "pn98NextId": 1,
+  "pn98Projekt": {
+    "schaden": "26.9901",
+    "schadendatum": "",
+    "pndatum": "",
+    "ort": "ÜBUNG Musterstraße Musterstadt",
+    "grund": "",
+    "probenehmer": "",
+    "labor": ""
+  },
+  "feldprotokolle": []
+}
