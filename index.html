@@ -1082,9 +1082,10 @@ const ANLAGE = (() => {
    ===================================================================================================== */
 
 /* ---------- version ---------- */
-const APP_VERSION = '1.61.0';
+const APP_VERSION = '1.62.0';
 const APP_DATE = '2026-12-02';
 const CHANGELOG = [
+  ['1.62.0', '02.12.2026', 'Übung: Jede neue Runde bekommt jetzt auch die Abrechnungs-Einstellungen von BelegKit aus dem Archivordner als Kopie (wie Mitarbeiterliste und Berichtseinstellungen) – so rechnet BelegKit in der Übung mit denselben Positionen wie im Büro. Änderungen daran in der Übung treffen nur die Kopie. Außerdem hat ein erfundener Probenehmer „MUSTER“ seine 5 Stunden am Ortstermin schon eingetragen, damit man in BelegKit sieht, wie mehrere Kollegen zusammen abgerechnet werden. Ohne Übung bleibt alles wie bisher.'],
   ['1.61.0', '02.12.2026', 'Neu: Übung „Lernen durch Machen“. Unter „⋯ Büro & Apps“ (und klein auf „Heute für dich“) legt „Übung: ein Brandschaden zum Üben“ einen erfundenen Küchenbrand in deinem eigenen Übungsordner an – im Archivordner unter „_Spektron-Uebung\\Übung <Kürzel>“, mit Projektdaten, vorbereiteten Proben, acht Übungsfotos und einem Grundriss – und wechselt dorthin. Alle Apps arbeiten dann im Übungsordner; im Büro kommt nichts davon an. Solange steht oben ein rotes Band „ÜBUNG – du arbeitest im Übungsordner“ mit „Übung zurücksetzen“ (löscht nur die Übungsrunde, danach eine neue mit neuer Nummer) und „Übung beenden“ (zurück zu deinen Projekten, nichts wird gelöscht). Die Anleitung dazu steht im Handbuch. Ohne Übung bleibt alles wie bisher; der Übungsordner steht nicht unter „Andere Ordner“.'],
   ['1.60.0', '30.11.2026', 'Neu: Bericht gegenlesen mit LektorKit. Unter „Gutachten ans Büro übergeben“ steht unter der gewählten Word-Datei „Vorher gegenlesen (LektorKit) ↗“: LektorKit öffnet sich in einem eigenen Fenster mit genau diesem Bericht und hält Werte, Proben, Daten und Namen gegen die Projektdaten – ohne Projekt und Datei zu suchen. Unter „Mehr zum Projekt …“ öffnet „Bericht gegenlesen (LektorKit)“ das Projekt dort, der Bericht wird in LektorKit gewählt. LektorKit liest nur und ändert nichts am Bericht. Sonst unverändert.'],
   ['1.59.1', '30.11.2026', 'Kleine Korrekturen aus dem Durchklicken: „Ans Büro übergeben“ zeigt bei den Anlagen nicht mehr dauerhaft „Wird gelesen …“, wenn es keine Anlagen-Dateien gibt. Die Zeile „Kein Arbeitszettel gefunden – die Projektdaten fehlen noch“ verschwindet, sobald alle Pflichtangaben von Hand eingetragen sind. In der Kurzanleitung überlappt die Beschriftung von „Laborergebnisse“ im Ablaufbild nicht mehr. „Spektron-Ordner einrichten“: Der Knopf nennt dieselbe Zahl wie die Vorschau (Einträge). „Projektfassungen prüfen“ erklärt beim Darüberfahren, dass die Zahl kein Fehler ist.'],
@@ -4799,10 +4800,13 @@ const uebAnleitungLink = () => `<a href="${AIDKIT_URL}#uebung" target="aidkit" r
 /** Neue Runde im Übungsordner anlegen. Kopien aus dem echten Archiv frisch; wirft Fehler mit .ort (halb angelegte Runde bleibt liegen). */
 async function uebungRundeAnlegen(echt, uebDir, k, svName){
   await uebPruefen(echt, uebDir, k);
-  // Kopien frisch; fehlt eine im Archiv, kommt auch die alte Kopie im Übungsordner weg (nur diese drei Dateinamen, nur dort)
+  // Kopien frisch (byte-gleich, nur Archiv → Übungsordner); fehlt eine im Archiv, kommt auch die alte Kopie im Übungsordner weg (nur diese Dateinamen, nur dort)
+  let maKopie = null, maLesbar = true;   // 1.62: Mitarbeiterliste der Runde für den Kürzel-Schutz des Probenehmers „MUSTER“
   for (const n of Uebung.KOPIEN){
     let fh; try{ fh = await echt.getFileHandle(n); }catch(e){ if (e.name === 'NotFoundError'){ await uebDir.removeEntry(n).catch(() => {}); continue; } throw Object.assign(Error(`„${n}“ im Archivordner nicht lesbar (${e.message})`), { ort: uebOrt(uebDir.name) }); }
-    await uebSchreiben(uebDir, n, await (await fh.getFile()).arrayBuffer());
+    const bytes = await (await fh.getFile()).arrayBuffer();
+    await uebSchreiben(uebDir, n, bytes);
+    if (n === '_Spektron-Mitarbeiter.json') try{ maKopie = JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/, '')); }catch(e){ maLesbar = false; }
   }
   const z = Uebung.naechsteNummer(await uebNamen(uebDir), +lsGet(UEB_ZAEHLER + maNorm(k)) || 0);
   if (z.voll) throw Object.assign(Error(Uebung.VOLL_TEXT), { voll: true });
@@ -4828,6 +4832,9 @@ async function uebungRundeAnlegen(echt, uebDir, k, svName){
       await uebSchreiben(fotosDir, f.datei, blob);
     }
     await uebSchreiben(await pd.getDirectoryHandle('Pläne'), Uebung.GRUNDRISS_DATEI, Uebung.grundrissSvg());
+    // 1.62: erfundener Probenehmer „MUSTER“ (B-T3) – Zeitdatei nur im BelegKit-Ort dieser Runde (_Spektron/BelegKit). Nicht, wenn jemand
+    // in der Mitarbeiterliste „MUSTER“ als Kürzel hat oder die Liste nicht lesbar ist (dann ist das nicht prüfbar).
+    if (maLesbar && Uebung.musterErlaubt(maKopie)) await uebSchreiben((await SO.ort(pd, 'belegkit', { anlegen: true })).dir, Uebung.MUSTER_DATEI, Uebung.musterZeitenText(nr, daten.ortstermin));
     return name;
   }catch(e){ throw Object.assign(e instanceof Error ? e : Error(String(e)), { ort, markiert }); }
 }

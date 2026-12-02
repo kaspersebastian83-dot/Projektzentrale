@@ -4,7 +4,8 @@
    Das echte Archiv sieht davon nur den Ordner „_Spektron-Uebung“ (kein Projektnummer-Schema → zählt nirgends mit).
    Die Projektzentrale schaltet den gemeinsamen Archiv-Griff (IndexedDB „mosaik-suite“/„kv“/„archiv“) auf den Übungsordner;
    alle Apps folgen ohne eigene Änderung. Der echte Griff liegt solange unter „archiv-echt“.
-   Hier: Name und Nummer der Runde, Projektdaten, LabelKit-Datei aus der Vorlage, Fotoliste, Grundriss, Löschregel, Erkennung.
+   Hier: Name und Nummer der Runde, Projektdaten, LabelKit-Datei aus der Vorlage, Fotoliste, Grundriss, Löschregel, Erkennung,
+   ab 1.62 die Zeitdatei des erfundenen Probenehmers „MUSTER“ (BelegKit).
    Läuft im Browser (globalThis.Uebung) und in Node (module.exports, für tests/uebung.cjs). Keine Abhängigkeiten. */
 (function(root){
 'use strict';
@@ -155,13 +156,38 @@ function zuletztOhne(zuletzt, namenImUebungsordner){
   return zuletzt.filter(n => !(typeof n === 'string' && (weg.has(nfc(n)) || RUNDE_RE.test(nfc(n)))));
 }
 
-/* Kopien beim Anlegen einer Runde (frisch je Runde; fehlt eine im Archiv, wird sie nicht angelegt). NICHT kopiert (U10):
-   _Spektron-Unterschriften, BelegKit-Einstellungen, _TeamKit, _LagerKit, _LexiKit. */
-const KOPIEN = ['_Spektron-Mitarbeiter.json', '_Spektron-Skalen.json', '_Spektron-BerichtKit.json'];
+/* Kopien beim Anlegen einer Runde (frisch je Runde; fehlt eine im Archiv, kommt auch die alte Kopie im Übungsordner weg).
+   Byte-gleich, nur Richtung Archiv → Übungsordner. 1.62: auch die BelegKit-Einstellungen (Positionen, Zuordnung der Proben,
+   Sätze für 3.002) – ohne sie rechnet BelegKit in der Übung mit seiner eingebauten Vorgabe (B-T2).
+   NICHT kopiert (U10): _Spektron-Unterschriften, _TeamKit, _LagerKit, _LexiKit. */
+const KOPIEN = ['_Spektron-Mitarbeiter.json', '_Spektron-Skalen.json', '_Spektron-BerichtKit.json', '_AufwandKit-Einstellungen.json'];
 
-const api = Object.freeze({ ORDNER, ORT, RUNDE_RE, VORLAGE_NR, VORLAGE_DATUM, KOPIEN, GRUNDRISS_DATEI, VOLL_TEXT, MOTIVE,
+/* 1.62: erfundener Probenehmer „MUSTER“ (B-T3). Je Runde eine Zeitdatei im BelegKit-Ort des Übungsprojekts, genau im Format, das
+   BelegKits Zeitspeicher (time-store.js, validate) prüft: format/version, projekt = Projektnummer, kuerzel = Dateiname, Einträge mit id.
+   Eine Zeile Ortstermin am Ortstermin der Runde, Rolle Probenehmer, 5 Std., keine km (Fahrgemeinschaft), 1 Spesentag; keine Übernachtung. */
+const MUSTER_KUERZEL = 'MUSTER';
+const MUSTER_DATEI = 'Aufwand_' + MUSTER_KUERZEL + '.json';   // wie BelegKit: Aufwand_<KÜRZEL>.json
+function musterZeiten(nr, ortsterminIso){
+  if (!/^26\.99\d\d$/.test(String(nr))) throw Error('Zeitdatei des Probenehmers nur für eine Übungsrunde (26.99NN).');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(ortsterminIso))) throw Error('Ortstermin der Runde fehlt (JJJJ-MM-TT).');
+  return { format: 'aufwandkit-zeiten', version: 1, projekt: nr, kuerzel: MUSTER_KUERZEL,
+    eintraege: [{ id: 'uebung-pn-1', datum: ortsterminIso, art: 'ort', rolle: 'Probenehmer', stunden: '5', km: '', spesen: '1', hotelAnzahl: '', hotelBetrag: '',
+      notiz: 'ÜBUNG – vorbereitet (erfundener Probenehmer)' }] };
+}
+/** Dateiinhalt wie BelegKit ihn schreibt (JSON mit zwei Leerzeichen, Zeilenumbruch am Ende). */
+const musterZeitenText = (nr, ortsterminIso) => JSON.stringify(musterZeiten(nr, ortsterminIso), null, 2) + '\n';
+/** Kürzel-Schutz: Hat eine Person der Mitarbeiterliste „MUSTER“ als App-Kürzel (oder, falls das App-Kürzel fehlt, als Ordnerkürzel –
+    dann tippt sie es in BelegKit vermutlich selbst ein), wird keine Zeitdatei angelegt – sonst öffnete BelegKit sie als deren „Meine Zeiten“.
+    ma = gelesene Mitarbeiterliste ({ personen: [...] }) oder null (keine Liste → niemand kann kollidieren). Groß/klein egal. */
+function musterErlaubt(ma){
+  const pers = ma && Array.isArray(ma.personen) ? ma.personen : [];
+  const gleich = v => typeof v === 'string' && nfc(v).trim().toUpperCase() === MUSTER_KUERZEL;
+  return !pers.some(p => p && (gleich(p.appKuerzel) || (!String(p.appKuerzel || '').trim() && gleich(p.ordnerKuerzel))));
+}
+
+const api = Object.freeze({ ORDNER, ORT, RUNDE_RE, VORLAGE_NR, VORLAGE_DATUM, KOPIEN, GRUNDRISS_DATEI, VOLL_TEXT, MOTIVE, MUSTER_KUERZEL, MUSTER_DATEI,
   personOrdner, nummer, rundenName, naechsteNummer, vorTagen, deDatum, projektdaten, labelkitDaten, labelkitDatei, fotos, fotoZeichnen, grundrissSvg,
-  loeschbar, erkennen, zuletztOhne });
+  loeschbar, erkennen, zuletztOhne, musterZeiten, musterZeitenText, musterErlaubt });
 root.Uebung = api;
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
