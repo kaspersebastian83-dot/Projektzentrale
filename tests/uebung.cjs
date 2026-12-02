@@ -140,7 +140,14 @@ if (fs.existsSync(TS)){
 // ---- 1.62: Kürzel-Schutz ----
 const ma = (...p) => ({ format: 'spektron-mitarbeiter', version: 1, personen: p });
 assert.equal(U.musterErlaubt(null), true, 'keine Mitarbeiterliste');
-assert.equal(U.musterErlaubt({}), true);
+// Liste da, aber nicht im Format der Projektzentrale (maLesen: „unbekanntes Format“) → nicht prüfbar → keine Datei (Codex)
+assert.equal(U.musterErlaubt({}), false, 'ohne format/personen');
+assert.equal(U.musterErlaubt({ format: 'spektron-mitarbeiter', version: 1 }), false, 'ohne personen');
+assert.equal(U.musterErlaubt({ format: 'spektron-mitarbeiter', version: 1, personen: {} }), false, 'personen kein Array');
+assert.equal(U.musterErlaubt({ format: 'etwas-anderes', personen: [] }), false, 'falsches Format');
+assert.equal(U.musterErlaubt([]), false, 'Array statt Objekt');
+assert.equal(U.musterErlaubt('x'), false);
+assert.equal(U.musterErlaubt(ma()), true, 'leere, gültige Liste');
 assert.equal(U.musterErlaubt(ma({ ordnerKuerzel: 'Ric', appKuerzel: 'RIC', name: 'Rita' }, { ordnerKuerzel: 'Luc', appKuerzel: '', name: 'Lukas' })), true);
 assert.equal(U.musterErlaubt(ma({ ordnerKuerzel: 'Mus', appKuerzel: 'Muster', name: 'M' })), false, 'App-Kürzel „Muster“');
 assert.equal(U.musterErlaubt(ma({ ordnerKuerzel: 'Mus', appKuerzel: ' MUSTER ', name: 'M' })), false, 'mit Leerzeichen');

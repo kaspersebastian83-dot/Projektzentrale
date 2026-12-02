@@ -4806,7 +4806,7 @@ async function uebungRundeAnlegen(echt, uebDir, k, svName){
     let fh; try{ fh = await echt.getFileHandle(n); }catch(e){ if (e.name === 'NotFoundError'){ await uebDir.removeEntry(n).catch(() => {}); continue; } throw Object.assign(Error(`„${n}“ im Archivordner nicht lesbar (${e.message})`), { ort: uebOrt(uebDir.name) }); }
     const bytes = await (await fh.getFile()).arrayBuffer();
     await uebSchreiben(uebDir, n, bytes);
-    if (n === '_Spektron-Mitarbeiter.json') try{ maKopie = JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/, '')); }catch(e){ maLesbar = false; }
+    if (n === '_Spektron-Mitarbeiter.json') try{ maKopie = JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/, '')); if (maKopie === null) maLesbar = false; }catch(e){ maLesbar = false; }
   }
   const z = Uebung.naechsteNummer(await uebNamen(uebDir), +lsGet(UEB_ZAEHLER + maNorm(k)) || 0);
   if (z.voll) throw Object.assign(Error(Uebung.VOLL_TEXT), { voll: true });

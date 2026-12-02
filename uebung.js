@@ -179,11 +179,14 @@ function musterZeiten(nr, ortsterminIso){
 const musterZeitenText = (nr, ortsterminIso) => JSON.stringify(musterZeiten(nr, ortsterminIso), null, 2) + '\n';
 /** Kürzel-Schutz: Hat eine Person der Mitarbeiterliste „MUSTER“ als App-Kürzel (oder, falls das App-Kürzel fehlt, als Ordnerkürzel –
     dann tippt sie es in BelegKit vermutlich selbst ein), wird keine Zeitdatei angelegt – sonst öffnete BelegKit sie als deren „Meine Zeiten“.
-    ma = gelesene Mitarbeiterliste ({ personen: [...] }) oder null (keine Liste → niemand kann kollidieren). Groß/klein egal.
+    ma = gelesene Mitarbeiterliste ({ format: 'spektron-mitarbeiter', personen: [...] }) oder null (keine Liste → niemand kann kollidieren).
+    Eine Liste in anderem Format oder ohne Personen-Liste gilt wie in der Projektzentrale (maLesen) als nicht lesbar → keine Datei (Codex).
+    Groß/klein egal.
     lokal = Kürzel, die BelegKit in diesem Browser als „Ihr Kürzel“ nimmt (localStorage „mosaik-kuerzel“, „aufwandkit-kuerzel“ –
     von Hand getippt, mit LabelKit geteilt); steht dort „MUSTER“, ebenfalls keine Datei (Review). */
 function musterErlaubt(ma, lokal){
-  const pers = ma && Array.isArray(ma.personen) ? ma.personen : [];
+  if (ma != null && (typeof ma !== 'object' || ma.format !== 'spektron-mitarbeiter' || !Array.isArray(ma.personen))) return false;
+  const pers = ma ? ma.personen : [];
   const gleich = v => typeof v === 'string' && nfc(v).trim().toUpperCase() === MUSTER_KUERZEL;
   if ((Array.isArray(lokal) ? lokal : []).some(gleich)) return false;
   return !pers.some(p => p && (gleich(p.appKuerzel) || (!String(p.appKuerzel || '').trim() && gleich(p.ordnerKuerzel))));
