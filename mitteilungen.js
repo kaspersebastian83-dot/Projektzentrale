@@ -419,11 +419,13 @@
       → bilder[Datei].termin, sonst ordnerTermine[""]. Eine Kennung, die es nicht (mehr) gibt, zählt zu keinem Termin; 'alle' → alle
       Fotos. Ein Foto, das FotoKit wegen „Fotos übernehmen“ (bis 2.6.0) selbst noch ohne Termin zeigt, zählt hier nach
       ordnerTermine[""] – dann meldet BerichtKit eher „veraltet“, nie still „aktuell“.
-      Ohne e.bilderAlle (Projektzentrale) oder mit nur einem Termin: e.bilder wie bis 1.62.0. */
+      Nur noch ein Termin, aber Dokus je Termin gemerkt (früher mehrere Termine): alle Fotos – für FotoKit gehört dann jedes Foto,
+      auch aus Unterordnern, zu Termin 1 (terminVon), und so steht es im bestand einer danach erstellten Doku.
+      Ohne e.bilderAlle (Projektzentrale): e.bilder wie bis 1.62.0. */
   function bilderJeTermin(id, e, fk){
     const alle = e && Array.isArray(e.bilderAlle) ? e.bilderAlle : null, ts = termine(e && e.pj);
-    if (!alle || ts.length < 2) return e ? e.bilder : undefined;
-    if (id === 'alle') return alle.slice();
+    if (!alle) return e ? e.bilder : undefined;
+    if (id === 'alle' || ts.length < 2) return alle.slice();
     const ids = new Set(ts.map(x => x.id)), eigen = (o, k) => o && typeof o === 'object' && !Array.isArray(o) && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined;
     const gilt = v => typeof v === 'string' && ids.has(v) ? v : null;
     const ausOrdner = o => { const v = eigen(fk && fk.ordnerTermine, o); return gilt(v && typeof v === 'object' ? v.termin : null); };
