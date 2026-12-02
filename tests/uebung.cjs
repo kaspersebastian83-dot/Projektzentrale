@@ -1,0 +1,110 @@
+// Übung „Lernen durch Machen“ (uebung.js) – reine Rechnung: Runde, Projektdaten, LabelKit-Vorlage, Löschregel, Erkennung.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const U = require('../uebung.js');
+const root = path.join(__dirname, '..');
+
+// ---- Name und Nummer der Runde ----
+assert.equal(U.personOrdner('Ric'), 'Übung Ric');
+assert.equal(U.personOrdner('Dr. Ka'), 'Übung Dr. Ka');
+assert.throws(() => U.personOrdner(''), /Ich bin/);
+assert.throws(() => U.personOrdner('Dr.'), /Ordnernamen/);
+assert.equal(U.rundenName(1, 'Ric'), '26.9901 ÜBUNG Musterstraße Musterstadt Ric');
+assert.equal(U.rundenName(42, 'Dr. Ka'), '26.9942 ÜBUNG Musterstraße Musterstadt Dr. Ka');
+assert.throws(() => U.rundenName(0, 'Ric')); assert.throws(() => U.rundenName(100, 'Ric'));
+assert.ok(U.RUNDE_RE.test(U.rundenName(7, 'Luc')));
+// leer → 01; höchste + 1; Lücken werden nicht wieder belegt; Zähler aus dem Browser zählt mit (nach dem Zurücksetzen ist der Ordner leer)
+assert.deepEqual(U.naechsteNummer([], 0), { voll: false, nn: 1 });
+assert.deepEqual(U.naechsteNummer(['26.9901 ÜBUNG Musterstraße Musterstadt Ric', '26.9903 ÜBUNG Musterstraße Musterstadt Ric', '_Spektron-Mitarbeiter.json'], 0), { voll: false, nn: 4 });
+assert.deepEqual(U.naechsteNummer([], 3), { voll: false, nn: 4 }, 'Ordner leer nach dem Zurücksetzen: neue Nummer');
+assert.deepEqual(U.naechsteNummer(['26.9902 ÜBUNG Musterstraße Musterstadt Ric'], 5), { voll: false, nn: 6 });
+assert.deepEqual(U.naechsteNummer(['26.9905 halb angelegt'], 0), { voll: false, nn: 6 }, 'jede belegte Nummer zählt, auch ohne „ÜBUNG“');
+assert.deepEqual(U.naechsteNummer(['26.9999 ÜBUNG Musterstraße Musterstadt Ric'], 0), { voll: true, nn: null });
+assert.deepEqual(U.naechsteNummer([], 99), { voll: true, nn: null });
+assert.deepEqual(U.naechsteNummer([], 'unsinn'), { voll: false, nn: 1 });
+
+// ---- Projektdaten (Plan Abschnitt 4) ----
+const heute = new Date(2026, 11, 2, 10, 0);   // 02.12.2026
+const pj = U.projektdaten(3, heute, 'Rita Beispiel');
+const PFLICHT = ['objekt', 'nutzung', 'auftraggeber', 'schadendatum', 'ortstermin', 'sachverstaendiger'];   // = PJ_PFLICHT der Projektzentrale
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+assert.deepEqual(JSON.parse(html.match(/const PJ_PFLICHT = (\[[^\]]*\])/)[1].replace(/'/g, '"')), PFLICHT, 'Pflichtangaben wie in der Projektzentrale');
+for (const k of PFLICHT) assert.ok(String(pj[k] || '').trim(), 'Pflichtangabe ' + k);
+assert.equal(pj.uebung, true);
+for (const k of ['objekt', 'auftraggeber', 'versicherer', 'versicherungsnehmer', 'schadennummer']) assert.match(pj[k], /^ÜBUNG/, k + ' beginnt mit ÜBUNG');
+assert.equal(pj.schadennummer, 'ÜBUNG-0003');
+assert.equal(pj.schadendatum, '2026-11-24'); assert.equal(pj.auftragsdatum, '2026-11-25'); assert.equal(pj.ortstermin, '2026-11-27');
+assert.equal(U.projektdaten(1, new Date(2027, 0, 3), 'X').schadendatum, '2026-12-26', 'über den Jahreswechsel');
+assert.equal(pj.sachverstaendiger, 'Rita Beispiel'); assert.equal(pj.nutzung, 'Wohnen'); assert.equal(pj.brandgut, 'Küche/Lebensmittel');
+// nur bekannte Felder der Projektzentrale (PJ_FIELDS) plus „uebung“
+const felder = [...html.matchAll(/^\s*\['(\w+)',\s+'[^']*',\s+'(?:text|select|date|area)'/gm)].map(m => m[1]);
+for (const k of Object.keys(pj)) assert.ok(felder.includes(k) || k === 'uebung', 'unbekanntes Feld ' + k);
+
+// ---- LabelKit-Vorlage: von LabelKit selbst geschrieben, nur Nummer, Datum und gespeichertAm ersetzt ----
+const vorlage = JSON.parse(fs.readFileSync(path.join(root, 'uebung-labelkit-vorlage.json'), 'utf8'));
+assert.match(vorlage.version, /^5\.6\.\d+$/, 'LabelKit-Fassung der Vorlage');
+assert.equal(vorlage.projekt.nr, U.VORLAGE_NR);
+assert.ok(!JSON.stringify(vorlage).includes('nrFest'), 'Probennummern in der Vorlage nicht fest');
+assert.deepEqual(vorlage.proben.map(p => [p.z2, p.z3, p.z4, p.matrix, p.cm2]), [
+  ['EG Küche Brandraum Decke', 'verrußt', 'Untersicht', 'Wischprobe', '600'], ['EG Küche Brandraum Wand B', 'verrußt', 'Ansicht', 'Wischprobe', '600'],
+  ['EG Gäste-WC Referenz unbelastet Wand B', 'mit Staub', 'Ansicht', 'Wischprobe', '600']]);
+assert.deepEqual(vorlage.asbestProben.map(p => [p.z2, p.z3]), [['EG Küche Brandraum Wand A', 'Fliesenkleber']]);
+for (const p of vorlage.asbestProben) for (const k of ['datum', 'z1', 'z2', 'matrix']) assert.ok(String(p[k] || '').trim(), 'Asbest-Pflichtfeld in LabelKit (Ampel): ' + k);
+const lk = U.labelkitDaten(vorlage, '26.9907', '2026-11-27', new Date('2026-12-02T09:00:00Z'));
+assert.equal(lk.projekt.nr, '26.9907'); assert.equal(lk.gespeichertAm, '2026-12-02T09:00:00.000Z');
+for (const p of [...lk.proben, ...lk.asbestProben]){ assert.equal(p.z1, '26.9907'); assert.equal(p.datum, '27.11.2026'); }
+if (lk.brandgeruchProben.length) assert.equal(lk.brandgeruchDatum, '27.11.2026');
+// Gegenprobe: zurückgesetzt ist es wieder genau die Vorlage – sonst wurde nichts geändert
+const zurueck = JSON.parse(JSON.stringify(lk).replaceAll('26.9907', U.VORLAGE_NR).replaceAll('27.11.2026', U.VORLAGE_DATUM));
+zurueck.gespeichertAm = vorlage.gespeichertAm;
+assert.deepEqual(zurueck, vorlage);
+assert.equal(vorlage.projekt.nr, U.VORLAGE_NR, 'Vorlage selbst unverändert');
+assert.equal(U.labelkitDatei('26.9907'), '26.9907_Daten.json');
+
+// ---- Fotos und Grundriss ----
+const f = U.fotos('2026-11-27');
+assert.equal(f.length, 8);
+assert.deepEqual(f.map(x => x.datei), [0, 1, 2, 3, 4, 5, 6, 7].map(i => `IMG_20261127_${1000 + i}.jpg`));
+assert.equal(new Set(f.map(x => x.motiv)).size, 8);
+const svg = U.grundrissSvg();
+for (const r of ['Küche', 'Flur', 'Wohnzimmer', 'Gäste-WC', 'ÜBUNG – erfundener Grundriss EG, Musterstraße 12']) assert.ok(svg.includes(r), r);
+assert.match(svg, /^<\?xml[^>]*>\n<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+
+// ---- Löschregel ----
+const ok = (pfad, pj, kuerzel = 'Ric', art = 'directory') => U.loeschbar({ pfad, pj, kuerzel, art });
+const RUNDE = '26.9902 ÜBUNG Musterstraße Musterstadt Ric';
+assert.deepEqual(ok(['_Spektron-Uebung', 'Übung Ric', RUNDE], { uebung: true }), { ok: true, grund: '' });
+// Gegenfälle – nichts davon wird gelöscht
+assert.equal(ok(['26.0612 Teststraße Köln Ric'], { uebung: true }).ok, false, 'echter Projektordner im Archiv');
+assert.equal(ok([RUNDE], { uebung: true }).ok, false, 'Runde direkt im echten Archiv');
+assert.equal(ok(['_Spektron-Uebung', 'Übung Luc', '26.9902 ÜBUNG Musterstraße Musterstadt Luc'], { uebung: true }).ok, false, 'Übungsordner eines anderen Kürzels');
+assert.equal(ok(['_Spektron-Uebung', 'Übung Ric', RUNDE], {}).ok, false, 'Name passt, aber ohne uebung');
+assert.equal(ok(['_Spektron-Uebung', 'Übung Ric', RUNDE], { uebung: 'true' }).ok, false, 'uebung nicht genau true');
+assert.equal(ok(['_Spektron-Uebung', 'Übung Ric', RUNDE], null).ok, false, 'Projektdaten nicht lesbar');
+assert.equal(ok(['_Spektron-Uebung', 'Übung Ric', '26.0612 Teststraße Köln Ric'], { uebung: true }).ok, false, 'uebung: true, aber falscher Name');
+assert.equal(ok(['_Spektron-Uebung', 'Übung Ric', '26.9902 Musterstraße Ric'], { uebung: true }).ok, false, 'ohne ÜBUNG im Namen');
+assert.equal(ok(['_Spektron-Uebung', 'Übung Ric', 'unter', RUNDE], { uebung: true }).ok, false, 'tiefer verschachtelt');
+assert.equal(ok(['anderer Ordner', 'Übung Ric', RUNDE], { uebung: true }).ok, false, 'Ordner außerhalb von _Spektron-Uebung');
+assert.equal(ok(['_Spektron-Uebung', 'Übung Ric', RUNDE], { uebung: true }, 'Ric', 'file').ok, false, 'Datei statt Ordner');
+assert.equal(ok(['_Spektron-Uebung', 'Übung Ric', RUNDE], { uebung: true }, '').ok, false, 'ohne Kürzel');
+assert.equal(ok(['_Spektron-Uebung', 'Übung Ric', RUNDE], { uebung: true }, 'Luc').ok, false, 'fremdes Kürzel am Rechner');
+assert.equal(ok(['_Spektron-Uebung', 'Übung Ric'.normalize('NFD'), RUNDE.normalize('NFD')], { uebung: true }).ok, true, 'Umlaute in anderer Unicode-Form');
+
+// ---- Erkennung: liegt der Griff im Übungsordner? ----
+assert.deepEqual(U.erkennen({ pfad: ['_Spektron-Uebung', 'Übung Ric'] }), { kuerzel: 'Ric', sicher: true });
+assert.deepEqual(U.erkennen({ pfad: ['_Spektron-Uebung', 'Übung Dr. Ka'] }), { kuerzel: 'Dr. Ka', sicher: true });
+assert.equal(U.erkennen({ pfad: [] }), null, 'echter Archivordner');
+assert.equal(U.erkennen({ pfad: null, name: 'Mosaik Archivordner', kinder: ['26.0612 Köln Ric'] }), null);
+assert.equal(U.erkennen({ pfad: ['_Spektron-Uebung'] }), null);
+assert.equal(U.erkennen({ pfad: ['Projekte', 'Übung Ric'] }), null);
+assert.equal(U.erkennen({ pfad: ['_Spektron-Uebung', 'Übung Ric', RUNDE] }), null, 'ein Projekt der Übung als Archiv gewählt');
+assert.deepEqual(U.erkennen({ pfad: null, name: 'Übung Ric', kinder: [RUNDE] }), { kuerzel: 'Ric', sicher: false }, 'ohne echten Griff nur vermutet');
+assert.equal(U.erkennen({ pfad: null, name: 'Übung Ric', kinder: ['26.0612 Köln Ric'] }), null);
+assert.equal(U.erkennen({ pfad: undefined, name: 'Übungen', kinder: [RUNDE] }), null);
+
+// ---- „zuletzt“ ohne Übungsprojekte ----
+assert.deepEqual(U.zuletztOhne([RUNDE, '26.0612 Teststraße Köln Ric', '26.9901 ÜBUNG Musterstraße Musterstadt Ric', 'X'], ['X']), ['26.0612 Teststraße Köln Ric']);
+assert.equal(U.zuletztOhne(undefined, []), undefined);
+
+console.log('Übung: Runde, Projektdaten, LabelKit-Vorlage, Fotos, Grundriss, Löschregel (13 Gegenfälle), Erkennung – OK');

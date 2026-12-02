@@ -78,6 +78,7 @@ jobs:
           LABELKIT_PFLICHT: '1'
       - run: node tests/word-luecken.cjs
       - run: node tests/word-wahl.cjs
+      - run: node tests/uebung.cjs
 
   browser-tests:
     name: Browser tests (${{ matrix.browser }})
@@ -144,6 +145,15 @@ jobs:
         run: node tests/project-store-browser.cjs ${{ matrix.browser }}
       - name: Responsible person from the folder name, staff list and project data
         run: node tests/zustaendig-browser.cjs ${{ matrix.browser }}
+      - name: LabelKit daneben holen (öffnet die Übungsvorlage)
+        env:
+          ZWEIG: ${{ github.head_ref }}
+        run: git clone --quiet --depth 1 --branch "$ZWEIG" https://github.com/kaspersebastian83-dot/labelkit.git ../labelkit 2>/dev/null || git clone --quiet --depth 1 https://github.com/kaspersebastian83-dot/labelkit.git ../labelkit
+      - name: Practice run (1.61) – create, band, real LabelKit opens the template, end, continue, reset with counter-cases, hand-picked archive; real archive byte-identical; without practice like 1.60.0
+        run: node tests/uebung-browser.cjs ${{ matrix.browser }}
+        env:
+          LABELKIT_PFLICHT: '1'
+          GIT_HISTORIE_PFLICHT: '1'
       - name: TeamKit daneben holen (Anbindung im Rahmen prüfen)
         env:
           ZWEIG: ${{ github.head_ref }}
