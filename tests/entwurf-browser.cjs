@@ -1,8 +1,9 @@
 // 1.63.1 (Fehlersuche Dezember, Lauf 2, G1): Kein Entwurf geht als fertiges Gutachten ans Büro – node tests/entwurf-browser.cjs [chromium]
 // Erfundenes Archiv im OPFS, Word-Dateien echt aus BerichtKits Modulen (tests/fixtures/kennzeilen, erfundene Beispieldaten).
+//  1.63.2: Kachel „Bericht“, „Jetzt dran“ und Zeile mit nur einem Entwurf (A, C, L); Esc bricht die Lücken-Rückfrage ab (E).
 //  A  2. Mitteilung nur als Entwurf (BerichtKit „Entwurf herunterladen“, Kopfzeilen ENTWURF + Vorläufig, keine Lücke) neben der schon
 //     übergebenen 1. → nicht vorgewählt, „bitte wählen“; von Hand gewählt → Rückfrage „Entwurf“, „Abbrechen“ vorn; Esc, Abbrechen und
-//     „Trotzdem übergeben“; Satz „Vorläufig“ in Rückfrage und Meldung. Dazu Kachel, „Jetzt dran“ und Zeile (Frage 3 – nur ansehen).
+//     „Trotzdem übergeben“; Satz „Vorläufig“ in Rückfrage und Meldung. Dazu Kachel, „Jetzt dran“ und Zeile (ab 1.63.2 geprüft).
 //  B  eine Mitteilung als fertige Datei und als neuerer Entwurf → die fertige ist vorgewählt (1.63.0: der Entwurf); Entwurf von Hand → Rückfrage.
 //  C  nur ein Entwurf → „bitte die Mitteilung wählen“ mit Satz zu Entwürfen; von Hand → Rückfrage Entwurf, danach wie immer die Lücken.
 //  D  ÜBUNG-Datei außerhalb der Übung → Rückfrage „Übung“ (Abbrechen vorn), danach die Lücken wie immer.
@@ -146,7 +147,6 @@ let altRoot = '';
     }catch(e){ return []; } }, n);
   const kachel = page => page.evaluate(() => ({ bericht: document.querySelector('[data-kachel="bericht"] .kn')?.textContent + ' · ' + (document.querySelector('[data-kachel="bericht"] [data-ktext]')?.textContent || ''), jetzt: (document.getElementById('jetzt')?.innerText || '').replace(/\s+/g, ' ').trim(),
     zeile: (document.getElementById('mtZeile') && !document.getElementById('mtZeile').hidden ? document.getElementById('mtZeile').innerText : '').replace(/\s+/g, ' ').trim() }));
-  const beobachtet = {};
 
   try{
     const page = await kontext('/pz/', Object.keys(P));
@@ -156,7 +156,9 @@ let altRoot = '';
 
     // ---- A: 2. Mitteilung nur als Entwurf, 1. beim Büro ----
     await waehlen(page, P.A);
-    beobachtet.A = await kachel(page);
+    // 1.63.2 (Entscheidung Frage 3): Zeile „nur Entwurf (nicht versenden)“, „Jetzt dran“ führt zu BerichtKit (die 1. ist fertig → Haken bleibt)
+    assert.deepEqual(await kachel(page), { bericht: 'Bericht ✓ · 2. Mitteilung · nur Entwurf (nicht versenden)', jetzt: 'JETZT DRAN Gutachten schreiben Nur ein Entwurf gespeichert – in BerichtKit fertig machen BerichtKit öffnen →',
+      zeile: '1. Mitteilung beim Büro 2. Mitteilung nur Entwurf (nicht versenden) + Bezug der 2. Mitteilung: nicht zugeordnet · zuordnen …' }, 'A: Kachel, Jetzt dran, Zeile');
     {const f = await formular(page);
       assert.equal(f.wert, '?', 'A: der Entwurf ist nicht vorgewählt');
       assert.deepEqual(f.optionen, [['?', '– bitte die Word-Datei wählen –', true], ['Mitteilungen/2._Mitteilung_26.0620_ENTWURF.docx', '2._Mitteilung_26.0620_ENTWURF.docx', false]], 'A: Entwurf bleibt wählbar');
@@ -206,7 +208,9 @@ let altRoot = '';
 
     // ---- C: nur ein Entwurf ----
     await waehlen(page, P.C);
-    beobachtet.C = await kachel(page);
+    // 1.63.2: nur ein Entwurf → Kachel ohne Haken, „Jetzt dran“ führt zu BerichtKit statt zum Übergeben
+    assert.deepEqual(await kachel(page), { bericht: 'Bericht · Nur ein Entwurf gespeichert – in BerichtKit fertig machen', jetzt: 'JETZT DRAN Gutachten schreiben Nur ein Entwurf gespeichert – in BerichtKit fertig machen BerichtKit öffnen →', zeile: '' }, 'C: Kachel, Jetzt dran');
+    assert.equal(await page.locator('#jetztGo').getAttribute('data-aktion'), 'berichtkit', 'C: Knopf öffnet BerichtKit');
     {const f = await formular(page);
       assert.equal(f.wert, '?', 'C: nichts vorgewählt');
       assert.equal(f.hinweis, 'Bitte die Mitteilung auswählen – in „Mitteilungen“ ist keine fertige, noch nicht übergebene Mitteilung erkennbar (Entwürfe und Anlagen werden nie vorgewählt).');}
@@ -233,8 +237,9 @@ let altRoot = '';
 
     // ---- E: Vorläufig mit Lücken; F: Vorläufig ohne Lücken ----
     await waehlen(page, P.E);
-    {const r = await uebergeben(page, ['nein']);
+    {const r = await uebergeben(page, ['esc']);   // 1.63.2: Esc bricht auch die Lücken-Rückfrage ab (bis 1.63.1 blieb der Knopf grau)
       assert.deepEqual(r.dialoge.map(d => d.titel), ['Noch Lücken im Gutachten'], 'E: kein eigener Dialog für „Vorläufig“');
+      assert.equal(await page.locator('#bueroPanel [data-ab-los]').isEnabled(), true, 'E: nach Esc wieder klickbar');
       assert.match(r.dialoge[0].text, /\nHinweis: Der Bericht ist als „Vorläufig“ gekennzeichnet\.\nSchon ausgefüllt\? .*\nTrotzdem ans Büro übergeben\?$/, 'E: Satz in der Lücken-Rückfrage, vor der Frage');
       assert.deepEqual(await aufgaben(page, P.E), []);}
     {const r = await uebergeben(page, ['ja']); assert.equal(r.meldung, '✓ Ans Büro übergeben – erscheint jetzt in BüroKit. ' + VORL); assert.equal((await aufgaben(page, P.E)).length, 1);}
@@ -248,6 +253,8 @@ let altRoot = '';
     await waehlen(page, P.L);
     {const f = await formular(page);
       assert.equal(f.wert, 'Mitteilungen/2._Mitteilung_26.0629.docx', 'L: die fertige 2. Mitteilung, nicht der neuere Entwurf'); assert.equal(f.hinweis, '');
+      assert.match(await page.locator('#mtZeile').innerText(), /In „Mitteilungen“ liegen 2 Word-Dateien mit der Nummer 2: .* – übergeben wird die neueste fertige Datei, Entwürfe nicht\./, 'L: Satz in der Zeile (1.63.2)');
+      assert.match((await kachel(page)).bericht, /2\. Mitteilung · noch nicht übergeben$/, 'L: fertige Datei da → „noch nicht übergeben“');
       const karte = await page.locator('#bueroPanel [data-mt-karte]').innerText();
       assert.match(karte, /AR-629-2026-2-01\.pdf[^\n]*aus BerichtKit/, 'L: Anlagen-Liste gehört zur fertigen Datei (BerichtKit-Eintrag), nicht zum Entwurf: ' + karte);}
     {const r = await uebergeben(page);
@@ -277,6 +284,7 @@ let altRoot = '';
       const altA = await kontext('/alt/', ['A']);
       await waehlen(altA, P.A);
       assert.equal((await formular(altA)).wert, 'Mitteilungen/2._Mitteilung_26.0620_ENTWURF.docx', '1.63.0: Entwurf vorgewählt');
+      assert.match((await kachel(altA)).zeile, /2\. Mitteilung Entwurf/, '1.63.0: Zeile „Entwurf“');
       {const r = await uebergeben(altA);
         assert.deepEqual(r.dialoge, [], '1.63.0: ohne Rückfrage'); assert.equal(r.meldung, '✓ Ans Büro übergeben – erscheint jetzt in BüroKit');
         assert.deepEqual((await aufgaben(altA, P.A)).map(x => x.word), ['Mitteilungen/1._Mitteilung_26.0620.docx', 'Mitteilungen/2._Mitteilung_26.0620_ENTWURF.docx'], '1.63.0: Entwurf beim Büro');}
@@ -314,7 +322,6 @@ let altRoot = '';
     await page.locator('#uebEnde').click(); await page.waitForFunction(() => !document.getElementById('uebungBand'));
 
     assert.deepEqual(errors, [], 'keine Skriptfehler');
-    console.log('Nur angesehen (Frage 3 – Kachel „Bericht“, „Jetzt dran“, Zeile mit nur einem Entwurf):', JSON.stringify(beobachtet, null, 1));
     console.log(`OK entwurf-browser (${name}): A Entwurf als 2. Mitteilung, B fertig vor Entwurf, C nur Entwurf, D Übung außerhalb, E/F Vorläufig, G/H/I wie 1.63.0${altRoot ? '' : ' (ohne Vergleich)'}, Übung`);
   }finally{ await browser.close(); server.close(); if (altRoot) fs.rmSync(altRoot, { recursive: true, force: true }); }
 })().catch(e => { console.error(e); if (errors.length) console.error('Skriptfehler:', errors); process.exit(1); });

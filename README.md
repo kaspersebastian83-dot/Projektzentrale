@@ -2,7 +2,15 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.63.1** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.63.2** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.63.2 · 04.12.2026 – Nur ein Entwurf: Kachel, „Jetzt dran“, Zeile; Rückfragen mit Esc abbrechen (Entscheidung Basti zu Frage 3 aus 1.63.1)
+
+- **Ein Entwurf zählt nicht als Mitteilung** (`stufen.js`): `Stufen.neuesteMitteilung` übergeht Dateien mit „Entwurf“, „Vorlage“, „Vorbereitung“ im Namen (`Stufen.NEBEN`, wörtlich wie `WordWahl.NEBEN` und `Mitteilungen.NEBEN`; Test vergleicht). Neu `Stufen.neuesterEntwurf` → Fakt `entwurf`, wenn der neueste Entwurf neuer ist als jede fertige Mitteilung (Ordnerscan, frisch gelesene Liste und je Mitteilung in `mtFakten`). Dann Stufe „Gutachten“: *„Nur ein Entwurf gespeichert – in BerichtKit fertig machen“*, Aktion `berichtkit`, Knopf **„BerichtKit öffnen“**; Kachel „Bericht“ ohne Haken (ohne `_BerichtKit.json` zählt nur noch eine fertige Mitteilung), Liste „Nur Entwurf – fertig machen“. Schon übergebene Entwürfe („Trotzdem übergeben“) und eine noch nicht übergebene fertige Mitteilung gehen vor. Ohne Entwurf genau wie bisher (Test).
+- **Zeile der Mitteilungen** (`mitteilungen.js`, byte-gleich mit BerichtKit 1.29.4): Zustand „Entwurf“ heißt jetzt **„noch nicht übergeben“**; liegen für eine Nummer nur Entwürfe da: **„nur Entwurf (nicht versenden)“** (`Mitteilungen.nurEntwurf`). Hinweis bei mehreren Dateien einer Nummer mit Entwurf: *„… – übergeben wird die neueste fertige Datei, Entwürfe nicht.“* (ohne Entwurf weiter „es gilt die neueste“).
+- **Rückfragen mit Esc abbrechen:** `confirmDialog` gilt bei Esc, Klick neben den Dialog oder einem anderen Dialog als „Abbrechen“ (wie die Entwurfs-Rückfrage aus 1.63.1). Bis 1.63.1 blieb die Rückfrage dann offen hängen – z. B. blieb „Ans Büro übergeben“ grau, bis man das Projekt wechselte. Alle Aufrufer brechen bei „nein“ nur ab.
+- Nicht geändert: die Spektron-Leiste der anderen Apps – dort gibt es den Haken „Bericht“ mit `_BerichtKit.json` nur für einen in BerichtKit gespeicherten Bericht (ein heruntergeladener Entwurf ist keiner); nur Projekte ganz ohne `_BerichtKit.json` zählen dort weiter jede „n. Mitteilung“.
+- Tests: `tests/stufen.cjs` (Entwurf-Fälle, ohne Entwurf gleich), `tests/entwurf-browser.cjs` (Kachel, „Jetzt dran“, Zeile, Satz bei mehreren Dateien, Esc bei der Lücken-Rückfrage), Vergleiche mit gespeicherten Ergebnissen älterer Fassungen in `tests/mitteilungen.cjs` mit „Entwurf“ → „noch nicht übergeben“ als einziger Abweichung; `tests/mitteilungen-browser.cjs` auf den neuen Wortlaut. sw.js Cache v65.
 
 ## Neu in 1.63.1 · 04.12.2026 – Kein Entwurf geht als fertiges Gutachten ans Büro (Fehlersuche Dezember, Lauf 2, G1)
 

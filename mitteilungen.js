@@ -135,9 +135,15 @@
     });
     return { mitteilungen: m, mehrere: m.length > 1, bestand: m.length > 1 && !ein.length, ohneWord, fremd };
   }
-  const ZUSTAND = { arbeit: 'in Arbeit', entwurf: 'Entwurf', buero: 'beim Büro', versandt: 'versandt' };
-  /** „versandt 15.08.“, „beim Büro“, „Entwurf“, „in Arbeit“ */
-  const zustandText = m => m.zustand === 'versandt' ? `versandt${m.versandtAm ? ' ' + de(m.versandtAm) : ''}` : ZUSTAND[m.zustand] || '';
+  // 1.63.2 (Entscheidung Basti 04.12.2026): „Entwurf“ hieß hier nur „Word-Datei da, noch nicht übergeben“ – leicht zu verwechseln mit
+  // BerichtKits „ENTWURF – nicht versenden“. Jetzt „noch nicht übergeben“; liegen für die Nummer nur Entwürfe da (Name mit Entwurf,
+  // Vorlage, Vorbereitung – wörtlich wie WordWahl.NEBEN der Projektzentrale, Test vergleicht): „nur Entwurf (nicht versenden)“.
+  const ZUSTAND = { arbeit: 'in Arbeit', entwurf: 'noch nicht übergeben', buero: 'beim Büro', versandt: 'versandt' };
+  const NEBEN = /entwurf|vorlage|vorbereitung/i;
+  /** Liegen für die Mitteilung nur Entwürfe (keine fertige Word-Datei)? */
+  const nurEntwurf = m => !!m && m.zustand === 'entwurf' && Array.isArray(m.dateien) && m.dateien.length > 0 && m.dateien.every(w => NEBEN.test(base(w && w.name)));
+  /** „versandt 15.08.“, „beim Büro“, „noch nicht übergeben“, „nur Entwurf (nicht versenden)“, „in Arbeit“ */
+  const zustandText = m => m.zustand === 'versandt' ? `versandt${m.versandtAm ? ' ' + de(m.versandtAm) : ''}` : nurEntwurf(m) ? 'nur Entwurf (nicht versenden)' : ZUSTAND[m.zustand] || '';
   /** Darf die Mitteilung entfernt werden? Nur mit Eintrag, ohne Word-Datei und nie übergeben (Entscheidung 11). */
   const entfernbar = m => !!m && !!m.eintrag && !m.datei && !m.jeUebergeben && m.zustand === 'arbeit';
   /** Vorwahl in der Zeile: gemerkte Wahl (Kennung oder „nr<n>“), sonst die neueste nicht versandte, sonst die neueste. */
@@ -822,7 +828,7 @@
   }
 
   const api = Object.freeze({ MITTEILUNG, nrAusName, eintraege, zaehler, naechsteKennung, zaehlerNach, naechsteNr, bereinigt, termine, terminText,
-    liste, zustandText, entfernbar, vorwahl, ende, grenze, vorwahlTermine, artVon, nummerieren, sortiert, bilddokuFuer, bilderJeTermin, berichtEintrag, anlagenListen, pfade, vergleich,
+    liste, zustandText, nurEntwurf, NEBEN, entfernbar, vorwahl, ende, grenze, vorwahlTermine, artVon, nummerieren, sortiert, bilddokuFuer, bilderJeTermin, berichtEintrag, anlagenListen, pfade, vergleich,
     pruefberichteFuer, bilddokuJeMitteilung, planJeMitteilung, wordJeMitteilung,
     kachelTexte, angebot, tag, nummer, ergebnisAuszug, auftragsLage, auftraegeVon, frei, freiText, auftragText, vorwahlAuftraege, GRUND });
   root.Mitteilungen = api;

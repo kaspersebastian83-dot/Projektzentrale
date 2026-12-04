@@ -172,8 +172,8 @@ const MT = '1._Mitteilung_26.0600.docx', fixture = n => fs.readFile(path.join(__
     await fs.writeFile(in_('Mitteilungen', '2._Mitteilung_26.0600.docx'), await fixture('1._Mitteilung_fertig.docx')); await zeit('Mitteilungen/2._Mitteilung_26.0600.docx', '2099-01-05T10:00:00');
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     // 1.54: zwei Mitteilungen → Zeile über „Jetzt dran“, die Kachel spricht von der gewählten (2.) Mitteilung, „Jetzt dran“ ist das Übergeben
-    await page.waitForFunction(() => document.querySelector('[data-kachel=bericht] [data-ktext]').textContent === '2. Mitteilung · Entwurf', null, { timeout: 10000 });
-    assert.match(await page.locator('#mtZeile').innerText(), /1\. Mitteilung\s*beim Büro[\s\S]*2\. Mitteilung\s*Entwurf/);
+    await page.waitForFunction(() => document.querySelector('[data-kachel=bericht] [data-ktext]').textContent === '2. Mitteilung · noch nicht übergeben', null, { timeout: 10000 });
+    assert.match(await page.locator('#mtZeile').innerText(), /1\. Mitteilung\s*beim Büro[\s\S]*2\. Mitteilung\s*noch nicht übergeben/);
     assert.equal(await page.locator('#jetzt b').textContent(), 'Gutachten ans Büro übergeben');
 
     // 5b. Zweite Übergabe: die 1. Mitteilung ist beim Büro → die neue 2. Mitteilung ist vorgewählt (obwohl BerichtKit die 1. nennt);
