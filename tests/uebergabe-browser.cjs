@@ -264,6 +264,10 @@ const MT = '1._Mitteilung_26.0600.docx', fixture = n => fs.readFile(path.join(__
     assert.ok((await optionen()).includes(BG + ' · 01.11.2026 10:30 · Anlage'), 'Anlage Brandgeruch als Anlage gekennzeichnet');
     await page.locator('#bueroPanel [data-ab-details="0"]').fill('Brand AG, Testweg 2'); await page.locator('#bueroPanel [data-ab-an="0"]').check();
     await page.locator('[data-ab-los]').click();
+    // 1.63.1 (G1): die Datei aus BerichtKit 1.14.0 trägt oben „ENTWURF – nicht versenden“ (gesperrter Bericht) – erst diese Rückfrage
+    await page.locator('#dialog h3').filter({ hasText: 'Entwurf – nicht versenden' }).waitFor();
+    assert.match(await page.locator('#dialog').innerText(), /„1\._Mitteilung_26\.0605\.docx“ ist ein Entwurf \(Kopfzeile „ENTWURF – nicht versenden“\)/);
+    await page.locator('#dYes', { hasText: 'Trotzdem übergeben' }).click();
     await page.locator('#dialog h3').filter({ hasText: 'Noch Lücken im Gutachten' }).waitFor();
     assert.match(await page.locator('#dialog').innerText(), /enthält noch 19 gelb markierte Lücken/);
     assert.ok((await page.locator('#dialog .ab-luecken li').allInnerTexts()).includes('[Schadendatum] (4×)'));

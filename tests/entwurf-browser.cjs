@@ -9,6 +9,8 @@
 //  E  Vorläufig mit Lücken → Satz in der Lücken-Rückfrage und in der Meldung; F Vorläufig ohne Lücken → kein Dialog, Satz in der Meldung.
 //  G/H/I  normaler Bericht mit Lücken, ohne Lücken, nicht lesbar → genau wie Projektzentrale 1.63.0 (Git-Historie, gleiche Daten in einem
 //     eigenen Browser-Kontext): Auswahl, Hinweis, Dialog, Meldung, Büroaufgabe.
+//  L  fertige 2. Mitteilung und neuerer Entwurf derselben Nummer → die fertige vorgewählt, Anlagen-Liste (BerichtKit) und Büroaufgabe zu ihr.
+//  M  ÜBUNG + ENTWURF außerhalb der Übung → eine Rückfrage mit beiden Sätzen; Klick neben den Dialog = Abbrechen.
 //  Ü  echte Übung über die Oberfläche: ÜBUNG-Datei → keine Übungs-Rückfrage (nur Lücken wie immer); ÜBUNG + ENTWURF → nur die Entwurfs-Rückfrage.
 const assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), http = require('node:http'), path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -19,6 +21,7 @@ const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.c
 const P = {
   A: '26.0620 Entwurfweg Teststadt Ste', B: '26.0621 Zweidateien Teststadt Ste', C: '26.0622 Nurentwurf Teststadt Ste', D: '26.0623 Uebungsdatei Teststadt Ste',
   E: '26.0624 Vorlaeufig Teststadt Ste', F: '26.0625 Vorlaeufigfertig Teststadt Ste', G: '26.0626 Normal Teststadt Ste', H: '26.0627 Fertig Teststadt Ste', I: '26.0628 Unlesbar Teststadt Ste',
+  L: '26.0629 Zweifach Teststadt Ste', M: '26.0630 Uebungentwurf Teststadt Ste',
 };
 const nr = k => P[k].slice(0, 7);
 // je Projekt: Word-Dateien in „Mitteilungen“ in dieser Reihenfolge geschrieben (OPFS: Änderungszeit = Schreibzeit, die letzte ist die neueste)
@@ -32,6 +35,9 @@ const DATEIEN = {
   G: [['1._Mitteilung_26.0626.docx', 'ohne.docx']],
   H: [['1._Mitteilung_26.0627.docx', 'fertig.docx']],
   I: [['1._Mitteilung_26.0628.docx', null]],   // keine Word-Datei (Text) – „Word-Datei nicht geprüft“ wie bisher
+  // L (Review): 2. Mitteilung fertig gespeichert (BerichtKit-Eintrag mit Prüfbericht) und danach ein neuerer Entwurf derselben Nummer
+  L: [['1._Mitteilung_26.0629.docx', 'fertig.docx'], ['2._Mitteilung_26.0629.docx', 'fertig.docx'], ['2._Mitteilung_26.0629_ENTWURF.docx', 'entwurf-vorlaeufig.docx']],
+  M: [['1._Mitteilung_26.0630.docx', 'uebung-entwurf.docx']],   // ÜBUNG + ENTWURF außerhalb der Übung, Name ohne „Entwurf“
 };
 const B64 = {}; for (const l of Object.values(DATEIEN)) for (const [, f] of l) if (f && !B64[f]) B64[f] = fix(f);
 const errors = [];
@@ -78,10 +84,15 @@ let altRoot = '';
         const m = await sub(p, 'Mitteilungen');
         for (const [n, f] of DATEIEN[k]){ await put(m, n, f ? bytes(B64[f]) : 'kein Word – erfundener Platzhalter'); await new Promise(r => setTimeout(r, 30)); }
       }
-      if (keys.includes('A')){   // 1. Mitteilung von A liegt schon beim Büro
-        const id = 'aufgabe-26-0620-1';
-        await put(await sub(A, P.A, '_Spektron', 'Buero', 'aufgaben'), id + '.json', JSON.stringify({ format: 'spektron-buerokit', version: 1, typ: 'aufgabe', id, erstellt: '2026-11-25T09:00:00.000Z', von: 'Ste',
-          projekt: { name: P.A, nr: '26.0620' }, art: 'gutachten', titel: 'Gutachten', word: 'Mitteilungen/1._Mitteilung_26.0620.docx', empfaenger: [{ gruppe: 'auftraggeber', label: 'Auftraggeber', details: 'Erfundene Versicherung AG' }], anlagen: [] }));
+      for (const k of ['A', 'L']) if (keys.includes(k)){   // 1. Mitteilung von A und L liegt schon beim Büro
+        const nr = P[k].slice(0, 7), id = 'aufgabe-' + nr.replace('.', '-') + '-1';
+        await put(await sub(A, P[k], '_Spektron', 'Buero', 'aufgaben'), id + '.json', JSON.stringify({ format: 'spektron-buerokit', version: 1, typ: 'aufgabe', id, erstellt: '2026-11-25T09:00:00.000Z', von: 'Ste',
+          projekt: { name: P[k], nr }, art: 'gutachten', titel: 'Gutachten', word: `Mitteilungen/1._Mitteilung_${nr}.docx`, empfaenger: [{ gruppe: 'auftraggeber', label: 'Auftraggeber', details: 'Erfundene Versicherung AG' }], anlagen: [] }));
+      }
+      if (keys.includes('L')){   // BerichtKit hat die fertige 2. Mitteilung mit Prüfbericht gespeichert; den Entwurf kennt es nicht (heruntergeladen)
+        await put(await sub(A, P.L, 'Laborergebnisse'), 'AR-629-2026-2-01.pdf', '%PDF erfunden');
+        await put(await sub(A, P.L, '_Spektron', 'BerichtKit'), '_BerichtKit.json', JSON.stringify({ format: 'spektron-bericht', version: 1, projekt: '26.0629', form: {},
+          berichte: [{ datei: '2._Mitteilung_26.0629.docx', am: '2026-12-02T09:00:00.000Z', von: 'Ste', art: 'asbest', mitteilung: 2, anlagen: ['Laborergebnisse/AR-629-2026-2-01.pdf'] }] }));
       }
       await new Promise((ok, no) => { const r = indexedDB.open('mosaik-suite', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => no(r.error);
         r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'); t.objectStore('kv').put(A, 'archiv'); t.oncomplete = () => { r.result.close(); ok(); }; }; });
@@ -101,7 +112,7 @@ let altRoot = '';
   }
   const formular = page => page.evaluate(() => { const s = document.querySelector('#bueroPanel [data-ab-word]'), h = document.querySelector('#bueroPanel [data-ab-word-hinweis]');
     return { wert: s.value, optionen: [...s.options].map(o => [o.value, o.textContent.split(' · ')[0], o.disabled]), hinweis: h.hidden ? '' : h.textContent, warn: h.classList.contains('warn') }; });
-  /** „Ans Büro übergeben“ klicken und die Dialoge der Reihe nach beantworten ('ja' | 'nein' | 'esc'). → { dialoge, meldung, fehler } */
+  /** „Ans Büro übergeben“ klicken und die Dialoge der Reihe nach beantworten ('ja' | 'nein' | 'esc' | 'daneben'). → { dialoge, meldung, fehler } */
   async function uebergeben(page, antworten = []){
     const dialoge = [], los = page.locator('#bueroPanel [data-ab-los]');
     await los.click();
@@ -115,7 +126,8 @@ let altRoot = '';
           fokus: document.activeElement && document.activeElement.closest('#dialog') ? document.activeElement.textContent : '' }));
         dialoge.push(d);
         const a = antworten.shift();
-        if (a === 'ja') await page.locator('#dYes').click(); else if (a === 'esc') await page.keyboard.press('Escape'); else await page.locator('#dNo').click();
+        if (a === 'ja') await page.locator('#dYes').click(); else if (a === 'esc') await page.keyboard.press('Escape');
+        else if (a === 'daneben') await page.mouse.click(4, 4); else await page.locator('#dNo').click();
         ruhig = 0; continue;
       }
       const frei = await los.evaluate(b => !b.disabled).catch(() => false);
@@ -148,7 +160,7 @@ let altRoot = '';
     {const f = await formular(page);
       assert.equal(f.wert, '?', 'A: der Entwurf ist nicht vorgewählt');
       assert.deepEqual(f.optionen, [['?', '– bitte die Word-Datei wählen –', true], ['Mitteilungen/2._Mitteilung_26.0620_ENTWURF.docx', '2._Mitteilung_26.0620_ENTWURF.docx', false]], 'A: Entwurf bleibt wählbar');
-      assert.equal(f.hinweis, 'Bitte die Word-Datei der 2. Mitteilung auswählen – „2._Mitteilung_26.0620_ENTWURF.docx“ ist ein Entwurf und wird nicht von selbst gewählt.');
+      assert.equal(f.hinweis, 'Bitte die Word-Datei der 2. Mitteilung auswählen – Entwürfe und Vorlagen („2._Mitteilung_26.0620_ENTWURF.docx“) werden nicht von selbst gewählt.');
       assert.equal(f.warn, true);}
     assert.equal(await page.locator('#bueroPanel [data-ab-summary]').textContent(), '2. Mitteilung ans Büro übergeben');
     assert.equal(await page.locator('#bueroPanel [data-ab-lektor]').isHidden(), true, 'A: ohne Wahl kein LektorKit-Link');
@@ -197,7 +209,7 @@ let altRoot = '';
     beobachtet.C = await kachel(page);
     {const f = await formular(page);
       assert.equal(f.wert, '?', 'C: nichts vorgewählt');
-      assert.equal(f.hinweis, 'Bitte die Mitteilung auswählen – in „Mitteilungen“ ist keine fertige Mitteilung erkennbar (Entwürfe und Anlagen werden nie vorgewählt).');}
+      assert.equal(f.hinweis, 'Bitte die Mitteilung auswählen – in „Mitteilungen“ ist keine fertige, noch nicht übergebene Mitteilung erkennbar (Entwürfe und Anlagen werden nie vorgewählt).');}
     {const r = await uebergeben(page); assert.deepEqual(r.dialoge, []); assert.match(r.meldung, /^Bitte die Mitteilung auswählen/); assert.deepEqual(await aufgaben(page, P.C), []);}
     await page.locator('#bueroPanel [data-ab-word]').selectOption('Mitteilungen/1._Mitteilung_26.0622_ENTWURF.docx');
     {const r = await uebergeben(page, ['ja', 'ja']);
@@ -223,7 +235,7 @@ let altRoot = '';
     await waehlen(page, P.E);
     {const r = await uebergeben(page, ['nein']);
       assert.deepEqual(r.dialoge.map(d => d.titel), ['Noch Lücken im Gutachten'], 'E: kein eigener Dialog für „Vorläufig“');
-      assert.match(r.dialoge[0].text, /Trotzdem ans Büro übergeben\?\nHinweis: Der Bericht ist als „Vorläufig“ gekennzeichnet\.$/, 'E: Satz in der Lücken-Rückfrage');
+      assert.match(r.dialoge[0].text, /\nHinweis: Der Bericht ist als „Vorläufig“ gekennzeichnet\.\nSchon ausgefüllt\? .*\nTrotzdem ans Büro übergeben\?$/, 'E: Satz in der Lücken-Rückfrage, vor der Frage');
       assert.deepEqual(await aufgaben(page, P.E), []);}
     {const r = await uebergeben(page, ['ja']); assert.equal(r.meldung, '✓ Ans Büro übergeben – erscheint jetzt in BüroKit. ' + VORL); assert.equal((await aufgaben(page, P.E)).length, 1);}
     await waehlen(page, P.F);
@@ -231,6 +243,25 @@ let altRoot = '';
       assert.deepEqual(r.dialoge, [], 'F: Vorläufig ohne Lücken → kein Dialog');
       assert.equal(r.meldung, '✓ Ans Büro übergeben – erscheint jetzt in BüroKit. ' + VORL, 'F: Satz in der Meldung');
       assert.equal((await aufgaben(page, P.F)).length, 1);}
+
+    // ---- L (Review): fertige 2. Mitteilung und neuerer Entwurf derselben Nummer – vorgewählt die fertige, Anlagen aus BerichtKit zu ihr ----
+    await waehlen(page, P.L);
+    {const f = await formular(page);
+      assert.equal(f.wert, 'Mitteilungen/2._Mitteilung_26.0629.docx', 'L: die fertige 2. Mitteilung, nicht der neuere Entwurf'); assert.equal(f.hinweis, '');
+      const karte = await page.locator('#bueroPanel [data-mt-karte]').innerText();
+      assert.match(karte, /AR-629-2026-2-01\.pdf[^\n]*aus BerichtKit/, 'L: Anlagen-Liste gehört zur fertigen Datei (BerichtKit-Eintrag), nicht zum Entwurf: ' + karte);}
+    {const r = await uebergeben(page);
+      assert.deepEqual(r.dialoge, [], 'L: fertige Datei ohne Lücken → kein Dialog');
+      const a = (await aufgaben(page, P.L)).find(x => /^Mitteilungen\/2\./.test(x.word));
+      assert.equal(a && a.word, 'Mitteilungen/2._Mitteilung_26.0629.docx'); assert.deepEqual(a.anlagen, ['Laborergebnisse/AR-629-2026-2-01.pdf'], 'L: Prüfbericht laut BerichtKit in der Büroaufgabe');}
+
+    // ---- M: ÜBUNG + ENTWURF außerhalb der Übung – eine Rückfrage mit beiden Sätzen; Klick daneben = Abbrechen ----
+    await waehlen(page, P.M);
+    {const r = await uebergeben(page, ['daneben']);
+      assert.deepEqual(r.dialoge.map(d => d.titel), ['Entwurf – nicht versenden']);
+      assert.equal(r.dialoge[0].text, `„1._Mitteilung_26.0630.docx“ ist ein Entwurf (Kopfzeile „ENTWURF – nicht versenden“). ${ENTWURF_SATZ}\nAußerdem steht oben „ÜBUNG – kein echtes Gutachten“: Er stammt aus einem Übungsprojekt.\nTrotzdem ans Büro übergeben?`);
+      assert.deepEqual(await aufgaben(page, P.M), [], 'M: Klick daneben übergibt nichts');
+      assert.equal(await page.locator('#bueroPanel [data-ab-los]').isEnabled(), true, 'M: danach wieder klickbar');}
 
     // ---- G/H/I: normaler Bericht – genau wie 1.63.0 ----
     const normal = async (pg, k, antworten) => { await waehlen(pg, P[k]); const f = await formular(pg); const r = await uebergeben(pg, antworten);

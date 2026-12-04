@@ -30,6 +30,8 @@ const block = text => { const a = text.indexOf('/* ---------- 1.13.1 (G1): Kennz
       assert.ok(b, 'BüroKit: Block „1.13.1 (G1)“ nicht gefunden');
       const original = b.slice(0, b.indexOf('/* ---------- Stornierte Proben')).replace(/\n+$/, '\n');
       assert.equal(kopie, original, 'word-kennzeilen.js weicht von BüroKit ab – Block bitte wörtlich kopieren');
+      const STR = "const str = v => v == null ? '' : String(v);";   // einzige Hilfsfunktion, die der Block von außen braucht
+      assert.ok(hier.includes('\n' + STR + '\n') && dort.includes('\n' + STR + '\n'), 'str wie in BüroKit');
     });
     await ok('gleiches Ergebnis wie BüroKits eigene Funktion – auch mit BüroKits Beispieldateien', async () => {
       const R = require(neben), dirs = [FIX, path.join(path.dirname(neben), 'tests', 'fixtures', 'kennzeilen')];

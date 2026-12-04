@@ -75,7 +75,9 @@ console.log('Word-Vorwahl: Mitteilung vor neuerer Anlage, nur Anlagen → keine,
   // die Lage aus dem Befund: 1. Mitteilung schon beim Büro, daneben der neuere Entwurf der 2.
   const l = neuesteZuerst([datei('1._Mitteilung_26.0620.docx', '2026-12-01T10:00'), datei('2._Mitteilung_26.0620_ENTWURF.docx', '2026-12-03T10:00')]);
   const ueb = new Set(['1._mitteilung_26.0620.docx']);
-  assert.deepEqual(W.vorwahl(l, { uebergeben: ueb }), { rel: 'Mitteilungen/1._Mitteilung_26.0620.docx', quelle: 'mitteilung' }, 'Befund G1: nicht der Entwurf');
+  assert.deepEqual(W.vorwahl(l, { uebergeben: ueb }), { rel: '', quelle: '' }, 'Befund G1: nicht der Entwurf – und nicht die schon übergebene 1. (Review): bitte wählen');
+  assert.equal(W.vorwahl(l.filter(w => !W.istNeben(w.name)), { uebergeben: ueb }).rel, 'Mitteilungen/1._Mitteilung_26.0620.docx', 'ohne Entwurf daneben wie bisher: die übergebene');
+  assert.equal(W.vorwahl([...l, datei('2._Mitteilung_26.0620.docx', '2026-12-02T10:00')], { uebergeben: ueb }).rel, 'Mitteilungen/2._Mitteilung_26.0620.docx', 'fertige, nicht übergebene vor Entwurf');
   assert.deepEqual(W.vorwahl(l), { rel: 'Mitteilungen/1._Mitteilung_26.0620.docx', quelle: 'mitteilung' }, 'fertige Mitteilung vor neuerem Entwurf');
   assert.deepEqual(W.vorwahl(l, { berichte: [{ datei: '2._Mitteilung_26.0620_ENTWURF.docx', am: '2026-12-03T10:00:00Z' }] }).rel, 'Mitteilungen/1._Mitteilung_26.0620.docx', 'auch nicht über BerichtKit');
   assert.deepEqual(W.vorwahl([datei('1._Mitteilung_26.0622_ENTWURF.docx', '2026-12-03T10:00'), datei('1._Mitteilung_Vorlage.docx', '2026-12-04T10:00')]), { rel: '', quelle: '' }, 'nur Entwürfe → keine Vorwahl');

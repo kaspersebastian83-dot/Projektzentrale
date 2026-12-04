@@ -2553,8 +2553,8 @@ function bueroZeigen(p){
   if (lkRel){ const u = new URL(projektLink(LEKTORKIT_URL, p.name)); u.hash += '&datei=' + encodeURIComponent(lkRel); if (lk.href !== u.href) lk.href = u.href; }
   // 1.63.1 (G1): ein Entwurf („…_ENTWURF.docx“, Vorlage, Vorbereitung) wird nie von selbst gewählt – dann sagt es die Zeile
   const neben = (mt ? mt.dateien : (st.word || [])).filter(w => WordWahl.istNeben(w.name));
-  const whText = mt ? (wOffen ? `Bitte die Word-Datei der ${mt.nr}. Mitteilung auswählen – ${neben.length === 1 ? `„${neben[0].name}“ ist ein Entwurf und wird` : 'Entwürfe werden'} nicht von selbst gewählt.` : '')
-    : wOffen ? (neben.length ? 'Bitte die Mitteilung auswählen – in „Mitteilungen“ ist keine fertige Mitteilung erkennbar (Entwürfe und Anlagen werden nie vorgewählt).'
+  const whText = mt ? (wOffen ? `Bitte die Word-Datei der ${mt.nr}. Mitteilung auswählen – Entwürfe und Vorlagen (${neben.map(w => `„${w.name}“`).join(', ')}) werden nicht von selbst gewählt.` : '')
+    : wOffen ? (neben.length ? 'Bitte die Mitteilung auswählen – in „Mitteilungen“ ist keine fertige, noch nicht übergebene Mitteilung erkennbar (Entwürfe und Anlagen werden nie vorgewählt).'
       : 'Bitte die Mitteilung auswählen – in „Mitteilungen“ ist keine Datei als Mitteilung erkennbar (Anlagen werden nie vorgewählt).')
     : st.word && !st.word.length ? 'Noch keine Word-Datei in „Mitteilungen“.' : '';
   const wh = q('[data-ab-word-hinweis]');
@@ -2638,7 +2638,7 @@ function abVerteilerSperren(st, ro){
     Nicht lesbar (z. B. gerade in Word gespeichert, beschädigt): ebenfalls nachfragen. Alte .doc-Dateien lassen sich nicht prüfen.
     1.63.1 (Fehlersuche Dezember, G1): vorher die Kennzeilen von BerichtKit im Kopf (word-kennzeilen.js, dieselbe Regel wie BüroKit):
     „ENTWURF – nicht versenden“ und – nur außerhalb der Übung – „ÜBUNG – kein echtes Gutachten“ → Rückfrage, „Abbrechen“ vorn;
-    „Vorläufig – …“ → nur ein Satz in der Rückfrage (und in der Meldung nach dem Übergeben). Keine Sperre. Die Datei wird einmal
+    „Vorläufig – …“ → nur ein Satz in der ersten Rückfrage, vor der Frage (und in der Meldung nach dem Übergeben). Keine Sperre. Die Datei wird einmal
     gelesen. → { ok, vorlaeufig } */
 const AB_VORLAEUFIG = 'Hinweis: Der Bericht ist als „Vorläufig“ gekennzeichnet.';
 async function abWordOk(st, word){
@@ -2658,15 +2658,15 @@ async function abWordOk(st, word){
       teile.map(t => `<p>${t}</p>`).join('') + zusatz + '<p>Trotzdem ans Büro übergeben?</p>', 'Trotzdem übergeben');
     if (!ja) return { ok: false, vorlaeufig };
   }
-  return { ok: await abLueckenOk(w, befund, fehler, zusatz), vorlaeufig };
+  return { ok: await abLueckenOk(w, befund, fehler, entwurf || uebung ? '' : zusatz), vorlaeufig };   // der Satz steht nur in der ersten Rückfrage
 }
 async function abLueckenOk(w, befund, fehler, zusatz){
   if (befund && !befund.luecken.length) return true;
-  if (!befund) return confirmDialog('Word-Datei nicht geprüft', `„${esc(w.name)}“ ließ sich nicht auf offene Lücken prüfen (${esc(fehler)}).<br>Trotzdem ans Büro übergeben?` + zusatz, 'Trotzdem übergeben');
+  if (!befund) return confirmDialog('Word-Datei nicht geprüft', `„${esc(w.name)}“ ließ sich nicht auf offene Lücken prüfen (${esc(fehler)}).<br>` + (zusatz ? zusatz + '<p>Trotzdem ans Büro übergeben?</p>' : 'Trotzdem ans Büro übergeben?'), 'Trotzdem übergeben');
   const l = befund.luecken, n = l.length, zeigen = l.slice(0, 8);
   return confirmDialog('Noch Lücken im Gutachten', `<p>„${esc(w.name)}“ enthält noch ${n === 1 ? 'eine gelb markierte Lücke' : n + ' gelb markierte Lücken'}:</p>`
     + `<ul class="ab-luecken">${zeigen.map(x => `<li>${esc(x.text)}${x.anzahl > 1 ? ` <small>(${x.anzahl}×)</small>` : ''}</li>`).join('')}${n > zeigen.length ? `<li>… und ${n - zeigen.length} weitere</li>` : ''}</ul>`
-    + '<p>Schon ausgefüllt? Dann in Word nur noch die gelbe Markierung entfernen und speichern.<br>Trotzdem ans Büro übergeben?</p>' + zusatz, 'Trotzdem übergeben');
+    + zusatz + '<p>Schon ausgefüllt? Dann in Word nur noch die gelbe Markierung entfernen und speichern.<br>Trotzdem ans Büro übergeben?</p>', 'Trotzdem übergeben');
 }
 async function abUebergeben(p){
   const st = abStand(p), d = abEntwurf(p);
@@ -2730,7 +2730,9 @@ async function abUebergeben(p){
       st.anl = anlNeu; st.word = wNeu; st.fk = fkNeu; st.bk = bkNeu;
       if (kenn(frisch.data) !== kenn(S.pj && S.pj.data)){ S.pj = frisch; halt('Nicht übergeben: Die Mitteilungen wurden inzwischen in einem anderen Fenster geändert – die Liste ist neu gelesen. Bitte prüfen und noch einmal übergeben.'); renderDetail(); return; }
       msUeb = mtGewaehlt(p);
-      if (!msUeb || !msUeb.m || msUeb.m.schluessel !== mt.schluessel || msUeb.m.fest || !msUeb.m.datei || !abWordMt(d, msUeb.m)) return halt('Nicht übergeben: Der Stand der Mitteilung hat sich inzwischen geändert – bitte prüfen und noch einmal übergeben.');
+      if (msUeb && msUeb.m && msUeb.m.schluessel === mt.schluessel && !msUeb.m.fest && msUeb.m.datei && !abWordMt(d, msUeb.m))   // 1.63.1: nur noch ein Entwurf da
+        return halt(`Nicht übergeben: Für die ${mt.nr}. Mitteilung liegt nur noch ein Entwurf in „Mitteilungen“ – bitte die Word-Datei wählen.`);
+      if (!msUeb || !msUeb.m || msUeb.m.schluessel !== mt.schluessel || msUeb.m.fest || !msUeb.m.datei) return halt('Nicht übergeben: Der Stand der Mitteilung hat sich inzwischen geändert – bitte prüfen und noch einmal übergeben.');
       const weg = msUeb.listen.get(mt.schluessel).zeilen.filter(z => z.nr != null && z.fehlt && z.dateien.length).flatMap(z => z.dateien);
       if (weg.length) return halt(`Nicht übergeben: ${weg.map(x => '„' + x.split('/').pop() + '“').join(', ')} ${weg.length === 1 ? 'liegt' : 'liegen'} nicht mehr im Projektordner – in der Liste entfernen oder die Datei zurücklegen, dann übergeben.`);
       // Liste hat sich durch das frische Lesen geändert (neue Bilddoku in FotoKit, Bericht in BerichtKit gespeichert, Datei dazu): erst zeigen
@@ -2990,7 +2992,11 @@ function mtStand(p){
   const st = S.ab && p && S.ab.name === p.name ? S.ab : null;
   if (!st || !st.word || !st.r || !st.anl || S.sel !== p) return null;
   const d = otStand(), l = Mitteilungen.liste(d, st.word, st.r.aufgaben, { versandt: pjFakten(d).versandt });
-  const e = mtEingaben(p, st, d), listen = Mitteilungen.anlagenListen(l, e, window.BerichtAnlagen);
+  // 1.63.1 (G1, Review): liegt bei einer Nummer ein Entwurf, gehört die Anlagen-Liste zur Word-Datei, die übergeben würde (abWordMt –
+  // nie von selbst der Entwurf), nicht zur neuesten Datei. Zeile, Kacheln und Fakten rechnen weiter mit l (unverändert). Ohne Entwurf: l selbst.
+  const dAb = abEntwurf(p), lAnl = !l.mitteilungen.some(m => m.dateien.some(w => WordWahl.istNeben(w.name))) ? l
+    : { ...l, mitteilungen: l.mitteilungen.map(m => { const w = m.dateien.find(x => x.rel === abWordMt(dAb, m)); return w && w !== m.datei ? { ...m, datei: w } : m; }) };
+  const e = mtEingaben(p, st, d), listen = Mitteilungen.anlagenListen(lAnl, e, window.BerichtAnlagen);
   return { l, listen, m: l.mehrere ? Mitteilungen.vorwahl(l, mtGemerkt(p)) : null, e, st, lage: e.lage || null };
 }
 /** Gewählte Mitteilung, wenn die Zeile gezeigt wird (sonst null). */

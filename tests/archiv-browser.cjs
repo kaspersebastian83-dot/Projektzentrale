@@ -132,7 +132,10 @@ const PROJEKTE = [
     await page.selectOption('select[data-projekt="25.0104 Vorort Abc"][data-feld="brandgut"]', 'Elektro/Geräte');
     await page.locator('.meldung', { hasText: 'Gespeichert' }).waitFor();
     await page.selectOption('select[data-projekt="24.0105 Ohnedaten"][data-feld="nutzung"]', 'Wohnen');
-    await page.locator('.meldung', { hasText: 'Gespeichert' }).last().waitFor();
+    // 1.63.1: nicht auf die Meldung warten – „Gespeichert.“ vom ersten Speichern steht noch da (dasselbe Element), dann wurde manchmal
+    // gelesen, bevor das zweite Speichern fertig war (Test wackelte, auch auf 1.63.0). Stattdessen warten, bis die Datei es enthält.
+    await page.waitForFunction(async () => { try{ const a = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');
+      const t = JSON.parse(await (await (await a.getFileHandle('_Spektron-Archiv.json')).getFile()).text()); return ((t.projekte || {})['24.0105 Ohnedaten'] || {}).nutzung === 'Wohnen'; }catch(e){ return false; } }, null, { polling: 100, timeout: 10000 });
     const nachher = await page.evaluate(async () => { const a = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');
       return { pj: await (await (await (await a.getDirectoryHandle('25.0104 Vorort Abc')).getFileHandle('_Projekt.json')).getFile()).text(),
         tags: JSON.parse(await (await (await a.getFileHandle('_Spektron-Archiv.json')).getFile()).text()) }; });

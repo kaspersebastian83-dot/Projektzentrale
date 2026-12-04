@@ -53,7 +53,10 @@
     dateien.filter(w => MITTEILUNG.test(w.name))
       .sort((a, b) => (b.t || 0) - (a.t || 0) || b.name.localeCompare(a.name, 'de', { numeric: true }))
       .forEach(w => kandidaten.push([w, 'mitteilung']));
-    const neu = kandidaten.find(([w]) => !(o.uebergeben && o.uebergeben.has(key(w.name)))) || kandidaten[0];
+    // 1.63.1 (Review): ist alles Fertige schon beim Büro und liegt daneben ein Entwurf, nicht die übergebene Datei vorwählen (sonst ginge
+    // sie ein zweites Mal) – dann wählt jemand selbst. Ohne Entwurf wie bisher.
+    const neben = (liste || []).some(w => w && w.name && istNeben(w.name) && !istAnlage(w.name, o.protokoll));
+    const neu = kandidaten.find(([w]) => !(o.uebergeben && o.uebergeben.has(key(w.name)))) || (neben ? null : kandidaten[0]);
     return neu ? { rel: neu[0].rel, quelle: neu[1] } : { rel: '', quelle: '' };
   }
 
