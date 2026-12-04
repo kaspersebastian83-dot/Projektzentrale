@@ -65,3 +65,35 @@ console.log('Word-Vorwahl: Mitteilung vor neuerer Anlage, nur Anlagen → keine,
   assert.ok(W.istAnlage('26-0605_Brandgeruch_Brandgeruch_2026-11-01.docx'), 'Titel „Brandgeruch“ statt „Anlage“');
   console.log('OK word-wahl: Brandbericht vor neuerer Anlage Brandgeruch');
 }
+
+// 1.63.1 (Fehlersuche Dezember, G1): Entwurf, Vorlage, Vorbereitung im Namen → nie vorgewählt (auch nicht aus BerichtKit, auch nicht als
+// letzte Rettung), dieselben Wörter wie BüroKit (anschreiben.js `NEBEN`); ohne solche Dateien genau wie bisher.
+{
+  for (const n of ['2._Mitteilung_26.0620_ENTWURF.docx', '1. Mitteilung Entwurf.docx', '1._Mitteilung_Vorlage.docx', '1._Mitteilung_26.0620_vorbereitung.docx', 'Mitteilungen/1._Mitteilung_ENTWURF.DOCX'])
+    assert.ok(W.istNeben(n), 'Entwurf/Vorlage/Vorbereitung: ' + n);
+  for (const n of ['1._Mitteilung_26.0620.docx', '2. Mitteilung Stegerwaldstr.docx', 'Entw.docx', 'Mitteilungen.docx']) assert.ok(!W.istNeben(n), 'kein Entwurf: ' + n);
+  // die Lage aus dem Befund: 1. Mitteilung schon beim Büro, daneben der neuere Entwurf der 2.
+  const l = neuesteZuerst([datei('1._Mitteilung_26.0620.docx', '2026-12-01T10:00'), datei('2._Mitteilung_26.0620_ENTWURF.docx', '2026-12-03T10:00')]);
+  const ueb = new Set(['1._mitteilung_26.0620.docx']);
+  assert.deepEqual(W.vorwahl(l, { uebergeben: ueb }), { rel: 'Mitteilungen/1._Mitteilung_26.0620.docx', quelle: 'mitteilung' }, 'Befund G1: nicht der Entwurf');
+  assert.deepEqual(W.vorwahl(l), { rel: 'Mitteilungen/1._Mitteilung_26.0620.docx', quelle: 'mitteilung' }, 'fertige Mitteilung vor neuerem Entwurf');
+  assert.deepEqual(W.vorwahl(l, { berichte: [{ datei: '2._Mitteilung_26.0620_ENTWURF.docx', am: '2026-12-03T10:00:00Z' }] }).rel, 'Mitteilungen/1._Mitteilung_26.0620.docx', 'auch nicht über BerichtKit');
+  assert.deepEqual(W.vorwahl([datei('1._Mitteilung_26.0622_ENTWURF.docx', '2026-12-03T10:00'), datei('1._Mitteilung_Vorlage.docx', '2026-12-04T10:00')]), { rel: '', quelle: '' }, 'nur Entwürfe → keine Vorwahl');
+  // ohne Entwurf-Namen: Ergebnis wie 1.63.0 (dieselben Listen wie oben, gegen die Fassung aus der Git-Historie, falls da)
+  const alt = (() => { try{ const src = require('node:child_process').execFileSync('git', ['-C', require('node:path').join(__dirname, '..'), 'show', 'cfce523:word-wahl.js'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const m = { exports: {} }; new Function('module', 'globalThis', src)(m, {}); return m.exports; }catch(e){ return null; } })();
+  if (alt){
+    const faelle = [[liste, { berichte }], [liste, { berichte, uebergeben }], [liste, {}], [[datei('Gutachten B.docx', '2026-10-30T09:00')], {}],
+      [neuesteZuerst([datei('1._Mitteilung_26.0600.docx', '2026-10-30T10:00'), datei('26.0600_Anlage_Probenahme_2026-10-30.docx', '2026-10-30T12:00'), datei('Anhang Messung.docx', '2026-10-30T13:00')]), { protokoll: prot }]];
+    for (const [l2, o] of faelle) assert.deepEqual(W.vorwahl(l2, o), alt.vorwahl(l2, o), 'ohne Entwurf wie 1.63.0');
+  } else if (process.env.GIT_HISTORIE_PFLICHT) assert.fail('word-wahl.js aus 1.63.0 (cfce523) nicht in der Git-Historie');
+  // gleiche Wörter wie BüroKit (anschreiben.js), falls BüroKit daneben liegt (CI: Pflicht)
+  const fs = require('node:fs'), path = require('node:path'), neben = path.join(__dirname, '..', '..', 'buerokit', 'anschreiben.js');
+  if (fs.existsSync(neben)){
+    const m = /^const NEBEN = (\/.*\/[a-z]*);/m.exec(fs.readFileSync(neben, 'utf8'));
+    assert.ok(m, 'BüroKit anschreiben.js: NEBEN nicht gefunden');
+    assert.equal(String(W.NEBEN), m[1], 'NEBEN wie in BüroKit anschreiben.js');
+    console.log('OK word-wahl: NEBEN wörtlich wie BüroKit anschreiben.js');
+  } else if (process.env.BUEROKIT_PFLICHT) assert.fail('BüroKit liegt nicht daneben (../buerokit)');
+  console.log('OK word-wahl (1.63.1): Entwurf/Vorlage/Vorbereitung nie vorgewählt, ohne sie wie 1.63.0');
+}

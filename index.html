@@ -577,6 +577,7 @@ summary.stufe-kopf::-webkit-details-marker{display:none}
 <script src="mitteilungen.js"></script>
 <script src="word-luecken.js"></script>
 <script src="word-wahl.js"></script>
+<script src="word-kennzeilen.js"></script>
 <script src="uebung.js"></script>
 </head>
 <body class="ohne-archiv">
@@ -1082,9 +1083,10 @@ const ANLAGE = (() => {
    ===================================================================================================== */
 
 /* ---------- version ---------- */
-const APP_VERSION = '1.63.0';
-const APP_DATE = '2026-12-02';
+const APP_VERSION = '1.63.1';
+const APP_DATE = '2026-12-04';
 const CHANGELOG = [
+  ['1.63.1', '04.12.2026', 'Kein Entwurf geht mehr aus Versehen als fertiges Gutachten ans Büro. Bei „Gutachten ans Büro übergeben“ wird eine Word-Datei mit „Entwurf“, „Vorlage“ oder „Vorbereitung“ im Namen nie mehr von selbst ausgewählt (z. B. „2._Mitteilung_…_ENTWURF.docx“ aus BerichtKit) – auswählen kannst du sie weiter selbst. Vor dem Übergeben schaut die Projektzentrale außerdem oben in die Word-Datei: Steht dort „ENTWURF – nicht versenden“, fragt sie nach („… ist ein Entwurf … Trotzdem ans Büro übergeben?“) – „Abbrechen“ ist vorgewählt. Genauso bei „ÜBUNG – kein echtes Gutachten“, aber nur außerhalb der Übung; in der Übung bleibt alles wie bisher. Steht dort „Vorläufig – beruht auf einem vorläufigen Prüfbericht“, gibt es keine eigene Frage, nur den Satz „Hinweis: Der Bericht ist als „Vorläufig“ gekennzeichnet.“ in der Rückfrage und in der Meldung danach. Nichts wird gesperrt. Ein normaler Bericht wird genauso übergeben wie bisher.'],
   ['1.63.0', '02.12.2026', 'Übung: zweiter Ortstermin. Hat die Übungsrunde einen zweiten Ortstermin mit Datum, steht im roten Übungsband „Fotos für Termin 2 anlegen“. Der Knopf legt in „Fotos“ den Unterordner „fotos <Kürzel> <TT.MM>“ mit vier erfundenen Fotos der Freimessung an – FotoKit schlägt den Termin dann nach dem Datum im Ordnernamen vor. Er schreibt nur in die eigene Übungsrunde und nie über etwas, das schon da ist; gibt es den Ordner schon, verschwindet er. Bricht das Anlegen ab (z. B. Datei gesperrt), bleiben die schon geschriebenen Fotos; der Knopf erscheint wieder und ergänzt nur die fehlenden. Außerdem trägt die LabelKit-Vorlage neuer Runden das Probenahmedatum jetzt so, wie LabelKit selbst speichert (JJJJ-MM-TT) – dann gibt es mit zwei Terminen keine falsche gelbe Datumszeile. Laufende Runden und alles ohne Übung bleiben, wie sie sind.'],
   ['1.62.1', '02.12.2026', 'Bilddokumentation je Ortstermin mit Fotos im Unterordner (gemeinsamer Baustein mit BerichtKit 1.29.3): Die Projektzentrale schlug sie schon richtig vor – BerichtKit hielt sie aber für „veraltet“, deshalb fehlte sie im Bericht der 2. Mitteilung und in der Übergabe „aus BerichtKit“. Mit BerichtKit 1.29.3 ist sie dort dabei. In der Projektzentrale selbst ändert sich nichts.'],
   ['1.62.0', '02.12.2026', 'Übung: Jede neue Runde bekommt jetzt auch die Abrechnungs-Einstellungen von BelegKit aus dem Archivordner als Kopie (wie Mitarbeiterliste und Berichtseinstellungen) – so rechnet BelegKit in der Übung mit denselben Positionen wie im Büro. Änderungen daran in der Übung treffen nur die Kopie. Außerdem hat ein erfundener Probenehmer „MUSTER“ seine 5 Stunden am Ortstermin schon eingetragen, damit man in BelegKit sieht, wie mehrere Kollegen zusammen abgerechnet werden. Ohne Übung bleibt alles wie bisher.'],
@@ -2406,8 +2408,11 @@ const abWordSelbst = (st, d) => d.word === '' || (!!d.word && (st.word || []).so
 const abUebergebeneWorte = st => new Set(((st.r && st.r.aufgaben) || []).filter(a => a.word && !a.geloescht).map(a => abKey(String(a.word).split('/').pop())));
 function abWordVorwahl(st){ return WordWahl.vorwahl(st.word || [], { berichte: st.bk || [], protokoll: st.prot, uebergeben: abUebergebeneWorte(st) }); }
 function abWordWahl(st, d){ return abWordSelbst(st, d) ? d.word : abWordVorwahl(st).rel; }
-/** 1.54: Word-Datei bei mehreren Mitteilungen – eine Datei mit der Nummer der gewählten Mitteilung (selbst gewählt, sonst die neueste). */
-const abWordMt = (d, m) => m.dateien.some(w => w.rel === d.word) ? d.word : m.datei ? m.datei.rel : '';
+/** 1.54: Word-Datei bei mehreren Mitteilungen – eine Datei mit der Nummer der gewählten Mitteilung (selbst gewählt, sonst die neueste).
+    1.63.1 (G1): nie von selbst einen Entwurf („…_ENTWURF.docx“, Vorlage, Vorbereitung) – dann die neueste andere, sonst keine. */
+const abWordMt = (d, m) => m.dateien.some(w => w.rel === d.word) ? d.word : (m.dateien.find(w => !WordWahl.istNeben(w.name)) || { rel: '' }).rel;
+/** 1.63.1: Bei mehreren Mitteilungen liegt für die gewählte nur ein Entwurf (oder Vorlage) – bitte von Hand wählen. */
+const abWordMtOffen = (d, m) => !!m && m.dateien.length > 0 && !abWordMt(d, m);
 /** Nichts gewählt und nichts vorwählbar, obwohl Word-Dateien da sind: „Bitte die Mitteilung auswählen“. */
 const abWordOffen = (st, d) => !abWordSelbst(st, d) && (st.word || []).length > 0 && !abWordVorwahl(st).rel;
 const abDateiZeit = t => { if (!t) return ''; const x = new Date(t); return isNaN(x) ? '' : x.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ''); };
@@ -2530,12 +2535,12 @@ function bueroZeigen(p){
   if (d.offen !== null && form.open !== d.offen) form.open = d.offen;
   void offen;
   // Word-Dateien: neueste zuerst, mit Datum und Uhrzeit; vorgewählt nach word-wahl.js (nie eine Anlage), sonst „bitte wählen“
-  const sel = q('[data-ab-word]'), wahl = mt ? abWordMt(d, mt) : abWordWahl(st, d), wOffen = mt ? false : abWordOffen(st, d);
+  const sel = q('[data-ab-word]'), wahl = mt ? abWordMt(d, mt) : abWordWahl(st, d), wOffen = mt ? abWordMtOffen(d, mt) : abWordOffen(st, d);
   const opts = (mt ? mt.dateien : (st.word || [])).map(w => [w.rel, w.name + (abDateiZeit(w.t) ? ' · ' + abDateiZeit(w.t) : '') + (WordWahl.istAnlage(w.name, st.prot) ? ' · Anlage' : '')]);
   const key = JSON.stringify([opts, wOffen, mt ? mt.nr : 0]);
   if (sel.dataset.key !== key){
     // bei mehreren Mitteilungen nur die Word-Datei(en) der gewählten Mitteilung, ohne „keine Word-Datei“ (Entscheidung 3)
-    sel.innerHTML = (wOffen ? '<option value="?" disabled>– bitte die Mitteilung wählen –</option>' : '') + (mt ? (opts.length ? '' : '<option value="">– noch keine Word-Datei –</option>') : '<option value="">– keine Word-Datei –</option>')
+    sel.innerHTML = (wOffen ? `<option value="?" disabled>– bitte die ${mt ? 'Word-Datei' : 'Mitteilung'} wählen –</option>` : '') + (mt ? (opts.length ? '' : '<option value="">– noch keine Word-Datei –</option>') : '<option value="">– keine Word-Datei –</option>')
       + opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
     sel.dataset.key = key;
   }
@@ -2546,8 +2551,13 @@ function bueroZeigen(p){
   const lk = q('[data-ab-lektor]'), lkRel = !wOffen && /^mitteilungen\/[^/]+\.docx$/i.test(selWert || '') ? selWert : '';
   lk.hidden = !lkRel;
   if (lkRel){ const u = new URL(projektLink(LEKTORKIT_URL, p.name)); u.hash += '&datei=' + encodeURIComponent(lkRel); if (lk.href !== u.href) lk.href = u.href; }
-  const wh = q('[data-ab-word-hinweis]'), whText = mt ? '' : wOffen ? 'Bitte die Mitteilung auswählen – in „Mitteilungen“ ist keine Datei als Mitteilung erkennbar (Anlagen werden nie vorgewählt).'
+  // 1.63.1 (G1): ein Entwurf („…_ENTWURF.docx“, Vorlage, Vorbereitung) wird nie von selbst gewählt – dann sagt es die Zeile
+  const neben = (mt ? mt.dateien : (st.word || [])).filter(w => WordWahl.istNeben(w.name));
+  const whText = mt ? (wOffen ? `Bitte die Word-Datei der ${mt.nr}. Mitteilung auswählen – ${neben.length === 1 ? `„${neben[0].name}“ ist ein Entwurf und wird` : 'Entwürfe werden'} nicht von selbst gewählt.` : '')
+    : wOffen ? (neben.length ? 'Bitte die Mitteilung auswählen – in „Mitteilungen“ ist keine fertige Mitteilung erkennbar (Entwürfe und Anlagen werden nie vorgewählt).'
+      : 'Bitte die Mitteilung auswählen – in „Mitteilungen“ ist keine Datei als Mitteilung erkennbar (Anlagen werden nie vorgewählt).')
     : st.word && !st.word.length ? 'Noch keine Word-Datei in „Mitteilungen“.' : '';
+  const wh = q('[data-ab-word-hinweis]');
   if (wh.textContent !== whText){ wh.textContent = whText; wh.hidden = !whText; wh.classList.toggle('warn', wOffen); }
   // Schon ein Gutachten beim Büro: keine Rückfrage beim Klick, sondern hier sichtbar – das wird eine weitere Übergabe
   const wEl = q('[data-ab-weitere]'), offeneG = abOffeneGutachten(st.r);
@@ -2625,18 +2635,38 @@ function abVerteilerSperren(st, ro){
 }
 /** Vor dem Übergeben: Stehen in der gewählten Word-Datei noch Lücken (gelb markiert oder „[…]“)? Dann nachfragen.
     Ausgefüllte Stellen, deren gelbe Markierung stehen blieb, werden mit gemeldet – darum Nachfrage, keine Sperre.
-    Nicht lesbar (z. B. gerade in Word gespeichert, beschädigt): ebenfalls nachfragen. Alte .doc-Dateien lassen sich nicht prüfen. */
-async function abLueckenOk(st, word){
+    Nicht lesbar (z. B. gerade in Word gespeichert, beschädigt): ebenfalls nachfragen. Alte .doc-Dateien lassen sich nicht prüfen.
+    1.63.1 (Fehlersuche Dezember, G1): vorher die Kennzeilen von BerichtKit im Kopf (word-kennzeilen.js, dieselbe Regel wie BüroKit):
+    „ENTWURF – nicht versenden“ und – nur außerhalb der Übung – „ÜBUNG – kein echtes Gutachten“ → Rückfrage, „Abbrechen“ vorn;
+    „Vorläufig – …“ → nur ein Satz in der Rückfrage (und in der Meldung nach dem Übergeben). Keine Sperre. Die Datei wird einmal
+    gelesen. → { ok, vorlaeufig } */
+const AB_VORLAEUFIG = 'Hinweis: Der Bericht ist als „Vorläufig“ gekennzeichnet.';
+async function abWordOk(st, word){
   const w = word && /\.docx$/i.test(word) ? (st.word || []).find(x => x.rel === word) : null;
-  if (!w || !w.h) return true;
-  let befund = null, fehler = '';
-  try{ befund = await WordLuecken.pruefen(new Uint8Array(await (await w.h.getFile()).arrayBuffer())); }catch(e){ fehler = e.message || String(e); }
+  if (!w || !w.h) return { ok: true, vorlaeufig: false };
+  let befund = null, fehler = '', bytes = null, kz = null;
+  try{ bytes = new Uint8Array(await (await w.h.getFile()).arrayBuffer()); befund = await WordLuecken.pruefen(bytes); }catch(e){ fehler = e.message || String(e); }
+  if (bytes) kz = await WordKennzeilen.wordKennzeilen(new Blob([bytes]));   // nicht lesbar → null: keine Kennzeile, wie in BüroKit
+  const hat = k => !!kz && kz.includes(k), vorlaeufig = hat('vorlaeufig'), zusatz = vorlaeufig ? `<p>${esc(AB_VORLAEUFIG)}</p>` : '';
+  const entwurf = hat('entwurf'), uebung = hat('uebung') && !S.uebung;   // in der Übung gehört „ÜBUNG“ dazu – keine Rückfrage
+  if (entwurf || uebung){
+    const n = `„${esc(w.name)}“`, teile = [];
+    if (entwurf) teile.push(`${n} ist ein Entwurf (Kopfzeile „ENTWURF – nicht versenden“). BerichtKit hat ihn nur als Entwurf herausgegeben, weil noch etwas gesperrt war.`);
+    if (uebung) teile.push(entwurf ? 'Außerdem steht oben „ÜBUNG – kein echtes Gutachten“: Er stammt aus einem Übungsprojekt.'
+      : `${n} ist eine Übung (Kopfzeile „ÜBUNG – kein echtes Gutachten“). Sie stammt aus einem Übungsprojekt und ist kein echtes Gutachten.`);
+    const ja = await abbrechenDialog(entwurf ? 'Entwurf – nicht versenden' : 'Übung – kein echtes Gutachten',
+      teile.map(t => `<p>${t}</p>`).join('') + zusatz + '<p>Trotzdem ans Büro übergeben?</p>', 'Trotzdem übergeben');
+    if (!ja) return { ok: false, vorlaeufig };
+  }
+  return { ok: await abLueckenOk(w, befund, fehler, zusatz), vorlaeufig };
+}
+async function abLueckenOk(w, befund, fehler, zusatz){
   if (befund && !befund.luecken.length) return true;
-  if (!befund) return confirmDialog('Word-Datei nicht geprüft', `„${esc(w.name)}“ ließ sich nicht auf offene Lücken prüfen (${esc(fehler)}).<br>Trotzdem ans Büro übergeben?`, 'Trotzdem übergeben');
+  if (!befund) return confirmDialog('Word-Datei nicht geprüft', `„${esc(w.name)}“ ließ sich nicht auf offene Lücken prüfen (${esc(fehler)}).<br>Trotzdem ans Büro übergeben?` + zusatz, 'Trotzdem übergeben');
   const l = befund.luecken, n = l.length, zeigen = l.slice(0, 8);
   return confirmDialog('Noch Lücken im Gutachten', `<p>„${esc(w.name)}“ enthält noch ${n === 1 ? 'eine gelb markierte Lücke' : n + ' gelb markierte Lücken'}:</p>`
     + `<ul class="ab-luecken">${zeigen.map(x => `<li>${esc(x.text)}${x.anzahl > 1 ? ` <small>(${x.anzahl}×)</small>` : ''}</li>`).join('')}${n > zeigen.length ? `<li>… und ${n - zeigen.length} weitere</li>` : ''}</ul>`
-    + '<p>Schon ausgefüllt? Dann in Word nur noch die gelbe Markierung entfernen und speichern.<br>Trotzdem ans Büro übergeben?</p>', 'Trotzdem übergeben');
+    + '<p>Schon ausgefüllt? Dann in Word nur noch die gelbe Markierung entfernen und speichern.<br>Trotzdem ans Büro übergeben?</p>' + zusatz, 'Trotzdem übergeben');
 }
 async function abUebergeben(p){
   const st = abStand(p), d = abEntwurf(p);
@@ -2653,6 +2683,8 @@ async function abUebergeben(p){
   const ms = mtGewaehlt(p), mt = ms && ms.m;
   if (mt && mt.fest) return;
   if (mt && !mt.datei){ st.msg = `Für die ${mt.nr}. Mitteilung liegt noch keine Word-Datei in „Mitteilungen“ – bei mehreren Mitteilungen geht die Übergabe nur mit Word-Datei.`; st.msgErr = true; zeigen(); return; }
+  if (mt && abWordMtOffen(d, mt)){ st.msg = `Bitte die Word-Datei der ${mt.nr}. Mitteilung auswählen – ein Entwurf wird nicht von selbst gewählt.`; st.msgErr = true; zeigen();   // 1.63.1 (G1)
+    const sel = document.querySelector('#bueroPanel [data-ab-word]'); if (sel && !sel.disabled) sel.focus(); return; }
   if (!mt && abWordOffen(st, d)){ st.msg = 'Bitte die Mitteilung auswählen (oder „– keine Word-Datei –“, wenn ohne Word-Datei übergeben wird).'; st.msgErr = true; zeigen();
     const sel = document.querySelector('#bueroPanel [data-ab-word]'); if (sel && !sel.disabled) sel.focus(); return; }
   st.busy = true; st.msg = ''; st.msgErr = false; zeigen();
@@ -2698,7 +2730,7 @@ async function abUebergeben(p){
       st.anl = anlNeu; st.word = wNeu; st.fk = fkNeu; st.bk = bkNeu;
       if (kenn(frisch.data) !== kenn(S.pj && S.pj.data)){ S.pj = frisch; halt('Nicht übergeben: Die Mitteilungen wurden inzwischen in einem anderen Fenster geändert – die Liste ist neu gelesen. Bitte prüfen und noch einmal übergeben.'); renderDetail(); return; }
       msUeb = mtGewaehlt(p);
-      if (!msUeb || !msUeb.m || msUeb.m.schluessel !== mt.schluessel || msUeb.m.fest || !msUeb.m.datei) return halt('Nicht übergeben: Der Stand der Mitteilung hat sich inzwischen geändert – bitte prüfen und noch einmal übergeben.');
+      if (!msUeb || !msUeb.m || msUeb.m.schluessel !== mt.schluessel || msUeb.m.fest || !msUeb.m.datei || !abWordMt(d, msUeb.m)) return halt('Nicht übergeben: Der Stand der Mitteilung hat sich inzwischen geändert – bitte prüfen und noch einmal übergeben.');
       const weg = msUeb.listen.get(mt.schluessel).zeilen.filter(z => z.nr != null && z.fehlt && z.dateien.length).flatMap(z => z.dateien);
       if (weg.length) return halt(`Nicht übergeben: ${weg.map(x => '„' + x.split('/').pop() + '“').join(', ')} ${weg.length === 1 ? 'liegt' : 'liegen'} nicht mehr im Projektordner – in der Liste entfernen oder die Datei zurücklegen, dann übergeben.`);
       // Liste hat sich durch das frische Lesen geändert (neue Bilddoku in FotoKit, Bericht in BerichtKit gespeichert, Datei dazu): erst zeigen
@@ -2709,7 +2741,9 @@ async function abUebergeben(p){
     }
     const word = mt ? abWordMt(d, msUeb.m) : abWordWahl(st, d), bk = abBkAnlagen(st, word);
     // Lücken erst prüfen, wenn sonst alles passt (ohne Empfänger meldet aufgabeAnlegen das Nötige – keine Rückfrage vorher)
-    if (empfaenger.some(r => String(r.details || '').trim()) && !(await abLueckenOk(st, word))){ st.busy = false; zeigen(); return; }
+    // 1.63.1 (G1): dabei auch die Kennzeilen (Entwurf, Übung außerhalb der Übung: Rückfrage; Vorläufig: ein Satz)
+    let vorlaeufig = false;
+    if (empfaenger.some(r => String(r.details || '').trim())){ const pr = await abWordOk(st, word); if (!pr.ok){ st.busy = false; zeigen(); return; } vorlaeufig = pr.vorlaeufig; }
     // 1.54: Anlagen in Nummernfolge wie im Bericht (Entscheidung 7) – bei mehreren Mitteilungen ihre Liste, sonst die angehakten Zeilen
     const roh = angehakt ? angehakt.filter(r => r !== word) : (st.anl || []).filter(x => x.rel !== word && (d.anl[x.rel] === undefined ? abAnlVorschlag(x, bk) : d.anl[x.rel])).map(x => x.rel);
     const bkE = Mitteilungen.berichtEintrag({ datei: { name: String(word || '').split('/').pop() } }, st.bk);
@@ -2718,7 +2752,7 @@ async function abUebergeben(p){
     await BueroAufgaben.aufgabeAnlegen(p.handle, { art: 'gutachten', titel: 'Gutachten', von, word, faellig: d.faellig || '', hinweis: d.hinweis, empfaenger, anlagen });
     ok = true;
     AB_ENTWURF.delete(p.name);
-    st.msg = '✓ Ans Büro übergeben – erscheint jetzt in BüroKit'; st.msgErr = false;
+    st.msg = '✓ Ans Büro übergeben – erscheint jetzt in BüroKit' + (vorlaeufig ? '. ' + AB_VORLAEUFIG : ''); st.msgErr = false;
   }catch(e){ st.msg = 'Nicht übergeben: ' + (e.message || e); st.msgErr = true; }
   st.busy = false;
   if (!S.sel || S.sel.name !== p.name) return;
@@ -4559,13 +4593,25 @@ async function anlErstellen(p, o){
 }
 
 /* ---------- dialogs / banner ---------- */
-function showDialog(html){ teamZu(true); $('dialog').innerHTML = html; $('dlgBack').classList.add('show'); }
-function closeDialog(){ S.au = null; $('dlgBack').classList.remove('show'); $('dialog').innerHTML = ''; $('dialog').className = 'dialog'; }
+/** 1.63.1: offene Rückfrage aus abbrechenDialog gilt als abgebrochen, sobald der Dialog zu ist oder ersetzt wird (Esc, Klick daneben). */
+const dlgAbbruch = () => { const z = S.dlgZu; S.dlgZu = null; if (z) z(); };
+function showDialog(html){ dlgAbbruch(); teamZu(true); $('dialog').innerHTML = html; $('dlgBack').classList.add('show'); }
+function closeDialog(){ S.au = null; $('dlgBack').classList.remove('show'); $('dialog').innerHTML = ''; $('dialog').className = 'dialog'; dlgAbbruch(); }
 function confirmDialog(title, html, ok){
   return new Promise(res => {
     showDialog(`<h3>${esc(title)}</h3><div class="m">${html}</div><div class="btns"><button id="dNo">Abbrechen</button><button class="primary" id="dYes">${esc(ok)}</button></div>`);
     $('dNo').onclick = () => { closeDialog(); res(false); };
     $('dYes').onclick = () => { closeDialog(); res(true); };
+  });
+}
+/** 1.63.1 (G1): Rückfrage, bei der „Abbrechen“ die Vorgabe ist (hervorgehoben, mit Fokus); Esc oder Klick daneben = Abbrechen. */
+function abbrechenDialog(title, html, ok){
+  return new Promise(res => {
+    showDialog(`<h3>${esc(title)}</h3><div class="m">${html}</div><div class="btns"><button class="primary" id="dNo">Abbrechen</button><button id="dYes">${esc(ok)}</button></div>`);
+    S.dlgZu = () => res(false);
+    $('dNo').onclick = () => closeDialog();
+    $('dYes').onclick = () => { S.dlgZu = null; closeDialog(); res(true); };
+    $('dNo').focus();
   });
 }
 function banner(type, html){ const b = $('banner'); b.className = 'show ' + type; b.innerHTML = html; }
