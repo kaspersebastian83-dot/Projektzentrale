@@ -78,6 +78,14 @@ jobs:
           LABELKIT_PFLICHT: '1'
       - run: node tests/word-luecken.cjs
       - run: node tests/word-wahl.cjs
+        env:
+          BUEROKIT_PFLICHT: '1'
+          GIT_HISTORIE_PFLICHT: '1'
+      - name: Kennzeilen im Kopf der Word-Datei (1.63.1) – Block wörtlich wie BüroKit, echte BerichtKit-Dateien
+        run: node tests/kennzeilen.cjs
+        env:
+          BUEROKIT_PFLICHT: '1'
+          GIT_HISTORIE_PFLICHT: '1'
       - run: node tests/uebung.cjs
 
   browser-tests:
@@ -116,6 +124,10 @@ jobs:
       - name: Hand-over from BerichtKit, attachments, gap check before hand-over, stage 4
         if: matrix.browser == 'chromium'
         run: node tests/uebergabe-browser.cjs
+      - name: No draft reaches the office as final (1.63.1) – draft not pre-selected, question for ENTWURF / ÜBUNG outside practice, sentence for Vorläufig, normal report like 1.63.0
+        run: node tests/entwurf-browser.cjs ${{ matrix.browser }}
+        env:
+          GIT_HISTORIE_PFLICHT: '1'
       - name: Project list in groups, „Heute für dich“, „Jetzt dran“ and the „Mehr“ menu
         if: matrix.browser == 'chromium'
         run: node tests/heute-browser.cjs

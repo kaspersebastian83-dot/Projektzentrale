@@ -8,7 +8,9 @@
      4. sonst keine – dann muss jemand wählen
    Eine Anlage wird nie vorgewählt. Anlage ist jede Datei mit Zeile im `_Anlagen-Protokoll.txt` und jede, die nach dem
    Muster von PlanKit oder der Anlage PN 98 heißt. Innerhalb von 2–3 geht eine Datei vor, die noch keine Büroaufgabe
-   nennt – sonst stünde nach dem Versand der 1. Mitteilung wieder diese statt der neuen 2. Mitteilung da. */
+   nennt – sonst stünde nach dem Versand der 1. Mitteilung wieder diese statt der neuen 2. Mitteilung da.
+   1.63.1 (Fehlersuche Dezember, G1): Auch eine Datei mit „Entwurf“, „Vorlage“ oder „Vorbereitung“ im Namen wird nie vorgewählt
+   (BerichtKits „…_ENTWURF.docx“) – dieselben Wörter wie `NEBEN` in BüroKit (anschreiben.js, Test vergleicht). Von Hand wählen geht. */
 (function(root){
   'use strict';
   /** Gleich wie `Stufen.MITTEILUNG` (Test vergleicht beide). */
@@ -16,6 +18,8 @@
   /** Anlagen nach Dateiname: PlanKit `<Nr>_<Titel>_Probenahme_<Datum>.docx`, `<Nr>_Raumbuch_<Datum>.docx`,
       `<Nr>_Wandansichten_<Datum>.docx`; Projektzentrale `<Nr>_<Titel>_PN98[-Brandgeruch]_<Datum>.docx`, `…_Brandgeruch_…`. */
   const ANLAGE_NAME = [/_(?:Probenahme|Raumbuch|Wandansichten)_\d/i, /_(?:PN98|Brandgeruch)(?=[-_.])/i];
+  /** 1.63.1: nie vorwählen – Entwurf, Vorlage, Vorbereitung (wörtlich wie BüroKit anschreiben.js `NEBEN`). */
+  const NEBEN = /entwurf|vorlage|vorbereitung/i;
 
   const key = s => String(s || '').normalize('NFC').toLowerCase();
   const base = s => String(s || '').split(/[\\/]/).pop();
@@ -29,6 +33,8 @@
     }
     return s;
   }
+  /** Heißt die Datei nach einem Entwurf, einer Vorlage oder Vorbereitung? (1.63.1) */
+  const istNeben = name => NEBEN.test(base(name));
   /** Ist die Datei eine Anlage? `protokoll` = Set aus protokollDateien (darf fehlen). */
   function istAnlage(name, protokoll){
     const n = base(name);
@@ -39,7 +45,7 @@
       o.uebergeben = Set der Dateinamen, die schon eine Büroaufgabe nennt (kleingeschrieben, ohne Ordner).
       → { rel, quelle: 'berichtkit' | 'mitteilung' | '' } */
   function vorwahl(liste, o = {}){
-    const dateien = (liste || []).filter(w => w && w.name && !istAnlage(w.name, o.protokoll));
+    const dateien = (liste || []).filter(w => w && w.name && !istAnlage(w.name, o.protokoll) && !istNeben(w.name));
     const kandidaten = [];
     const bk = (o.berichte || []).filter(b => b && typeof b.datei === 'string')
       .slice().sort((a, b) => String(b.am || '').localeCompare(String(a.am || '')));
@@ -47,11 +53,14 @@
     dateien.filter(w => MITTEILUNG.test(w.name))
       .sort((a, b) => (b.t || 0) - (a.t || 0) || b.name.localeCompare(a.name, 'de', { numeric: true }))
       .forEach(w => kandidaten.push([w, 'mitteilung']));
-    const neu = kandidaten.find(([w]) => !(o.uebergeben && o.uebergeben.has(key(w.name)))) || kandidaten[0];
+    // 1.63.1 (Review): ist alles Fertige schon beim Büro und liegt daneben ein Entwurf, nicht die übergebene Datei vorwählen (sonst ginge
+    // sie ein zweites Mal) – dann wählt jemand selbst. Ohne Entwurf wie bisher.
+    const neben = (liste || []).some(w => w && w.name && istNeben(w.name) && !istAnlage(w.name, o.protokoll));
+    const neu = kandidaten.find(([w]) => !(o.uebergeben && o.uebergeben.has(key(w.name)))) || (neben ? null : kandidaten[0]);
     return neu ? { rel: neu[0].rel, quelle: neu[1] } : { rel: '', quelle: '' };
   }
 
-  const api = Object.freeze({ vorwahl, istAnlage, protokollDateien, MITTEILUNG, key });
+  const api = Object.freeze({ vorwahl, istAnlage, istNeben, protokollDateien, MITTEILUNG, NEBEN, key });
   root.WordWahl = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
