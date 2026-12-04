@@ -1,6 +1,9 @@
 // Mitteilungen als Ebene (mitteilungen.js) – reine Rechnung, erfundene Daten (Testprojekt „26.0999 Teststadt Ka“ aus Befund F7).
 process.env.TZ = process.env.TZ || 'Europe/Berlin';
 const assert = require('node:assert/strict');
+// 1.63.2: einzige gewollte Abweichung gegenüber den gespeicherten Ergebnissen älterer Fassungen – der Zustand „Entwurf“ heißt jetzt
+// „noch nicht übergeben“ (Entscheidung Basti 04.12.2026). Für den Vergleich zurückübersetzt, sonst byte-gleich.
+const wie163 = t => t.replace(/ · noch nicht übergeben"/g, ' · Entwurf"');
 const path = require('node:path');
 const M = require('../mitteilungen.js');
 const S = require('../stufen.js');
@@ -33,7 +36,7 @@ const e = pjX => ({ pj: pjX, fotos, plaene, labor, vorhanden, fk, bk: [], ordner
 let l = M.liste({}, word, [a1]);
 assert.equal(l.mehrere, true); assert.equal(l.bestand, true, 'zwei Dateinamen, kein Eintrag');
 assert.deepEqual(l.mitteilungen.map(m => [m.nr, m.zustand, m.versandtAm, m.schluessel, m.id]), [[1, 'versandt', '2026-08-15', 'nr1', ''], [2, 'entwurf', '', 'nr2', '']]);
-assert.equal(M.zustandText(l.mitteilungen[0]), 'versandt 15.08.'); assert.equal(M.zustandText(l.mitteilungen[1]), 'Entwurf');
+assert.equal(M.zustandText(l.mitteilungen[0]), 'versandt 15.08.'); assert.equal(M.zustandText(l.mitteilungen[1]), 'noch nicht übergeben');
 // beim Büro; zurückgezogen zählt nicht (aber „je übergeben“); ohne Word-Datei und umbenannt: keiner Mitteilung zuzuordnen
 l = M.liste({}, word, [{ ...a1, erledigt: false, erledigtAm: '' }]);
 assert.equal(l.mitteilungen[0].zustand, 'buero');
@@ -134,7 +137,7 @@ assert.deepEqual(L.get('m2').zeilen[0].auch, []);
 }
 // Kacheltexte je Mitteilung
 assert.deepEqual(M.kachelTexte(l.mitteilungen[1], L.get('m2'), zwei), { fotos: { text: 'Bilddoku für 20.08. da', luecke: false }, labor: { text: '2 Prüfberichte in der Liste', luecke: false },
-  plan: { text: 'Probenplan in der Liste', luecke: false }, bericht: { text: '2. Mitteilung · Entwurf', luecke: false } });
+  plan: { text: 'Probenplan in der Liste', luecke: false }, bericht: { text: '2. Mitteilung · noch nicht übergeben', luecke: false } });
 assert.equal(M.kachelTexte(l.mitteilungen[0], L.get('m1'), zwei).bericht.text, '1. Mitteilung · versandt 15.08.');
 // Bilddoku fehlt für den Termin → gelb in Liste und Kachel; ohne FotoKit-Vermerk: Datum im Namen
 let L2 = M.anlagenListen(l, { ...e(zwei), fk: { bilddokus: { t1: fk.bilddokus.t1 } }, fotos: [fotos[0]] }, A);
@@ -401,7 +404,8 @@ console.log('OK mitteilungen: Kacheltext je Mitteilung ändert nur Text und gelb
 
   // Ohne die neuen Eingaben byte-gleich wie 1.54.0 (gespeichertes Ergebnis von a3e766d)
   const vorher = fs.readFileSync(path.join(__dirname, 'fixtures', 'mitteilungen-1.54.0.json'), 'utf8');
-  assert.equal(JSON.stringify(require('./fixtures/mitteilungen-faelle.cjs')(M, A)) + '\n', vorher, 'ohne lage und viertes Argument wie 1.54.0');
+  // 1.63.2: einzige gewollte Abweichung – der Zustand „Entwurf“ heißt jetzt „noch nicht übergeben“ (Entscheidung Basti 04.12.2026)
+  assert.equal(wie163(JSON.stringify(require('./fixtures/mitteilungen-faelle.cjs')(M, A))) + '\n', vorher, 'ohne lage und viertes Argument wie 1.54.0');
   // ein Auftrag (E): Lage null → genau dasselbe wie ohne Lage
   d = mit([], []); l = M.liste(d, w19, []);
   assert.equal(JSON.stringify([...M.anlagenListen(l, E2(d, lab(A1), M.auftragsLage(LK1, erg('E'))), A)]), JSON.stringify([...M.anlagenListen(l, E2(d, lab(A1), undefined), A)]));
@@ -534,7 +538,7 @@ console.log('OK mitteilungen: Kacheltext je Mitteilung ändert nur Text und gelb
 
   // Ein Projekt ohne Termin-PDFs: Anlagen-Listen, Kacheln, Angebot genau wie 1.55.0 (gespeichertes Ergebnis von fa8dfe8)
   const vorher = fs.readFileSync(path.join(__dirname, 'fixtures', 'mitteilungen-1.55.0.json'), 'utf8');
-  assert.equal(JSON.stringify(require('./fixtures/mitteilungen-faelle-1.55.cjs')(M, A, LA)) + '\n', vorher, 'ohne Termin-PDFs wie 1.55.0');
+  assert.equal(wie163(JSON.stringify(require('./fixtures/mitteilungen-faelle-1.55.cjs')(M, A, LA))) + '\n', vorher, 'ohne Termin-PDFs wie 1.55.0');
   console.log('OK mitteilungen 1.56: Angebot mit Termin-Plan; ohne Termin-PDFs byte-gleich mit 1.55.0 (42 Fälle)');
 }
 void path;
@@ -545,9 +549,9 @@ void path;
   const LA = require('../laborauftraege.js');
   const fix = n => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', n), 'utf8'));
   // anlagenListen ruft die herausgelösten Funktionen: alle gespeicherten Ergebnisse unverändert (1.54.0, 1.55.0, 1.56.0)
-  assert.equal(JSON.stringify(require('./fixtures/mitteilungen-faelle.cjs')(M, A)) + '\n', fs.readFileSync(path.join(__dirname, 'fixtures', 'mitteilungen-1.54.0.json'), 'utf8'), 'wie 1.54.0');
-  assert.equal(JSON.stringify(require('./fixtures/mitteilungen-faelle-1.55.cjs')(M, A, LA)) + '\n', fs.readFileSync(path.join(__dirname, 'fixtures', 'mitteilungen-1.55.0.json'), 'utf8'), 'wie 1.55.0');
-  assert.equal(JSON.stringify(require('./fixtures/mitteilungen-faelle-1.56.cjs')(M, A, LA)) + '\n', fs.readFileSync(path.join(__dirname, 'fixtures', 'mitteilungen-1.56.0.json'), 'utf8'), 'wie 1.56.0');
+  assert.equal(wie163(JSON.stringify(require('./fixtures/mitteilungen-faelle.cjs')(M, A))) + '\n', fs.readFileSync(path.join(__dirname, 'fixtures', 'mitteilungen-1.54.0.json'), 'utf8'), 'wie 1.54.0');
+  assert.equal(wie163(JSON.stringify(require('./fixtures/mitteilungen-faelle-1.55.cjs')(M, A, LA))) + '\n', fs.readFileSync(path.join(__dirname, 'fixtures', 'mitteilungen-1.55.0.json'), 'utf8'), 'wie 1.55.0');
+  assert.equal(wie163(JSON.stringify(require('./fixtures/mitteilungen-faelle-1.56.cjs')(M, A, LA))) + '\n', fs.readFileSync(path.join(__dirname, 'fixtures', 'mitteilungen-1.56.0.json'), 'utf8'), 'wie 1.56.0');
   console.log('OK mitteilungen 1.57: anlagenListen über die neuen Funktionen byte-gleich mit 1.54.0, 1.55.0 und 1.56.0 (alle gespeicherten Fälle)');
 
   const P2 = { ...pj, ortsterminBezeichnung: 'Erstbegehung' };

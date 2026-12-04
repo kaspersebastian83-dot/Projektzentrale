@@ -199,11 +199,11 @@ let schritt = 'Start';
   const vorher = await leseText(page, KA);
   await oeffne(page, KA);
   await page.locator('#mtZeile:not([hidden]) .mt-tab').first().waitFor();
-  assert.deepEqual(await reiter(page), [['1. Mitteilung ✓ versandt 15.08.', false], ['2. Mitteilung Entwurf', true]], 'Vorwahl: neueste nicht versandte');
+  assert.deepEqual(await reiter(page), [['1. Mitteilung ✓ versandt 15.08.', false], ['2. Mitteilung noch nicht übergeben', true]], 'Vorwahl: neueste nicht versandte');
   assert.match(await page.locator('#mtZeile .mt-bezug').innerText(), /^Bezug der 2\. Mitteilung: nicht zugeordnet · zuordnen …$/);
   const kStand = await kacheln(page);
   assert.deepEqual(kStand.filter(k => ['fotos', 'labor', 'plan', 'bericht'].includes(k[0])).map(k => [k[0], k[2], k[3]]),
-    [['fotos', false, 'Bilddoku in der Liste'], ['labor', false, '2 Prüfberichte in der Liste'], ['plan', false, 'Probenplan in der Liste'], ['bericht', false, '2. Mitteilung · Entwurf']]);
+    [['fotos', false, 'Bilddoku in der Liste'], ['labor', false, '2 Prüfberichte in der Liste'], ['plan', false, 'Probenplan in der Liste'], ['bericht', false, '2. Mitteilung · noch nicht übergeben']]);
   // „Jetzt dran“: Labor ist Projektfakt (drei Prüfberichte, nicht übernommen – wie im Befund F7); die Büro-Stufe spricht von der 2.
   assert.equal(await page.locator('#jetzt b').textContent(), 'Laborergebnisse prüfen');
   assert.equal(await page.locator('[data-stufe=buero] [data-stext]').textContent(), 'Noch nicht übergeben', 'Büro-Stufe der 2. Mitteilung (heute: „Versandt 15.08.“ von der 1.)');
@@ -230,7 +230,7 @@ let schritt = 'Start';
   await page.locator('#mtZeile:not([hidden]) .mt-tab').first().waitFor();
   assert.deepEqual((await reiter(page)).map(r => r[1]), [true, false]);
   await page.locator('#mtZeile [data-mt="nr2"]').click();
-  await warte(page, async () => (await ktext(page, 'bericht')) === '2. Mitteilung · Entwurf', 'zurück zur 2.');
+  await warte(page, async () => (await ktext(page, 'bericht')) === '2. Mitteilung · noch nicht übergeben', 'zurück zur 2.');
   assert.equal(await leseText(page, KA), vorher, 'Öffnen und Wählen schreiben nichts');
   console.log('OK 1 Bestand: Zeile aus den Dateinamen, Vorwahl, Kacheltexte je Mitteilung (✓ bleibt), Anlagen-Liste ohne die feste Liste der 1., versandte nur ansehen, Wahl gemerkt, nichts geschrieben');
 
@@ -275,7 +275,7 @@ let schritt = 'Start';
   await warte(page, async () => (await ktext(page, 'bericht')) === '1. Mitteilung · versandt 15.08.', 'Sprung mit mitteilung=m1');
   assert.equal((await sprung(page, '#goFotos')).get('mitteilung'), 'm1');
   await page.locator('#mtZeile [data-mt="m2"]').click();
-  await warte(page, async () => (await ktext(page, 'bericht')) === '2. Mitteilung · Entwurf', 'wieder die 2.');
+  await warte(page, async () => (await ktext(page, 'bericht')) === '2. Mitteilung · noch nicht übergeben', 'wieder die 2.');
   console.log('OK 3 von Hand dazu/weg gespeichert (auch in der 1.), Link &mitteilung=m2 in die Apps, Sprung mit mitteilung=m1');
 
   // ---------- 4. Übergabe der 2. Mitteilung ----------
@@ -470,7 +470,7 @@ let schritt = 'Start';
   await page.evaluate(async ([n, docx]) => { const p = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner')).getDirectoryHandle(n);
     const w = await (await (await p.getDirectoryHandle('Mitteilungen')).getFileHandle('2._Mitteilung_26.0995.docx', { create: true })).createWritable(); await w.write(Uint8Array.from(atob(docx), c => c.charCodeAt(0))); await w.close(); }, [FEHL, docx]);
   await oeffne(page, KA); await oeffne(page, FEHL);
-  await warte(page, async () => (await ktext(page, 'bericht')) === '2. Mitteilung · Entwurf', 'FEHL: 2. Mitteilung mit Word-Datei');
+  await warte(page, async () => (await ktext(page, 'bericht')) === '2. Mitteilung · noch nicht übergeben', 'FEHL: 2. Mitteilung mit Word-Datei');
   assert.ok(!(await liste(page)).some(r => r[2] === 'AR-001.pdf'), 'AR-001 steckt in der übergebenen 1. Mitteilung');
   await page.evaluate(async n => { const v = await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner')).getDirectoryHandle(n)).getDirectoryHandle('_Buero')).getDirectoryHandle('vermerke');
     const id = 'aufgabe-26-0995-1-zurueck', w = await (await v.getFileHandle(id + '.json', { create: true })).createWritable();
@@ -487,7 +487,7 @@ let schritt = 'Start';
   // ---------- 7. Schreiben künstlich angehalten ----------
   schritt = '7 Schreiben angehalten';
   await oeffne(page, LANG);
-  await warte(page, async () => (await ktext(page, 'bericht')) === '2. Mitteilung · Entwurf', 'LANG: 2. gewählt');
+  await warte(page, async () => (await ktext(page, 'bericht')) === '2. Mitteilung · noch nicht übergeben', 'LANG: 2. gewählt');
   await page.evaluate(() => {
     window.__halt = false; window.__wartend = 0; window.__frei = [];
     const cw = FileSystemFileHandle.prototype.createWritable;

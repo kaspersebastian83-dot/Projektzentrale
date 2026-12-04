@@ -30,6 +30,7 @@
    *   berichte: Anzahl Prüfberichte, ergebnisse: null | { vollstaendig, veraltet, offen, fehler }, pruefbericht: Datum,
    *   plan: Probenplan vorhanden, berichtsart: 'asbest' | 'brand' | '' – welcher Bericht dran ist (gemerkt in BerichtKit, sonst nach den
    *     LabelKit-Proben; '' = unbekannt, BerichtKit entscheidet selbst), mitteilung: { datei, datum } neueste „n. Mitteilung ….docx“ in „Mitteilungen“ (neuesteMitteilung) | null,
+   *     entwurf (1.63.2): { datei, datum } neuester Entwurf („…_ENTWURF.docx“, Vorlage, Vorbereitung), wenn er neuer ist als jede fertige Mitteilung (neuesterEntwurf) | null,
    *   buero: { offen, frage, erledigt, rechnungOffen, rechnungSpaeter: Datum der neuesten Vormerkung „später“ (1.59), rechnungSpaeterVon,
    *     rechnung: Datum, rechnungVon, woerter: übergebene Word-Dateien, zuletzt: Datum der
    *     letzten Übergabe } | null (unbekannt), uebergabe: Datum, versand: Datum,
@@ -68,7 +69,14 @@
     const uebergeben = !!(f.uebergabe || f.versand || b.offen || b.frage || b.erledigt);
     const mt = f.mitteilung && ISO.test(f.mitteilung.datum || '') ? f.mitteilung : null;
     const mtOffen = !!mt && !b.unklar && !mitteilungUebergeben(mt, f);
+    // 1.63.2 (Entscheidung Basti 04.12.2026): Liegt als Neuestes nur ein Entwurf da (BerichtKit „Entwurf herunterladen“), ist der Bericht
+    // noch zu schreiben – nicht zu übergeben. Er zählt nicht, wenn er schon übergeben ist („Trotzdem übergeben“) oder vor einer Übergabe/
+    // einem Versand liegt (wie mitteilungUebergeben), und nicht, wenn eine Datei mit seiner Nummer schon beim Büro ist – dann gibt BerichtKit
+    // ohnehin nur einen Entwurf heraus („Zurückholen“ in der Projektzentrale), „fertig machen“ führte im Kreis (Review).
+    const ew = f.entwurf && ISO.test(f.entwurf.datum || '') ? f.entwurf : null, nrVon = d => (/^\d+/.exec(name(d)) || [''])[0];
+    const ewOffen = !!ew && !mtOffen && !b.unklar && !mitteilungUebergeben(ew, f) && !(b.woerter || []).some(w => nrVon(w) === nrVon(ew.datei));
     s.gutachten = mtOffen ? { zustand: 'offen', text: `Mitteilung vom ${de(mt.datum)} erstellt – ans Büro übergeben`, aktion: 'uebergeben' }
+      : ewOffen ? { zustand: 'offen', text: 'Nur ein Entwurf gespeichert – in BerichtKit fertig machen', aktion: 'berichtkit', knopf: 'BerichtKit öffnen', entwurf: true }
       : uebergeben ? { zustand: 'fertig', text: `Gutachten übergeben${f.uebergabe ? ` ${de(f.uebergabe)}` : ''}` }
       : f.plan ? { zustand: 'offen', text: `Probenplan angelegt · ${BERICHT[f.berichtsart] || 'Gutachten'} schreiben, Anlage erstellen`, aktion: BERICHT_AKTION[f.berichtsart] || 'berichtkit' }
       : { zustand: 'offen', text: 'Noch kein Probenplan', aktion: 'plan' };
@@ -105,7 +113,7 @@
       const k = reiheAlle[i];
       // Labor mit Prüfberichten (z. B. Zwischenstand übernommen) wurde nicht übersprungen, nur nicht abgeschlossen: eigenen Stand behalten
       const mitBerichten = k === 'labor' && !!(f.berichte || er);
-      if (k === 'gutachten' && mtOffen) continue;   // neue Mitteilung liegt vor: das Übergeben ist nicht übersprungen
+      if (k === 'gutachten' && (mtOffen || ewOffen)) continue;   // neue Mitteilung (oder nur ein Entwurf) liegt vor: nicht übersprungen
       if (s[k].zustand === 'offen' || s[k].zustand === 'wartet') s[k] = { zustand: 'uebersprungen', text: mitBerichten ? `${s[k].text} – nicht abgeschlossen` : UEBERSPRUNGEN[k] };
     }
     // Aktuelle Stufe: die erste nicht fertige ab Stufe 2. Was Labor/Büro gerade tun, wartet; danach ist alles „später“.
@@ -144,7 +152,7 @@
       // ausdrücklich gewählt (und gemerkt) wird nur über „Jetzt dran“ oder „Mehr zum Projekt …“ › „… öffnen“
       { key: 'bericht', name: BERICHT[art] || 'Bericht', app: 'BerichtKit', aktion: 'berichtkit',
         fertig: typeof f.berichtDa === 'boolean' ? f.berichtDa : !!mt,
-        text: mt || s.gutachten.zustand === 'fertig' ? s.gutachten.text : `${BERICHT[art] || 'Bericht'} noch nicht gespeichert` },
+        text: mt || s.gutachten.zustand === 'fertig' || s.gutachten.entwurf ? s.gutachten.text : `${BERICHT[art] || 'Bericht'} noch nicht gespeichert` },
       { key: 'abrechnung', name: 'Abrechnung', app: 'BelegKit', aktion: 'beleg', fertig: !!f.abrechnung, text: s.abrechnung.text, stufe: s.abrechnung.zustand },
     ];
     const j = r.jetzt || {}, zu = KACHEL_ZU[j.aktion] || '';
@@ -169,12 +177,18 @@
   }
   /** Word-Datei einer Mitteilung: „1. Mitteilung ….docx“, „2._Mitteilung_26.0512.docx“, „1__Mitteilung.docx“ (wie die Spektron-Leiste). */
   const MITTEILUNG = /^\d+[._\s]*Mitteilung(?![a-zäöüß]).*\.docx$/i;
-  /** Neueste Mitteilung aus [{ name, t }] (t = Änderungszeit in ms) → { datei, datum } oder null. */
-  function neuesteMitteilung(liste){
-    const m = (liste || []).filter(x => x && MITTEILUNG.test(x.name) && Number.isFinite(x.t) && x.t > 0).sort((a, b) => b.t - a.t || b.name.localeCompare(a.name, 'de', { numeric: true }))[0];
-    if (!m) return null;
-    const d = new Date(m.t), pad = n => String(n).padStart(2, '0');
-    return { datei: m.name, datum: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` };
+  /** 1.63.2: Entwurf, Vorlage, Vorbereitung im Namen – wörtlich wie WordWahl.NEBEN und BüroKit anschreiben.js (Test vergleicht). */
+  const NEBEN = /entwurf|vorlage|vorbereitung/i;
+  const mitteilungen = (liste, entwuerfe) => (liste || []).filter(x => x && MITTEILUNG.test(x.name) && Number.isFinite(x.t) && x.t > 0 && NEBEN.test(name(x.name)) === entwuerfe)
+    .sort((a, b) => b.t - a.t || b.name.localeCompare(a.name, 'de', { numeric: true }));
+  const alsFakt = m => { if (!m) return null; const d = new Date(m.t), pad = n => String(n).padStart(2, '0');
+    return { datei: m.name, datum: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }; };
+  /** Neueste Mitteilung aus [{ name, t }] (t = Änderungszeit in ms) → { datei, datum } oder null. Ab 1.63.2 nie ein Entwurf. */
+  function neuesteMitteilung(liste){ return alsFakt(mitteilungen(liste, false)[0]); }
+  /** 1.63.2: Neuester Entwurf, wenn er neuer ist als jede fertige Mitteilung (sonst null) → { datei, datum } | null */
+  function neuesterEntwurf(liste){
+    const e = mitteilungen(liste, true)[0], m = mitteilungen(liste, false)[0];
+    return e && (!m || e.t > m.t) ? alsFakt(e) : null;
   }
 
   /** Welcher Bericht passt zu den LabelKit-Proben (neueste `*_Daten.json`)? Hervorgehoben wird nur ein Knopf, beide bleiben da.
@@ -220,7 +234,7 @@
     if (s.projekt.aktion === 'az' && s.projekt.zustand === 'dran' && !begonnen) return { titel: 'Projekt anlegen', text: 'Arbeitszettel einlesen – Objekt, Auftraggeber und Termine stehen dann in allen Apps.', aktion: 'az', knopf: AKTIONEN.az };
     if (!aktuell) return { titel: 'Alles erledigt', text: 'Versandt und abgerechnet.', aktion: null, knopf: '' };
     const st = s[aktuell];
-    if (st.zustand === 'dran') return { titel: (st.aktion === 'uebergeben' ? TITEL.buero : TITEL[aktuell]) || st.text, text: st.text, aktion: st.aktion, knopf: AKTIONEN[st.aktion] || '' };
+    if (st.zustand === 'dran') return { titel: (st.aktion === 'uebergeben' ? TITEL.buero : TITEL[aktuell]) || st.text, text: st.text, aktion: st.aktion, knopf: st.knopf || AKTIONEN[st.aktion] || '' };
     // Labor oder Büro sind dran: was sich inzwischen tun lässt
     if (aktuell === 'labor'){
       if (!f.plan) return { titel: 'Labor läuft', text: `${st.text}. Inzwischen: Probenplan zeichnen.`, aktion: 'plan', knopf: AKTIONEN.plan, wartet: true };
@@ -254,10 +268,11 @@
     if (aktuell === 'abrechnung') return st.zustand === 'wartet' ? 'Versandt · Rechnung beim Büro' : 'Versandt · Abrechnung offen';
     if (aktuell === 'ortstermin') return 'Proben erfassen';
     if (aktuell === 'gutachten' && st.aktion === 'uebergeben') return 'Mitteilung ans Büro übergeben';
+    if (aktuell === 'gutachten' && st.entwurf) return 'Nur Entwurf – fertig machen';   // 1.63.2
     return name + (aktuell === 'gutachten' ? ' schreiben' : '');
   }
 
-  const api = Object.freeze({ berechnen, kacheln, neuesteMitteilung, berichtsart, artGemerkt, MITTEILUNG, STUFEN, AKTIONEN });
+  const api = Object.freeze({ berechnen, kacheln, neuesteMitteilung, neuesterEntwurf, berichtsart, artGemerkt, MITTEILUNG, NEBEN, STUFEN, AKTIONEN });
   root.Stufen = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

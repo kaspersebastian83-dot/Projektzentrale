@@ -1083,9 +1083,10 @@ const ANLAGE = (() => {
    ===================================================================================================== */
 
 /* ---------- version ---------- */
-const APP_VERSION = '1.63.1';
+const APP_VERSION = '1.63.2';
 const APP_DATE = '2026-12-04';
 const CHANGELOG = [
+  ['1.63.2', '04.12.2026', 'Liegt in „Mitteilungen“ als Neuestes nur ein Entwurf (z. B. „…_ENTWURF.docx“ aus BerichtKit), zählt er nicht mehr als fertiges Gutachten: Die Kachel „Bericht“ sagt „Nur ein Entwurf gespeichert – in BerichtKit fertig machen“ (ohne Haken, solange es noch keine fertige Mitteilung gibt), „Jetzt dran“ führt mit „BerichtKit öffnen“ dorthin statt zum Übergeben. Liegt der Entwurf zu einer Mitteilung, die schon beim Büro ist, zählt er nicht – dort zeigt die Projektzentrale wie bisher den Stand beim Büro. In der Zeile der Mitteilungen heißt der Zustand „Entwurf“ jetzt „noch nicht übergeben“ – so wird er nicht mit BerichtKits „ENTWURF“ verwechselt; liegen für eine Mitteilung nur Entwürfe da, steht dort „nur Entwurf (nicht versenden)“. Außerdem: Die Rückfragen der Projektzentrale (z. B. „Noch Lücken im Gutachten“) lassen sich jetzt auch mit Esc oder einem Klick neben den Dialog abbrechen – bisher blieb dann der Knopf „Ans Büro übergeben“ grau, bis man das Projekt wechselte.'],
   ['1.63.1', '04.12.2026', 'Kein Entwurf geht mehr aus Versehen als fertiges Gutachten ans Büro. Bei „Gutachten ans Büro übergeben“ wird eine Word-Datei mit „Entwurf“, „Vorlage“ oder „Vorbereitung“ im Namen nie mehr von selbst ausgewählt (z. B. „2._Mitteilung_…_ENTWURF.docx“ aus BerichtKit) – auswählen kannst du sie weiter selbst. Vor dem Übergeben schaut die Projektzentrale außerdem oben in die Word-Datei: Steht dort „ENTWURF – nicht versenden“, fragt sie nach („… ist ein Entwurf … Trotzdem ans Büro übergeben?“) – „Abbrechen“ ist vorgewählt. Genauso bei „ÜBUNG – kein echtes Gutachten“, aber nur außerhalb der Übung; in der Übung bleibt alles wie bisher. Steht dort „Vorläufig – beruht auf einem vorläufigen Prüfbericht“, gibt es keine eigene Frage, nur den Satz „Hinweis: Der Bericht ist als „Vorläufig“ gekennzeichnet.“ in der Rückfrage und in der Meldung danach. Nichts wird gesperrt. Ein normaler Bericht wird genauso übergeben wie bisher.'],
   ['1.63.0', '02.12.2026', 'Übung: zweiter Ortstermin. Hat die Übungsrunde einen zweiten Ortstermin mit Datum, steht im roten Übungsband „Fotos für Termin 2 anlegen“. Der Knopf legt in „Fotos“ den Unterordner „fotos <Kürzel> <TT.MM>“ mit vier erfundenen Fotos der Freimessung an – FotoKit schlägt den Termin dann nach dem Datum im Ordnernamen vor. Er schreibt nur in die eigene Übungsrunde und nie über etwas, das schon da ist; gibt es den Ordner schon, verschwindet er. Bricht das Anlegen ab (z. B. Datei gesperrt), bleiben die schon geschriebenen Fotos; der Knopf erscheint wieder und ergänzt nur die fehlenden. Außerdem trägt die LabelKit-Vorlage neuer Runden das Probenahmedatum jetzt so, wie LabelKit selbst speichert (JJJJ-MM-TT) – dann gibt es mit zwei Terminen keine falsche gelbe Datumszeile. Laufende Runden und alles ohne Übung bleiben, wie sie sind.'],
   ['1.62.1', '02.12.2026', 'Bilddokumentation je Ortstermin mit Fotos im Unterordner (gemeinsamer Baustein mit BerichtKit 1.29.3): Die Projektzentrale schlug sie schon richtig vor – BerichtKit hielt sie aber für „veraltet“, deshalb fehlte sie im Bericht der 2. Mitteilung und in der Übergabe „aus BerichtKit“. Mit BerichtKit 1.29.3 ist sie dort dabei. In der Projektzentrale selbst ändert sich nichts.'],
@@ -2015,7 +2016,7 @@ function faktenAusScan(p){
     proben: !!(s.labauf && (s.labauf.daten.some(n => lkEigen(n, p.name)) || (s.labauf.uebergaben || []).length)), probendaten: !!(s.labauf && s.labauf.daten.some(n => lkEigen(n, p.name))),   // Audit o8: nur eine Datei dieses Projekts
     laborauftrag: s.labauf && s.labauf.uebergaben ? s.labauf.uebergaben.map(Durchlauf.datumAusName).filter(Boolean).sort()[0] || '' : '', fotos: { bilder: s.fotos ? s.fotos.images : 0, begonnen: !!(s.fotos && s.fotos.bu), doku: !!(s.fotos && s.fotos.pdfDoc.length) },
     berichte: lab ? lab.berichte : 0, ergebnisse: lab ? lab.ergebnisse : null, plan: !!(s.plaene && s.plaene.probenplan),
-    mitteilung: Stufen.neuesteMitteilung(s.mitteil && s.mitteil.mitteilungen),
+    mitteilung: Stufen.neuesteMitteilung(s.mitteil && s.mitteil.mitteilungen), entwurf: Stufen.neuesterEntwurf(s.mitteil && s.mitteil.mitteilungen),   // 1.63.2
     buero: bf || null, uebergabe: bf ? bf.uebergabe : '', versand: (bf && bf.versand) || (pf && pf.versandt) || '', abrechnung: st.abrechnung || '' };
 }
 /** Stufen aus dem Scan; Projekte vor dem Spektron-Start bekommen keinen Stand – dort fehlen die Spuren der Apps. */
@@ -3009,7 +3010,10 @@ function mtFakten(f, ms){
   const m = ms.m, alle = ms.st.r.aufgaben, eigene = alle.filter(a => a.art === 'gutachten' && Mitteilungen.nrAusName(a.word) === m.nr);
   const bf = bueroFakten(eigene, ms.st.r.fehler), ganz = bueroFakten(alle, ms.st.r.fehler);
   bf.frage = ganz.frage; if (ganz.unklar) bf.unklar = true;
-  return { ...f, mitteilung: m.datei ? { datei: m.datei.name, datum: Mitteilungen.tag(m.datei.t) } : null, buero: bf,
+  // 1.63.2: liegt für die Nummer ein Entwurf, zählt er nicht als Mitteilung (neueste fertige Datei; ist der Entwurf neuer: „nur ein Entwurf“)
+  const neben = m.dateien.some(w => WordWahl.istNeben(w.name));
+  const mitteilung = !neben ? (m.datei ? { datei: m.datei.name, datum: Mitteilungen.tag(m.datei.t) } : null) : Stufen.neuesteMitteilung(m.dateien);
+  return { ...f, mitteilung, entwurf: neben ? Stufen.neuesterEntwurf(m.dateien) : null, buero: bf,
     uebergabe: bf.uebergabe || '', versand: bf.versand || (m.quelle === 'verteiler' ? m.versandtAm : '') };
 }
 const mtTermine = d => new Map(Mitteilungen.termine(d).map(t => [t.id, t]));
@@ -3028,7 +3032,7 @@ function mtZeichnen(p, ms){
     return !a ? `<span class="warn">${esc(ms.lage.name(id))} (gibt es in LabelKit nicht mehr)</span>` : `Auftrag ${a.nr}${a.am ? ' (' + esc(deDatum(a.am).slice(0, 6)) + ')' : ''}${v.gerechnet.includes(id) && !v.gespeichert.includes(id) ? ' <span class="m">aus der Übergabe</span>' : ''}`; }).join(' · ')
     : v.festUnbekannt.length ? `<span class="warn">Auftrag unbekannt (aus der Übergabe): ${esc(v.festUnbekannt[0].grund)}</span>` : '<span class="warn">kein Laborauftrag zugeordnet</span>');
   const hinweise = [];
-  if (m.mehrdeutig) hinweise.push(`In „Mitteilungen“ liegen ${m.dateien.length} Word-Dateien mit der Nummer ${m.nr}: ${m.dateien.map(w => '„' + esc(w.name) + '“').join(', ')} – es gilt die neueste.`);
+  if (m.mehrdeutig) hinweise.push(`In „Mitteilungen“ liegen ${m.dateien.length} Word-Dateien mit der Nummer ${m.nr}: ${m.dateien.map(w => '„' + esc(w.name) + '“').join(', ')} – ${Mitteilungen.nurEntwurf(m) ? 'alles Entwürfe, noch keine fertige Datei' : m.dateien.some(w => WordWahl.istNeben(w.name)) ? 'übergeben wird die neueste fertige Datei, Entwürfe nicht' : 'es gilt die neueste'}.`);   // 1.63.2
   for (const a of l.ohneWord) hinweise.push(`Übergabe ohne Word-Datei vom ${esc(abDatum(a.erstellt))} – keiner Mitteilung zuzuordnen.`);
   for (const a of l.fremd) hinweise.push(`Übergabe von „${esc(String(a.word).split('/').pop())}“ (${esc(abDatum(a.erstellt))}) – der Name trägt keine Nummer, keiner Mitteilung zuzuordnen.`);
   const html = `<div class="mt-reiter" role="tablist" aria-label="Mitteilungen">${l.mitteilungen.map(x => `<button type="button" role="tab" class="mt-tab z-${x.zustand}${x === m ? ' an' : ''}" aria-selected="${x === m}" data-mt="${esc(x.schluessel)}">${x.nr}. Mitteilung${x.zustand === 'versandt' ? ' ✓' : ''}<small>${esc(Mitteilungen.zustandText(x))}</small></button>`).join('')}`
@@ -3496,7 +3500,7 @@ function faktenAusDetail(p){
   if (ms && ms.daten) for (const k of ['laborauftrag', 'pruefbericht', 'uebergabe', 'versand', 'abrechnung']) if (ms.daten[k]) f[k] = ms.daten[k];
   const ab = S.ab && S.ab.name === p.name && S.ab.r ? S.ab.r : null;
   if (ab){ f.buero = bueroFakten(ab.aufgaben, ab.fehler); f.uebergabe = f.uebergabe || f.buero.uebergabe || ''; if (f.buero.versand && (!f.versand || f.buero.versand > f.versand)) f.versand = f.buero.versand; }
-  if (S.ab && S.ab.name === p.name && S.ab.word) f.mitteilung = Stufen.neuesteMitteilung(S.ab.word);   // frisch gelesen (z. B. gerade in BerichtKit gespeichert)
+  if (S.ab && S.ab.name === p.name && S.ab.word){ f.mitteilung = Stufen.neuesteMitteilung(S.ab.word); f.entwurf = Stufen.neuesterEntwurf(S.ab.word); }   // frisch gelesen (z. B. gerade in BerichtKit gespeichert)
   // Welcher Bericht dran ist: in BerichtKit gemerkt, sonst nach den LabelKit-Proben (wie BerichtKit ohne art); noch nicht gelesen = '' (BerichtKit entscheidet)
   const v = S.berichtVorschlag && S.berichtVorschlag.name === p.name ? S.berichtVorschlag : null;
   f.berichtsart = v ? (v.gemerkt || v.art || '') : '';
@@ -4606,8 +4610,9 @@ function closeDialog(){ S.au = null; $('dlgBack').classList.remove('show'); $('d
 function confirmDialog(title, html, ok){
   return new Promise(res => {
     showDialog(`<h3>${esc(title)}</h3><div class="m">${html}</div><div class="btns"><button id="dNo">Abbrechen</button><button class="primary" id="dYes">${esc(ok)}</button></div>`);
-    $('dNo').onclick = () => { closeDialog(); res(false); };
-    $('dYes').onclick = () => { closeDialog(); res(true); };
+    S.dlgZu = () => res(false);   // 1.63.2: Esc, Klick daneben oder ein anderer Dialog = Abbrechen (bis 1.63.1 blieb die Rückfrage offen hängen)
+    $('dNo').onclick = () => closeDialog();
+    $('dYes').onclick = () => { S.dlgZu = null; closeDialog(); res(true); };
   });
 }
 /** 1.63.1 (G1): Rückfrage, bei der „Abbrechen“ die Vorgabe ist (hervorgehoben, mit Fokus); Esc oder Klick daneben = Abbrechen. */
