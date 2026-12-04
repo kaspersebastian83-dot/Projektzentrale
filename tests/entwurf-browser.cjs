@@ -90,6 +90,11 @@ let altRoot = '';
         await put(await sub(A, P[k], '_Spektron', 'Buero', 'aufgaben'), id + '.json', JSON.stringify({ format: 'spektron-buerokit', version: 1, typ: 'aufgabe', id, erstellt: '2026-11-25T09:00:00.000Z', von: 'Ste',
           projekt: { name: P[k], nr }, art: 'gutachten', titel: 'Gutachten', word: `Mitteilungen/1._Mitteilung_${nr}.docx`, empfaenger: [{ gruppe: 'auftraggeber', label: 'Auftraggeber', details: 'Erfundene Versicherung AG' }], anlagen: [] }));
       }
+      for (const k of ['A', 'C']) if (keys.includes(k)){   // 1.63.2: Laborauftrag und vollständig übernommene Ergebnisse – dann ist der Bericht dran
+        const nr = P[k].slice(0, 7);
+        await put(await sub(A, P[k], 'Laboraufträge'), nr + '_PAK_2026-11-20_Laborübergabe.xls', 'erfunden');
+        await put(await sub(A, P[k], 'Laborergebnisse'), '_Ergebnisse.json', JSON.stringify({ format: 'spektron-ergebnisse', version: 1, vollstaendig: true, offen: [], berichte: [], stand: '' }));
+      }
       if (keys.includes('L')){   // BerichtKit hat die fertige 2. Mitteilung mit Prüfbericht gespeichert; den Entwurf kennt es nicht (heruntergeladen)
         await put(await sub(A, P.L, 'Laborergebnisse'), 'AR-629-2026-2-01.pdf', '%PDF erfunden');
         await put(await sub(A, P.L, '_Spektron', 'BerichtKit'), '_BerichtKit.json', JSON.stringify({ format: 'spektron-bericht', version: 1, projekt: '26.0629', form: {},

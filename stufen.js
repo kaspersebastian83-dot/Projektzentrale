@@ -70,9 +70,11 @@
     const mt = f.mitteilung && ISO.test(f.mitteilung.datum || '') ? f.mitteilung : null;
     const mtOffen = !!mt && !b.unklar && !mitteilungUebergeben(mt, f);
     // 1.63.2 (Entscheidung Basti 04.12.2026): Liegt als Neuestes nur ein Entwurf da (BerichtKit „Entwurf herunterladen“), ist der Bericht
-    // noch zu schreiben – nicht zu übergeben. Ein schon übergebener Entwurf („Trotzdem übergeben“) zählt nicht mehr.
-    const ew = f.entwurf && ISO.test(f.entwurf.datum || '') ? f.entwurf : null;
-    const ewOffen = !!ew && !mtOffen && !b.unklar && !(b.woerter || []).some(w => name(w) === name(ew.datei));
+    // noch zu schreiben – nicht zu übergeben. Er zählt nicht, wenn er schon übergeben ist („Trotzdem übergeben“) oder vor einer Übergabe/
+    // einem Versand liegt (wie mitteilungUebergeben), und nicht, wenn eine Datei mit seiner Nummer schon beim Büro ist – dann gibt BerichtKit
+    // ohnehin nur einen Entwurf heraus („Zurückholen“ in der Projektzentrale), „fertig machen“ führte im Kreis (Review).
+    const ew = f.entwurf && ISO.test(f.entwurf.datum || '') ? f.entwurf : null, nrVon = d => (/^\d+/.exec(name(d)) || [''])[0];
+    const ewOffen = !!ew && !mtOffen && !b.unklar && !mitteilungUebergeben(ew, f) && !(b.woerter || []).some(w => nrVon(w) === nrVon(ew.datei));
     s.gutachten = mtOffen ? { zustand: 'offen', text: `Mitteilung vom ${de(mt.datum)} erstellt – ans Büro übergeben`, aktion: 'uebergeben' }
       : ewOffen ? { zustand: 'offen', text: 'Nur ein Entwurf gespeichert – in BerichtKit fertig machen', aktion: 'berichtkit', knopf: 'BerichtKit öffnen', entwurf: true }
       : uebergeben ? { zustand: 'fertig', text: `Gutachten übergeben${f.uebergabe ? ` ${de(f.uebergabe)}` : ''}` }
@@ -105,7 +107,7 @@
     // Spätere Stufe schon erreicht (z. B. Gutachten beim Büro, versandt): frühere Stufen ohne Spur im Ordner gelten als erledigt
     // („übersprungen“) – etwa Prüfberichte, die anderswo abgelegt sind. Was die Fakten ausdrücklich verlangen („dran“), bleibt.
     const reiheAlle = ['ortstermin', 'labor', 'gutachten', 'buero'];
-    const spur = k => s[k].zustand === 'fertig' || (k === 'labor' && !!(f.berichte || er)) || (k === 'gutachten' && (!!mt || ewOffen)) || (k === 'buero' && s[k].zustand !== 'offen');
+    const spur = k => s[k].zustand === 'fertig' || (k === 'labor' && !!(f.berichte || er)) || (k === 'gutachten' && !!mt) || (k === 'buero' && s[k].zustand !== 'offen');
     const erreicht = Math.max(-1, ...reiheAlle.map((k, i) => spur(k) ? i : -1));
     for (let i = 0; i < erreicht; i++){
       const k = reiheAlle[i];

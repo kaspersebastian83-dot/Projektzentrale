@@ -292,6 +292,27 @@ console.log('OK stufen: Brandbericht in „Mitteilungen“ wie der Asbestbericht
     const a = S.berechnen({ ...f, entwurf: e }), b = S.berechnen(f);
     assert.deepEqual(a, b); assert.deepEqual(S.kacheln({ ...f, entwurf: e }), S.kacheln(f));
   }
+  // Review M1/S1: Entwurf liegt vor Übergabe oder Versand derselben Mitteilung, oder seine Nummer ist schon beim Büro → zählt nicht
+  // (wie 1.63.1: „Versandt und abgerechnet“ bleibt fertig, keine Schleife „fertig machen“ ↔ BerichtKit „nur Entwurf“)
+  const fertig = { ...lab, mitteilung: { datei: '1._Mitteilung_26.0620.docx', datum: '2026-11-20' }, uebergabe: '2026-11-21', versand: '2026-11-25', abrechnung: '2026-11-26',
+    buero: { erledigt: true, woerter: ['Mitteilungen/1._Mitteilung_26.0620.docx'], zuletzt: '2026-11-21', rechnung: '2026-11-27' } };
+  for (const datum of ['2026-11-23', '2026-11-25', '2026-12-01']){
+    const e = { datei: '1._Mitteilung_26.0620_ENTWURF.docx', datum };
+    assert.deepEqual(S.berechnen({ ...fertig, entwurf: e }), S.berechnen(fertig), 'Entwurf der schon versandten 1. (' + datum + ') ändert nichts');
+    assert.deepEqual(S.kacheln({ ...fertig, entwurf: e }), S.kacheln(fertig));
+  }
+  assert.equal(S.berechnen(fertig).kurz, 'Versandt und abgerechnet');
+  // … eine 2. Mitteilung als Entwurf nach dem Versand der 1. zählt dagegen
+  assert.equal(S.berechnen({ ...fertig, entwurf: { datei: '2._Mitteilung_26.0620_ENTWURF.docx', datum: '2026-12-01' } }).kurz, 'Nur Entwurf – fertig machen');
+  // Review S2: wartet das Labor noch, ist ein Entwurf keine Spur – „Labor läuft“ bleibt, nichts wird „übersprungen“
+  const wartet = { ...lab, berichte: 0, ergebnisse: null, laborauftrag: '2026-11-20' };
+  r = S.berechnen({ ...wartet, entwurf: ew });
+  assert.equal(r.aktuell, 'labor'); assert.equal(r.stufen[2].zustand, 'wartet'); assert.equal(r.gruppe, 'laeuft');
+  assert.equal(r.stufen[3].text, 'Nur ein Entwurf gespeichert – in BerichtKit fertig machen', 'die Stufe sagt es trotzdem');
+  assert.equal(S.kacheln({ ...wartet, entwurf: ew }, r).find(x => x.key === 'bericht').text, 'Nur ein Entwurf gespeichert – in BerichtKit fertig machen');
+  // gleiche Zeit: kein Entwurf; ohne Zeit: nicht gezählt
+  assert.equal(S.neuesterEntwurf([d('1._Mitteilung_X.docx', '2026-12-03T10:00'), d('1._Mitteilung_X_ENTWURF.docx', '2026-12-03T10:00')]), null);
+  assert.equal(S.neuesterEntwurf([{ name: '1._Mitteilung_X_ENTWURF.docx' }]), null);
   // Zeile der Mitteilungen: „noch nicht übergeben“, nur Entwürfe → „nur Entwurf (nicht versenden)“
   const w = (n, iso) => ({ name: n, rel: 'Mitteilungen/' + n, t: new Date(iso).getTime() });
   const l = M.liste({}, [w('1._Mitteilung_26.0620.docx', '2026-11-20T10:00'), w('2._Mitteilung_26.0620_ENTWURF.docx', '2026-12-03T10:00'), w('3._Mitteilung_26.0620.docx', '2026-12-04T09:00'), w('3._Mitteilung_26.0620_Vorlage.docx', '2026-12-04T10:00')], []);
