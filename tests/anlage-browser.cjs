@@ -82,7 +82,7 @@ const daten = {
   // Projektdaten: Neuzeichnen der Ansicht, bevor die Eingabe gespeichert ist (hier: fehlende Unterordner anlegen), behält die Eingabe
   // Projektansicht 1.42: sechs Kacheln wie das Kopfband; Asbest-/Brandbericht ausdrücklich und Anlage Probenahme unter „Mehr zum Projekt …“; Projektdaten zugeklappt (leer: einladend hervorgehoben)
   assert.deepEqual(await page.locator('#kacheln .kachel').evaluateAll(b => b.map(x => x.id)), ['goLabel', 'goFotos', 'goErgebnis', 'goPlan', 'kBericht', 'goAufwand']);
-  assert.deepEqual(await page.locator('#projektMehr button.sk').evaluateAll(b => b.map(x => x.id)), ['goBericht', 'goBrand', 'anlPlan', 'lagerProjekt', 'mtBeginnen', 'lektorProjekt', 'glasProjekt']);   // 1.47, 1.60 LektorKit: GlasKit mit #projekt=, 1.52: LagerKit, 1.54: „Weitere Mitteilung beginnen …“
+  assert.deepEqual(await page.locator('#projektMehr button.sk').evaluateAll(b => b.map(x => x.id)), ['goBericht', 'goBrand', 'anlPlan', 'lagerProjekt', 'mtBeginnen', 'lektorProjekt', 'glasProjekt', 'rundgangProjekt']);   // 1.47, 1.60 Lektor, 1.64 RundgangKitKit: GlasKit mit #projekt=, 1.52: LagerKit, 1.54: „Weitere Mitteilung beginnen …“
   assert.equal(await page.locator('[data-stufe=projekt] #azQuick').count(), 1); assert.equal(await page.locator('[data-stufe=buero] #goUebergabe').count(), 1);
   await mehrAuf();
   // 1.40: Brandgeruch-Proben in LabelKit → „Brandbericht“ hervorgehoben, „Asbestbericht“ bleibt daneben
@@ -153,7 +153,7 @@ const daten = {
   // Zweites Projekt ohne LabelKit-Datei: kein Bericht hervorgehoben (auch nicht der vom vorigen Projekt)
   await page.waitForFunction(n => document.getElementById('goBrand')?.dataset.probenGelesen === n, special);   // anlStatus hat das Projekt ohne LabelKit-Datei gelesen
   assert.equal(await page.locator('#goBrand.vorschlag, #goBericht.vorschlag').count(), 0, 'ohne Proben keiner hervorgehoben');
-  for (const id of ['goLabel','goFotos','goErgebnis','goPlan','goAufwand','anlPlan','goBrand','glasProjekt','lagerProjekt','lektorProjekt']){
+  for (const id of ['goLabel','goFotos','goErgebnis','goPlan','goAufwand','anlPlan','goBrand','glasProjekt','rundgangProjekt','lagerProjekt','lektorProjekt']){
     await page.evaluate(() => {
       window.__sprung = null;
       window.open = (_, target) => ({location:{href:target === 'plankit' ? new URL('../Probenplan/#projekt=alt',location.href).href : 'about:blank',assign:url=>{window.__sprung={url,target};}},focus(){}});
@@ -165,6 +165,7 @@ const daten = {
     if (id === 'anlPlan') assert.equal(new URLSearchParams(link.hash.slice(1)).get('aktion'), 'anlage');
     if (id === 'lagerProjekt'){ assert.equal(sprung.target, 'lagerkit'); assert.ok(link.pathname.endsWith('/Lagerkit/'), 'LagerKit im eigenen Fenster'); }
     if (id === 'lektorProjekt'){ assert.equal(sprung.target, 'lektorkit'); assert.ok(link.pathname.endsWith('/lektorkit/'), 'LektorKit im eigenen Fenster'); assert.equal(new URLSearchParams(link.hash.slice(1)).get('datei'), null, 'ohne Datei – Bericht in LektorKit wählen'); }
+    if (id === 'rundgangProjekt'){ assert.equal(sprung.target, 'rundgangkit'); assert.ok(link.pathname.endsWith('/rundgangkit/'), 'RundgangKit im eigenen Fenster'); }
     if (id === 'glasProjekt'){ assert.equal(sprung.target, 'glaskit'); assert.ok(link.pathname.endsWith('/glaskit/'), 'GlasKit im eigenen Fenster'); }
     if (id === 'goBrand') assert.equal(new URLSearchParams(link.hash.slice(1)).get('art'), 'brand', 'Sonderzeichen im Ordnernamen bleiben im Projekt, art eigenes Feld');
     if (sprung.target === 'plankit') assert.ok(link.pathname.endsWith('/Probenplan/index.html'), 'Bereits offenes PlanKit lädt neu');
