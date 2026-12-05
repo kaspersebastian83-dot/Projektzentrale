@@ -2,7 +2,13 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.63.2** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.64.0** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.64.0 · 05.12.2026 – RundgangKit (360°-Rundgang) anbinden
+
+- **„RundgangKit“** unter „⋯ Büro & Apps“ (`#goRundgang`, `RUNDGANGKIT_URL = '../rundgangkit/'`, Fenster `rundgangkit`) und **„360°-Rundgang (RundgangKit)“** unter „Mehr zum Projekt …“ (`#rundgangProjekt`, `data-aktion="rundgangkit"` → `openApp`, `#projekt=<Ordnername>`), wie GlasKit/LagerKit.
+- RundgangKit (Repo `rundgangkit`, 0.1.0) liest die 360°-Fotos aus `Fotos/360` und schreibt nur in `_Spektron/RundgangKit` (beim Hinzufügen von Fotos auch nach `Fotos/360`). Die Projektzentrale liest davon nichts.
+- Sonst unverändert (keine Kachel, kein Schritt im Kopfband, `spektron-ordner.js` unverändert). Test: `tests/anlage-browser.cjs` (Knopf, Ziel, Fenster).
 
 ## Neu in 1.63.2 · 04.12.2026 – Nur ein Entwurf: Kachel, „Jetzt dran“, Zeile; Rückfragen mit Esc abbrechen (Entscheidung Basti zu Frage 3 aus 1.63.1)
 
