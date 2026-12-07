@@ -2,7 +2,14 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.64.0** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.64.1** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.64.1 · 07.12.2026 – Projektliste „Nach Nummer“
+
+- Meldung: Neue Projekte schienen in der Liste zu fehlen. Ursache: Die Liste ist nach Stand gruppiert („Braucht dich“, „Läuft – Labor oder Büro sind dran“, „Abgeschlossen“) und nur innerhalb jeder Gruppe nach Nummer sortiert. Die fehlenden Projekte lagen beim Labor und standen weiter unten in „Läuft …“. Ordnernamen mit Kürzeln mit Punkt und Leerzeichen, „(Geb.)“ oder „Str.“ werden richtig gelesen; kein Projekt ging verloren.
+- **„Nach Nummer“** (`#btnNachNr`, localStorage `spektron-liste-nach-nummer`): alle Spektron-Projekte in einer Reihe, höchste Nummer oben; „Vor Spektron“ bleibt unten zugeklappt. Im Nummernmodus zeichnet der Hintergrund-Scan die Liste nur neu, wenn ein älteres Projekt in die Reihe rückt.
+- Gruppenüberschriften kleben unter der Suchleiste (`position: sticky`, Höhe über `--listbar-h`).
+- Test: neu `tests/liste-vollstaendig-browser.cjs` (Nachbau der Meldung mit erfundenen Ordnernamen: jedes Projekt genau einmal, Gruppen, Kürzel mit Punkt und Leerzeichen, Nummernreihe, gemerkt nach Neuladen, Suche nach Nummer). sw.js Cache v66.
 
 ## Neu in 1.64.0 · 05.12.2026 – RundgangKit (360°-Rundgang) anbinden
 
