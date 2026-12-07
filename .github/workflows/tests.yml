@@ -157,6 +157,8 @@ jobs:
         run: node tests/project-store-browser.cjs ${{ matrix.browser }}
       - name: Responsible person from the folder name, staff list and project data
         run: node tests/zustaendig-browser.cjs ${{ matrix.browser }}
+      - name: Project list shows every project (grouped and by number)
+        run: node tests/liste-vollstaendig-browser.cjs ${{ matrix.browser }}
       - name: LabelKit daneben holen (öffnet die Übungsvorlage)
         env:
           ZWEIG: ${{ github.head_ref }}
