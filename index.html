@@ -369,7 +369,9 @@ table.vt button{padding:2px 8px;font-size:12px;margin-left:6px}
 .listbar .lb1 #q{flex:1;width:auto;min-width:0}
 .listbar .lb1 #ich{max-width:46%}
 .listbar .lb2{display:flex;gap:6px;align-items:center;margin-top:7px;flex-wrap:wrap}
-.listbar #btnMeine{border-radius:12px;padding:3px 11px;font-size:12.5px}
+.listbar #btnMeine,.listbar #btnNachNr{border-radius:12px;padding:3px 11px;font-size:12.5px}
+#btnNachNr.on{background:var(--focus);border-color:var(--accent)}
+.group[data-gruppe]:not(.group-vor){position:sticky;top:var(--listbar-h,0px);z-index:2;background:var(--bg);margin:0 -4px;padding:12px 8px 6px}
 .proj{grid-template-columns:76px 1fr auto}
 .proj .mitte{min-width:0}
 .proj .stand{display:block;font-size:12px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -617,7 +619,7 @@ summary.stufe-kopf::-webkit-details-marker{display:none}
     <div class="listbar">
       <div class="lb1"><select id="ich" disabled title="Wer arbeitet an diesem Rechner? Wird je Windows-Profil gemerkt."><option value="">Ich bin …</option></select>
         <input type="search" id="q" placeholder="Suchen: Nummer oder Ort …" disabled></div>
-      <div class="lb2"><button id="btnMeine" disabled aria-pressed="false" title="Nur Projekte zeigen, für die ich zuständig bin">Meine</button><div class="years" id="years"></div></div>
+      <div class="lb2"><button id="btnMeine" disabled aria-pressed="false" title="Nur Projekte zeigen, für die ich zuständig bin">Meine</button><button id="btnNachNr" aria-pressed="false" title="Alle Projekte in einer Reihe nach Projektnummer statt nach Stand gruppiert">Nach Nummer</button><div class="years" id="years"></div></div>
     </div>
     <div id="list"></div>
   </div>
@@ -1083,9 +1085,10 @@ const ANLAGE = (() => {
    ===================================================================================================== */
 
 /* ---------- version ---------- */
-const APP_VERSION = '1.64.0';
-const APP_DATE = '2026-12-05';
+const APP_VERSION = '1.64.1';
+const APP_DATE = '2026-12-07';
 const CHANGELOG = [
+  ['1.64.1', '07.12.2026', 'Projektliste: Neuer Knopf „Nach Nummer“ neben „Meine“ zeigt alle Projekte in einer Reihe, höchste Nummer oben – ohne Aufteilung nach Stand. Bisher standen Projekte, die gerade beim Labor oder Büro liegen, in einer eigenen Gruppe weiter unten; in der Nummernfolge oben sah es dann so aus, als fehlten sie. Die Wahl wird gemerkt. Außerdem bleiben die Gruppenüberschriften („Braucht dich“, „Läuft …“) beim Scrollen oben stehen.'],
   ['1.64.0', '05.12.2026', 'Neu: RundgangKit – der 360°-Rundgang. Unter „⋯ Büro & Apps“ öffnet „RundgangKit“ die App; im Projekt unter „Mehr zum Projekt …“ öffnet „360°-Rundgang (RundgangKit)“ gleich dieses Projekt. RundgangKit zeigt die 360°-Fotos aus „Fotos\\360“ als Rundgang mit Durchgängen zum Anklicken und kann ihn als eine Datei weitergeben, die ohne Spektron läuft. Die Originalfotos bleiben unverändert; gespeichert wird nur in „_Spektron/RundgangKit“.'],
   ['1.63.2', '04.12.2026', 'Liegt in „Mitteilungen“ als Neuestes nur ein Entwurf (z. B. „…_ENTWURF.docx“ aus BerichtKit), zählt er nicht mehr als fertiges Gutachten: Die Kachel „Bericht“ sagt „Nur ein Entwurf gespeichert – in BerichtKit fertig machen“ (ohne Haken, solange es noch keine fertige Mitteilung gibt), „Jetzt dran“ führt mit „BerichtKit öffnen“ dorthin statt zum Übergeben. Liegt der Entwurf zu einer Mitteilung, die schon beim Büro ist, zählt er nicht – dort zeigt die Projektzentrale wie bisher den Stand beim Büro. In der Zeile der Mitteilungen heißt der Zustand „Entwurf“ jetzt „noch nicht übergeben“ – so wird er nicht mit BerichtKits „ENTWURF“ verwechselt; liegen für eine Mitteilung nur Entwürfe da, steht dort „nur Entwurf (nicht versenden)“. Außerdem: Die Rückfragen der Projektzentrale (z. B. „Noch Lücken im Gutachten“) lassen sich jetzt auch mit Esc oder einem Klick neben den Dialog abbrechen – bisher blieb dann der Knopf „Ans Büro übergeben“ grau, bis man das Projekt wechselte.'],
   ['1.63.1', '04.12.2026', 'Kein Entwurf geht mehr aus Versehen als fertiges Gutachten ans Büro. Bei „Gutachten ans Büro übergeben“ wird eine Word-Datei mit „Entwurf“, „Vorlage“ oder „Vorbereitung“ im Namen nie mehr von selbst ausgewählt (z. B. „2._Mitteilung_…_ENTWURF.docx“ aus BerichtKit) – auswählen kannst du sie weiter selbst. Vor dem Übergeben schaut die Projektzentrale außerdem oben in die Word-Datei: Steht dort „ENTWURF – nicht versenden“, fragt sie nach („… ist ein Entwurf … Trotzdem ans Büro übergeben?“) – „Abbrechen“ ist vorgewählt. Genauso bei „ÜBUNG – kein echtes Gutachten“, aber nur außerhalb der Übung; in der Übung bleibt alles wie bisher. Steht dort „Vorläufig – beruht auf einem vorläufigen Prüfbericht“, gibt es keine eigene Frage, nur den Satz „Hinweis: Der Bericht ist als „Vorläufig“ gekennzeichnet.“ in der Rückfrage und in der Meldung danach. Nichts wird gesperrt. Ein normaler Bericht wird genauso übergeben wie bisher.'],
@@ -1300,7 +1303,8 @@ const maPerson = k => k ? ((S.ma && S.ma.personen) || []).find(p => maNorm(p.ord
 const maName = k => { const p = maPerson(k); return p ? p.name : k; };
 const lsGet = k => { try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } };
 const lsSet = (k, v) => { try{ if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); }catch(e){} };
-const ICH_KEY = 'spektron-ich', MEINE_KEY = 'spektron-meine';
+const ICH_KEY = 'spektron-ich', MEINE_KEY = 'spektron-meine', NACH_NR_KEY = 'spektron-liste-nach-nummer';   // 1.64.1
+const nachNummer = () => lsGet(NACH_NR_KEY) === '1';
 /** Zuständig = manuelle Auswahl in _Projekt.json („zustaendig“), sonst Kürzel aus dem Ordnernamen. d = frische Projektdaten, falls vorhanden. */
 function zustaendigVon(p, d){
   const z = d ? d.zustaendig : p.st && p.st.zust;
@@ -2156,7 +2160,11 @@ function renderList(){
   const ich = maPerson(lsGet(ICH_KEY));
   if (ich && S.projects.length){ const n = heuteProjekte().dich.length;
     html += `<button type="button" class="heute-link${S.sel ? '' : ' active'}" id="heuteLink"><span>☀ Heute für dich</span>${n ? `<b>${n}</b>` : ''}</button>`; }
+  // 1.64.1: „Nach Nummer“ – alle Spektron-Projekte in einer Reihe, höchste Nummer oben (ältere bleiben unten zugeklappt)
+  const flach = nachNummer();
+  if (flach){ const ps = vis.filter(p => listGruppe(p) !== 'vor'); if (ps.length) html += `<div class="group" data-gruppe="nr">Nach Projektnummer · ${ps.length}</div>` + ps.map(rowHtml).join(''); }
   for (const [g, titel] of LISTE_GRUPPEN){
+    if (flach && g !== 'vor') continue;
     const ps = vis.filter(p => listGruppe(p) === g);
     if (!ps.length) continue;
     if (g === 'vor'){   // zugeklappt; bei Suche, Jahresfilter oder gewähltem alten Projekt offen
@@ -2187,7 +2195,10 @@ function vorherNr(){ const [yy, n] = SPEKTRON_START.split('.'); return +n > 0 ? 
 function updateRow(p){
   const el = [...$('list').querySelectorAll('.proj')].find(e => e.dataset.name === p.name);
   if (el){ el.querySelector('.chips').innerHTML = chipsHtml(p); el.querySelector('.ort').innerHTML = ortHtml(p); el.querySelector('.stand').textContent = standKurz(p);
-    if (el.dataset.gruppe !== listGruppe(p)){ clearTimeout(S.listTimer); S.listTimer = setTimeout(renderList, 300); } }
+    const neu = listGruppe(p), alt = el.dataset.gruppe;
+    // „Nach Nummer“: die Reihenfolge bleibt, neu gezeichnet wird nur, wenn ein älteres Projekt in die Reihe rückt oder sie verlässt
+    if (nachNummer() ? (alt === 'vor') !== (neu === 'vor') : alt !== neu){ clearTimeout(S.listTimer); S.listTimer = setTimeout(renderList, 300); }
+    else el.dataset.gruppe = neu; }
   if (!S.sel && S.archive){ clearTimeout(S.heuteTimer); S.heuteTimer = setTimeout(() => { if (!S.sel) renderDetail(); }, 400); }
 }
 /* ---------- Heute für dich ----------
@@ -4778,6 +4789,12 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('mehr')
 $('btnMa').onclick = async () => { await maLaden(); renderList(); if (S.sel) renderDetail(); maDialog(); };   // frisch lesen, damit Änderungen anderer Kollegen nicht überschrieben werden
 $('ich').onchange = () => { lsSet(ICH_KEY, $('ich').value); if (!$('ich').value) lsSet(MEINE_KEY, ''); maUi(); renderList(); if (S.sel) bueroZeigen(S.sel); else renderDetail(); };
 $('btnMeine').onclick = () => { lsSet(MEINE_KEY, meineAktiv() ? '' : '1'); maUi(); renderList(); };
+// 1.64.1: Liste nach Nummer statt nach Stand; je Windows-Profil gemerkt. Gruppenüberschriften bleiben unter der Suchleiste stehen.
+function nachNrUi(){ const an = nachNummer(); $('btnNachNr').classList.toggle('on', an); $('btnNachNr').setAttribute('aria-pressed', String(an)); }
+$('btnNachNr').onclick = () => { lsSet(NACH_NR_KEY, nachNummer() ? '' : '1'); nachNrUi(); renderList(); };
+nachNrUi();
+{ const lb = document.querySelector('.listbar'), setzen = () => $('list').style.setProperty('--listbar-h', getComputedStyle(lb).position === 'sticky' ? lb.offsetHeight + 'px' : '0px');
+  setzen(); if (window.ResizeObserver) new ResizeObserver(setzen).observe(lb); }
 $('q').addEventListener('input', () => { S.q = $('q').value; renderList(); });
 $('dlgBack').addEventListener('click', e => { if (e.target === $('dlgBack')) closeDialog(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('dlgBack').classList.contains('show')) closeDialog(); });
