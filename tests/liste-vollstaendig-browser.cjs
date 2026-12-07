@@ -1,6 +1,6 @@
 // Projektliste vollständig: node tests/liste-vollstaendig-browser.cjs [chromium|webkit]
-// Jedes Projekt im Archiv steht genau einmal in der Liste – auch mit „Dr. Ka“, „(Geb.)“, „Str.“ im Namen
-// und auch dann, wenn es wegen seines Stands in einer anderen Gruppe steht (Nachbau der Meldung vom 07.12.2026).
+// Jedes Projekt im Archiv steht genau einmal in der Liste – auch mit „Dr. Te“, „(Geb.)“, „Str.“ im Namen
+// und auch dann, wenn es wegen seines Stands in einer anderen Gruppe steht (Nachbau einer Meldung vom 07.12.2026 mit erfundenen Daten).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -10,16 +10,17 @@ const playwright = require('playwright');
 const name = process.argv[2] || 'chromium';
 const root = path.join(__dirname, '..');
 // ohne Umlaute: OPFS in Chromium listet Namen mit „ö“ nicht auf (nur Testumgebung)
+// Alle Namen, Nummern und Kürzel sind erfunden.
 const ORDNER = [
-  '26.0614 Bergischer Ring Koeln Nad', '26.0613 Hochbendweg Krefeld Dr. Ka', '26.0612 Schuetzenstr. Dortmund (Geb.) Ric',
-  '26.0611 ZDF Strasse 1 Mainz Dr. Ka', '26.0610 Geestmuenderstr. Koeln Nad', '26.0609 Weingartenstr. Ernst Nad',
-  '26.0608 Danziger Str. Oberhausen Ric', '26.0607 Schuetzenstr. Dortmund Ric', '26.0606 Hausmannsfeld Oberhausen Ric',
+  '26.0909 Musterring Fiktivstadt Abc', '26.0908 Testweg Beispielort Dr. Te', '26.0907 Probenstr. Testort (Geb.) Xyz',
+  '26.0906 Erfundene Strasse 1 Musterhausen Dr. Te', '26.0905 Beispielstr. Fiktivstadt Abc', '26.0904 Laborstr. Probedorf Abc',
+  '26.0903 Muster Str. Testheim Xyz', '26.0902 Probenstr. Testort Xyz', '26.0901 Am Testfeld Testheim Xyz',
 ];
-const BEIM_LABOR = ['26.0613', '26.0612', '26.0611', '26.0608', '26.0607'];   // Laborauftrag da, noch keine Ergebnisse
+const BEIM_LABOR = ['26.0908', '26.0907', '26.0906', '26.0903', '26.0902'];   // Laborauftrag da, noch keine Ergebnisse
 const MA = { format: 'spektron-mitarbeiter', version: 1, personen: [
-  { ordnerKuerzel: 'Nad', appKuerzel: 'Nad', name: 'N. Test', aktiv: true },
-  { ordnerKuerzel: 'Ric', appKuerzel: 'Ric', name: 'R. Test', aktiv: true },
-  { ordnerKuerzel: 'Dr. Ka', appKuerzel: 'Ka', name: 'Dr. K. Test', aktiv: true } ] };
+  { ordnerKuerzel: 'Abc', appKuerzel: 'Abc', name: 'Anna Beispiel', aktiv: true },
+  { ordnerKuerzel: 'Xyz', appKuerzel: 'Xyz', name: 'Xaver Muster', aktiv: true },
+  { ordnerKuerzel: 'Dr. Te', appKuerzel: 'Te', name: 'Dr. Tea Test', aktiv: true } ] };
 
 (async () => {
   const server = http.createServer((req, res) => {
@@ -74,16 +75,16 @@ const MA = { format: 'spektron-mitarbeiter', version: 1, personen: [
     const l = await pruefeVollstaendig('Gruppiert');
     assert.equal(await page.locator('#list .count').first().textContent(), '9 von 9 Projekten');
     const nrIn = g => l.filter(x => x.gruppe === g).map(x => x.name.slice(0, 7));
-    assert.deepEqual(nrIn('dich'), ['26.0614', '26.0610', '26.0609', '26.0606']);
+    assert.deepEqual(nrIn('dich'), ['26.0909', '26.0905', '26.0904', '26.0901']);
     assert.deepEqual(nrIn('laeuft'), BEIM_LABOR);
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#list .group')].map(g => g.textContent)),
       ['Braucht dich · 4', 'Läuft – Labor oder Büro sind dran · 5']);
-    // Kürzel und Ort richtig gelesen („Dr. Ka“ mit Punkt und Leerzeichen, „(Geb.)“ bleibt im Ort)
+    // Kürzel und Ort richtig gelesen („Dr. Te“ mit Punkt und Leerzeichen, „(Geb.)“ bleibt im Ort)
     const ortVon = n => page.locator(`.proj[data-name="${n}"] .ort`).textContent();
-    assert.equal((await ortVon(ORDNER[1])).trim(), 'Hochbendweg Krefeld Dr. Ka');
-    assert.equal(await page.locator(`.proj[data-name="${ORDNER[1]}"] .wer`).textContent(), 'Dr. Ka');
-    assert.equal(await page.locator(`.proj[data-name="${ORDNER[2]}"] .wer`).textContent(), 'Ric');
-    assert.match(await ortVon(ORDNER[2]), /^Schuetzenstr\. Dortmund \(Geb\.\) /);
+    assert.equal((await ortVon(ORDNER[1])).trim(), 'Testweg Beispielort Dr. Te');
+    assert.equal(await page.locator(`.proj[data-name="${ORDNER[1]}"] .wer`).textContent(), 'Dr. Te');
+    assert.equal(await page.locator(`.proj[data-name="${ORDNER[2]}"] .wer`).textContent(), 'Xyz');
+    assert.match(await ortVon(ORDNER[2]), /^Probenstr\. Testort \(Geb\.\) /);
     // Gruppenüberschriften bleiben beim Scrollen stehen
     assert.equal(await page.locator('#list .group[data-gruppe="laeuft"]').evaluate(e => getComputedStyle(e).position), 'sticky');
 
