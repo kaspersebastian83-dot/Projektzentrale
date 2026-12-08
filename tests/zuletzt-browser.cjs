@@ -71,6 +71,10 @@ const A = '26.0142 Teststadt', B = '26.0150 Köln';
   // LagerKit: Übersicht ohne Projektbezug, eigenes Fenster (das Projekt öffnet „Rückstellproben (LagerKit)“ unter „Mehr zum Projekt …“)
   { const l = page.locator('#mehr .more a#goLager');
     assert.equal(await l.getAttribute('href'), '../Lagerkit/'); assert.equal(await l.getAttribute('target'), 'lagerkit'); }
+  // AsbestKit (1.65.0): ohne Projektbezug, eigenes Fenster
+  { const l = page.locator('#mehr .more a#goAsbest');
+    assert.equal(await l.getAttribute('href'), '../asbestkit/'); assert.equal(await l.getAttribute('target'), 'asbestkit');
+    assert.equal(await page.locator('#kacheln #goAsbest, #projektMehr #goAsbest').count(), 0, 'AsbestKit kein Teil der Projektseite'); }
 
   // ohne „zuletzt“: nichts vorgewählt
   await seed(null);
@@ -85,6 +89,7 @@ const A = '26.0142 Teststadt', B = '26.0150 Köln';
   assert.equal(await page.locator('#mehr a#goAid').getAttribute('href'), '../aidkit/', 'Handbuch (AidKit) auch ohne gewähltes Projekt erreichbar');
   assert.equal(await page.locator('#mehr a#goLexi').getAttribute('href'), '../lexikit/', 'LexiKit auch ohne gewähltes Projekt erreichbar');
   assert.equal(await page.locator('#mehr a#goLager').getAttribute('href'), '../Lagerkit/', 'LagerKit auch ohne gewähltes Projekt erreichbar');
+  assert.equal(await page.locator('#mehr a#goAsbest').getAttribute('href'), '../asbestkit/', 'AsbestKit auch ohne gewähltes Projekt erreichbar');
 
   // „zuletzt“ nennt ein Projekt, das es nicht mehr gibt: nichts vorgewählt, kein Fehler
   await seed(['99.0001 Weg', A]);
