@@ -2,7 +2,13 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.64.1** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.65.0** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.65.0 · 08.12.2026 – AsbestKit anbinden
+
+- **„AsbestKit“** unter „⋯ Büro & Apps“ (`#goAsbest`, `ASBESTKIT_URL = '../asbestkit/'`, Fenster `asbestkit`), ohne Projektbezug wie LexiKit.
+- AsbestKit (Repo `asbestkit`) bestimmt die Probenzahl vor Ort (Asbest nach VDI 6202 Blatt 3 / GVSS, Haufwerke nach LAGA PN 98 mit derselben Staffel wie der LabelKit-Probenrechner), enthält Schulungsfälle und eine Vorlage Gefährdungsbeurteilung. Es liest und schreibt keine Projektordner.
+- Sonst unverändert. Test: `tests/zuletzt-browser.cjs` (Knopf, Ziel, Fenster, kein Teil der Projektseite). sw.js Cache v67.
 
 ## Neu in 1.64.1 · 07.12.2026 – Projektliste „Nach Nummer“
 
