@@ -10,7 +10,7 @@ const name = process.argv[2] || 'chromium';
 const root = path.join(__dirname, '..');
 const ORDNER = ['26.0918 Musterweg Fiktivstadt', '26.0917 Testallee Beispielort', '26.0916 Probenring Testheim', '26.0915 Am Musterfeld Probedorf',
   '26.0914 Laborgasse Testort', '26.0913 Beispielplatz Musterhausen', '26.0912 Fiktivstr. Testdorf', '26.0911 Erfundener Weg Beispielstadt'];
-const [A, B, C, D, E, F, G, H] = ORDNER;
+const [A, B, D, E, F, G, H, C] = ORDNER;   // C steht in der Nummernfolge ganz unten
 
 (async () => {
   const server = http.createServer((req, res) => {
@@ -44,7 +44,8 @@ const [A, B, C, D, E, F, G, H] = ORDNER;
       for (const n of ordner) await archiv.getDirectoryHandle(n, { create: true });
       window.showDirectoryPicker = async () => archiv;
     }, ORDNER);
-    await zuletztSetzen([C, A, 'Gibt es nicht 99.9999']);   // von einer App geführt; Unbekanntes wird übergangen
+    await zuletztSetzen([C, A, 'Gibt es nicht 99.9999']);
+    await page.setViewportSize({ width: 1400, height: 480 });   // kurze Liste: das vorgewählte Projekt steht unten außer Sicht   // von einer App geführt; Unbekanntes wird übergangen
 
     const gruppe = () => page.evaluate(() => [...document.querySelectorAll('#list .zrow')].map(e => e.dataset.name));
     const ersteGruppe = () => page.evaluate(() => document.querySelector('#list .group')?.dataset.gruppe);
@@ -58,6 +59,7 @@ const [A, B, C, D, E, F, G, H] = ORDNER;
     assert.match(await page.locator('#list .group[data-gruppe="zuletzt"]').textContent(), /^Zuletzt geöffnet · 2$/);
     assert.deepEqual(await gruppe(), [C, A]);
     assert.equal(await page.locator('.zrow.active').getAttribute('data-name'), C);
+    assert.ok(await page.evaluate(() => { const w = document.getElementById('listWrap').getBoundingClientRect(), z = document.querySelector('#list .zrow').getBoundingClientRect(); return z.top >= w.top && z.bottom <= w.bottom; }), 'Gruppe bleibt nach dem Vorwählen im Blick (nicht zur Zeile weiter unten gescrollt)');
     for (const o of ORDNER) assert.equal((await ohneZul()).filter(n => n === o).length, 1, `${o} genau einmal außerhalb der Gruppe`);
     assert.deepEqual(await zuletztLesen(), [C, A, 'Gibt es nicht 99.9999'], 'Vorwählen beim Start trägt nichts ein');
 

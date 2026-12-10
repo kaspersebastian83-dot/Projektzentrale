@@ -1449,7 +1449,7 @@ async function sprungOeffnen(z){
   if (z.mitteilung && /^m\d+$/.test(z.mitteilung)) lsSet(MT_WAHL + p.name, z.mitteilung);   // gilt, wenn es sie gibt (sonst die Vorwahl)
   if (z.uebergabe){ const d = abEntwurf(p); d.wunsch = z.uebergabe; d.offen = true; }   // halb ausgefüllte Angaben (Empfänger, Hinweis) bleiben
   await projektOeffnen(p);
-  const el = [...$('list').querySelectorAll('.proj')].find(e => e.dataset.name === p.name); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+  const el = listZeile(p.name); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
   if (z.uebergabe && S.sel === p) bueroLesen(p);   // auch wenn das Projekt schon offen war
   return true;
 }
@@ -1954,7 +1954,7 @@ async function listProjects(){
     /* Beim Start das zuletzt in einer App geöffnete Projekt vorwählen (Liste „zuletzt“ in „mosaik-suite“, von den Apps geführt) */
     let z = null; try{ z = await SUITE.get('zuletzt'); }catch(e){}
     const last = Array.isArray(z) && projects.find(p => p.name.normalize('NFC') === String(z[0] || '').normalize('NFC'));
-    if (last && token === S.scanToken && !S.sel){ await selectProject(last); const el = [...$('list').querySelectorAll('.proj')].find(e => e.dataset.name === last.name); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }
+    if (last && token === S.scanToken && !S.sel){ await selectProject(last); const el = listZeile(last.name); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }
     else if (!S.sel) renderDetail();   // „Heute für dich“
   }
   scanAll(token);
@@ -2186,6 +2186,8 @@ async function projektOeffnen(p){
   if ((S.zuletzt || []).join('\n') !== vorher) renderList();
   return selectProject(p);
 }
+/** Zeile zum Hinscrollen: oben in „Zuletzt geöffnet“, wenn es sie gibt (sonst rutschte die Gruppe beim Start aus dem Blick), sonst in der Gruppe. */
+function listZeile(name){ const z = e => e.dataset.name === name; return [...$('list').querySelectorAll('.zrow')].find(z) || [...$('list').querySelectorAll('.proj')].find(z); }
 function zuletztProjekte(vis){
   if (S.q.trim() || !S.zuletzt || !S.zuletzt.length) return [];
   const sicht = new Map(vis.map(p => [p.name.normalize('NFC'), p]));
