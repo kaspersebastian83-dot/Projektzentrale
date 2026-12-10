@@ -2175,7 +2175,7 @@ async function zuletztLesen(){
   const eigen = zulLs(ZUL_KEY) || [], gesehen = zulLs(ZUL_SUITE_KEY);
   let frisch;
   if (!gesehen) frisch = z;   // zum ersten Mal: die Liste der Apps übernehmen
-  else { const j = gesehen.length ? z.indexOf(gesehen[0]) : -1; frisch = j >= 0 ? z.slice(0, j) : z.filter(n => !gesehen.includes(n)); }
+  else { const j = gesehen.length ? z.indexOf(gesehen[0]) : -1; frisch = j >= 0 ? z.slice(0, j) : z; }   // fehlt der alte Kopf (mehr als 6 neue in den Apps), gilt die ganze Liste als neuer
   const neu = zulNamen([...frisch, ...eigen]).slice(0, ZULETZT_MAX);
   zulLsSetzen(ZUL_KEY, neu); zulLsSetzen(ZUL_SUITE_KEY, z);
   const anders = (S.zuletzt || []).join('\n') !== neu.join('\n');

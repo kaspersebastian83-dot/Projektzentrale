@@ -109,6 +109,12 @@ const [A, B, D, E, F, G, H, C] = ORDNER;   // C steht in der Nummernfolge ganz u
     assert.deepEqual(await gruppe(), [C, H, G, F, E, D]);
     assert.equal(await page.locator('.zrow.active').getAttribute('data-name'), C);
 
+    // 7b. Der zuletzt gesehene Kopf ist aus „zuletzt“ gefallen (sechs andere in den Apps geöffnet): deren Reihenfolge gilt
+    await zuletztSetzen([B, A, D, E, F, G]);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.waitForTimeout(300);
+    assert.deepEqual(await gruppe(), [B, A, D, E, F, G]);
+
     // 8. Ohne Einträge: keine Gruppe
     await zuletztSetzen([]);
     await page.evaluate(() => { localStorage.removeItem('spektron-liste-zuletzt'); localStorage.removeItem('spektron-liste-zuletzt-suite'); });
