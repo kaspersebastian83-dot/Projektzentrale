@@ -72,6 +72,7 @@ let schritt = 'Start', seite = null;   // für die Fehlermeldung in CI: wo es hi
   await page.locator('#dNo').click();
   assert.equal(await page.locator('.proj.active').getAttribute('data-name'), A);
   assert.equal(await page.locator('#pj_objekt').inputValue(), 'EFH, Musterweg 7');
+  assert.ok(!(JSON.parse(await page.evaluate(() => localStorage.getItem('spektron-liste-zuletzt')) || '[]')).includes(B), 'abgebrochener Wechsel steht nicht unter „Zuletzt geöffnet“ (1.66.0)');
 
   // „Trotzdem wechseln“ wechselt
   schritt = 'Rückfrage beim zweiten Wechsel';
@@ -79,6 +80,7 @@ let schritt = 'Start', seite = null;   // für die Fehlermeldung in CI: wo es hi
   await dlg.getByText('Änderungen nicht gespeichert').waitFor({ timeout: 5000 });
   await page.locator('#dYes').click();
   await page.waitForFunction(b => { const e = document.querySelector('.proj.active'); return e && e.dataset.name === b; }, B, { timeout: 5000 });
+  assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('spektron-liste-zuletzt')))[0], B, 'bestätigter Wechsel steht oben');
 
   // Ohne offene Änderungen keine Rückfrage
   await page.locator(`.proj[data-name="${A}"]`).click();

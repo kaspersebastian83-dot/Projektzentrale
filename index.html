@@ -2189,10 +2189,11 @@ function zuletztMerken(p){
 /** Von Hand geöffnet (Liste, Heute für dich, Link, Dialoge): merken, dann öffnen. Die Liste wird neu gezeichnet, wenn sich die Reihenfolge ändert. */
 async function projektOeffnen(p){
   if (!p) return;
-  const vorher = (S.zuletzt || []).join('\n');
-  zuletztMerken(p);
-  if ((S.zuletzt || []).join('\n') !== vorher) renderList();
-  return selectProject(p);
+  return selectProject(p, () => {
+    const vorher = (S.zuletzt || []).join('\n');
+    zuletztMerken(p);
+    if ((S.zuletzt || []).join('\n') !== vorher) renderList();
+  });
 }
 /** Zeile zum Hinscrollen: oben in „Zuletzt geöffnet“, wenn es sie gibt (sonst rutschte die Gruppe beim Start aus dem Blick), sonst in der Gruppe. */
 function listZeile(name){ const z = e => e.dataset.name === name; return [...$('list').querySelectorAll('.zrow')].find(z) || [...$('list').querySelectorAll('.proj')].find(z); }
@@ -2317,7 +2318,7 @@ function heuteHtml(){
 }
 
 /* ---------- detail ---------- */
-async function selectProject(p){
+async function selectProject(p, gewaehlt){
   if (!p) return;
   await flushPJ();
   const offen = S.sel && S.sel !== p ? Object.keys(S.pjDirty) : [];   // Speichern ist gescheitert: Eingaben nicht still verwerfen
@@ -2326,6 +2327,7 @@ async function selectProject(p){
     if (!(await confirmDialog('Änderungen nicht gespeichert', `In „${esc(S.sel.name)}“ konnten diese Angaben nicht gespeichert werden: <b>${namen.map(esc).join(', ')}</b>.<br>Beim Wechsel gehen sie verloren.`, 'Trotzdem wechseln'))) return;
   }
   S.sel = p; S.pj = null; S.pjDirty = {}; S.pjInline = new Set(); S.anl = null;
+  if (gewaehlt) gewaehlt();   // 1.66.0: erst nach einer bestätigten Wahl (die Rückfrage oben kann den Wechsel abbrechen)
   if ($('heuteLink')) $('heuteLink').classList.remove('active');
   $('list').querySelectorAll('.proj, .zrow').forEach(el => { el.classList.toggle('active', el.dataset.name === p.name); el.setAttribute('aria-pressed', String(el.dataset.name === p.name)); });
   if (!p.st){ p.scanning = true; p.st = await scanProject(p); p.scanning = false; updateRow(p); }
