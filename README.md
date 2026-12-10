@@ -2,7 +2,12 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.66.0** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.66.1** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.66.1 · 10.12.2026 – Vorwahl in der Übung
+
+- Regression aus 1.66.0: Die Vorwahl beim Start nahm nur das erste Projekt der eigenen Liste „Zuletzt geöffnet“. Die lässt Übungsrunden weg, also war in der Übung nach dem Neuladen nichts gewählt (AidKit `tests/uebung-browser.cjs` „Projektzentrale: abgerechnet“). Jetzt: Steht vorn in `zuletzt` der Apps eine Übungsrunde, die im Ordner liegt, wird sie wie bis 1.65 vorgewählt; sonst das erste Projekt der eigenen Liste, und liegt das nicht im Ordner, das erste aus `zuletzt`.
+- Test: `tests/zuletzt-gruppe-browser.cjs` Schritt 9 (Übungsrunde aus `zuletzt` wird vorgewählt, steht aber nicht in der Gruppe). sw.js Cache v69.
 
 ## Neu in 1.66.0 · 10.12.2026 – Projektliste „Zuletzt geöffnet“
 

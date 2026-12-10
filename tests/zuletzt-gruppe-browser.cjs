@@ -130,6 +130,18 @@ const [A, B, D, E, F, G, H, C] = ORDNER;   // C steht in der Nummernfolge ganz u
     assert.equal(await page.locator('#list .group[data-gruppe="zuletzt"]').count(), 0);
     assert.notEqual(await ersteGruppe(), 'zuletzt');
 
+    // 9. (1.66.1) Übung: Die eigene Liste kennt keine Übungsrunden; steht eine vorn in „zuletzt“ der Apps, wird sie wie bis 1.65
+    //    vorgewählt (sonst blieb in der Übung nach dem Neuladen nichts gewählt oder ein anderes Projekt)
+    const RUNDE = '26.9901 ÜBUNG Musterweg Testheim';
+    await page.evaluate(async r => { const a = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner'); await a.getDirectoryHandle(r, { create: true }); }, RUNDE);
+    await zuletztSetzen([RUNDE, A]);
+    await page.evaluate(() => { localStorage.setItem('spektron-liste-zuletzt', JSON.stringify(['26.0001 Nicht in diesem Ordner'])); localStorage.setItem('spektron-liste-zuletzt-suite', JSON.stringify([])); });
+    await page.reload(); await page.waitForSelector('#btnInfo');
+    await page.evaluate(async () => { const r = await navigator.storage.getDirectory(); const a = await r.getDirectoryHandle('Mosaik Archivordner'); window.showDirectoryPicker = async () => a; });
+    await oeffnen();
+    assert.equal(await page.locator('.proj.active').getAttribute('data-name'), RUNDE, 'Übungsrunde aus „zuletzt“ vorgewählt');
+    assert.ok(!(await gruppe()).includes(RUNDE), 'Übungsrunde nicht in der Gruppe');
+
     assert.deepEqual(errors, []);
     console.log(`OK (${name})`);
   } finally { await browser.close(); server.close(); }

@@ -1085,9 +1085,10 @@ const ANLAGE = (() => {
    ===================================================================================================== */
 
 /* ---------- version ---------- */
-const APP_VERSION = '1.66.0';
+const APP_VERSION = '1.66.1';
 const APP_DATE = '2026-12-10';
 const CHANGELOG = [
+  ['1.66.1', '10.12.2026', 'Übung: Beim Neuladen ist das zuletzt geöffnete Übungsprojekt wieder vorgewählt (seit 1.66.0 blieb die Auswahl leer, weil Übungsprojekte nicht unter „Zuletzt geöffnet“ stehen).'],
   ['1.66.0', '10.12.2026', 'Projektliste: Ganz oben steht jetzt die Gruppe „Zuletzt geöffnet“ mit den letzten sechs Projekten, die an diesem Rechner geöffnet wurden – in der Projektzentrale oder in einer App (LabelKit, FotoKit, PlanKit …), das neueste zuerst. Ein Klick öffnet das Projekt wie bisher; in seiner Gruppe weiter unten steht es weiterhin. Bei einer Suche entfällt die Gruppe. Die Liste ist je Rechner, also persönlich.'],
   ['1.65.0', '08.12.2026', 'Neu unter „⋯ Büro & Apps“: AsbestKit. Es rechnet aus, wie viele Proben eine Asbest-Einheit oder ein Haufwerk nach PN 98 braucht, und zählt vor Ort mit. Dazu Schulungsfälle und eine Vorlage für die Gefährdungsbeurteilung. Am Handy lässt sich AsbestKit als App installieren.'],
   ['1.64.1', '07.12.2026', 'Projektliste: Neuer Knopf „Nach Nummer“ neben „Meine“ zeigt alle Projekte in einer Reihe, höchste Nummer oben – ohne Aufteilung nach Stand. Bisher standen Projekte, die gerade beim Labor oder Büro liegen, in einer eigenen Gruppe weiter unten; in der Nummernfolge oben sah es dann so aus, als fehlten sie. Die Wahl wird gemerkt. Außerdem bleiben die Gruppenüberschriften („Braucht dich“, „Läuft …“) beim Scrollen oben stehen.'],
@@ -1952,8 +1953,13 @@ async function listProjects(){
   else if (S.sel){ const again = projects.find(p => p.name === S.sel.name); if (again) selectProject(again); }
   else{
     /* Beim Start das zuletzt geöffnete Projekt vorwählen (in einer App oder hier, siehe zuletztLesen) */
-    const z = S.zuletzt || [];   // 1.66.0: wie die Gruppe „Zuletzt geöffnet“ (enthält, was die Apps neu vorn in „zuletzt“ haben)
-    const last = projects.find(p => p.name.normalize('NFC') === String(z[0] || ''));
+    // 1.66.0: wie die Gruppe „Zuletzt geöffnet“ (enthält, was die Apps neu vorn in „zuletzt“ haben). 1.66.1: Übungsrunden stehen
+    // dort nie – steht eine vorn in „zuletzt“ der Apps (in der Übung zuletzt geöffnet), gilt sie wie bis 1.65; ebenso, wenn das
+    // erste Projekt der eigenen Liste nicht in diesem Ordner liegt.
+    const finde = n => projects.find(p => p.name.normalize('NFC') === String(n || '').normalize('NFC'));
+    let z = null; try{ z = await SUITE.get('zuletzt'); }catch(e){}
+    const appKopf = Array.isArray(z) && typeof z[0] === 'string' ? z[0] : '';
+    const last = (Uebung.RUNDE_RE.test(appKopf.normalize('NFC')) && finde(appKopf)) || finde((S.zuletzt || [])[0]) || finde(appKopf);
     if (last && token === S.scanToken && !S.sel){ await selectProject(last); const el = listZeile(last.name); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }
     else if (!S.sel) renderDetail();   // „Heute für dich“
   }
