@@ -139,6 +139,9 @@ const EINST_TEXT = '\uFEFF' + JSON.stringify(EINST, null, 2) + '\r\n';   // mit 
     assert.match(neu.fortschritt, /2 Projekte im Büro/);
     if (altRoot){
       const alt = await stand('/alt/');
+      // 1.66.0: die Gruppe „Zuletzt geöffnet“ oben ist neu (Zeilen .zrow) – sonst muss die Liste gleich bleiben
+      const ohneZuletzt = h => h.replace(/<div class="group" data-gruppe="zuletzt">[^<]*<\/div>/, '').replace(/<button type="button" class="zrow[^"]*"[\s\S]*?<\/button>/g, '');
+      neu.liste = ohneZuletzt(neu.liste);   // die alte Fassung kennt die Gruppe nicht
       for (const k of ['liste', 'fortschritt', 'durchlauf', 'auslastung', 'offenUnveraendert', 'pjNachher']) assert.equal(neu[k], alt[k], `ohne Übung wie vor diesem Zweig: ${k}`);
     }
     // „Heute für dich“ (mit Kürzel und ohne): kleiner Link zur Übung
