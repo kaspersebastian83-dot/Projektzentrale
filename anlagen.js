@@ -418,10 +418,7 @@ function zusammenstellen(o) {
     if (an) { liste.push({ nr: n, art, titel, dateien: k.dateien, zeilen: [[titel]] }); nr[art] = n; }
     zeilen.push({ art, titel, nr: n, an, fest, dateien: k.dateien, t: k.t, key: wahlKey(k), details: k.details,
       zustand: k.unvollstaendig ? 'unvollstaendig' : k.ohneNr ? 'ohneNr' : k.unklar ? 'unklar' : k.veraltet ? 'veraltet' : k.veraltet === null ? 'unbekannt' : 'ok', grund: k.grund, app: A });
-    if (art === 'bilddoku' && an) {
-      if (k.nrImDokument == null) hinweise.push(`Bilddokumentation: keine Anlagen-Nr. in FotoKit eingetragen – im Bericht ist sie Anlage ${n}.`);
-      else if (k.nrImDokument !== n) hinweise.push(`Bilddokumentation trägt „${k.nrQuelle}“, im Bericht ist sie Anlage ${n} – in FotoKit die Anlagen-Nr. ändern und die PDF neu erstellen.`);
-    }
+    // bis 1.30.1 hier Hinweise zur Anlagen-Nr. der Bilddokumentation (FotoKit) – ab 1.31.0 nennt der Bericht keine Anlagen-Nummern mehr
     if (k.ohneNr) {   // m9: vor „veraltet“ – erst klären, ob die PDF überhaupt zu diesem Projekt gehört
       if (an) hinweis(`${A.titel} ist angehakt, aber ohne Projektnummer im Namen – nicht prüfbar, ob sie zu diesem Projekt gehört.`, art, 'öffnen');
       else hinweis(`${A.titel} ohne Projektnummer im Namen – nicht prüfbar, ob sie zu diesem Projekt gehört. Nicht im Bericht; in ${A.app} neu erstellen oder trotzdem anhaken.`, art, 'öffnen');
@@ -453,9 +450,10 @@ function zusammenstellen(o) {
 /** Satz für „Probenahme und Untersuchung“: verweist auf Bilddokumentation und Probenplan, soweit angehakt. */
 function verweisSatz(nr, eine) {
   const b = nr.bilddoku, p = nr.probenplan, stelle = eine ? 'Die Entnahmestelle ist' : 'Die Entnahmestellen sind';
-  if (b && p) return `${stelle} zusätzlich in der Bilddokumentation (Anlage ${b}) und im Probenplan (Anlage ${p}) dargestellt.`;
-  if (b) return `${stelle} zusätzlich in der Bilddokumentation (Anlage ${b}) dargestellt.`;
-  if (p) return `Die Lage ${eine ? 'der Entnahmestelle' : 'der Entnahmestellen'} ist im Probenplan (Anlage ${p}) dargestellt.`;
+  // ab 1.31.0 ohne „(Anlage n)“ – das Anlagenverzeichnis im Bericht hat keine Nummern mehr (Entscheidung Dr. S 10.12.2026)
+  if (b && p) return `${stelle} zusätzlich in der Bilddokumentation und im Probenplan dargestellt.`;
+  if (b) return `${stelle} zusätzlich in der Bilddokumentation dargestellt.`;
+  if (p) return `Die Lage ${eine ? 'der Entnahmestelle' : 'der Entnahmestellen'} ist im Probenplan dargestellt.`;
   return '';
 }
 
