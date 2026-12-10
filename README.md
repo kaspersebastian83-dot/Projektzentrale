@@ -2,7 +2,11 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.66.1** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.66.2** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.66.2 · 10.12.2026 – anlagen.js wie BerichtKit 1.31.0
+
+- BerichtKit 1.31.0 (DIN 5008, PR #49) hat `anlagen.js` geändert: keine Anlagen-Nummern mehr im Bericht, also auch kein Hinweis zur Anlagen-Nr. der Bilddokumentation und kein „(Anlage n)“ im Lagesatz. Die Kopie hier war nicht nachgezogen, `tests/anlagen-gleich.cjs` schlug im nächtlichen Lauf fehl. Jetzt wieder byte-gleich. sw.js Cache v70.
 
 ## Neu in 1.66.1 · 10.12.2026 – Vorwahl in der Übung
 
