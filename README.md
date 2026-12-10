@@ -7,10 +7,11 @@ Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektda
 ## Neu in 1.66.0 · 10.12.2026 – Projektliste „Zuletzt geöffnet“
 
 - Verbesserungswunsch: Zuletzt geöffnete Projekte musste man in der Liste suchen oder die Nummer eintippen.
-- **Gruppe „Zuletzt geöffnet“** ganz oben in der Liste (`data-gruppe="zuletzt"`, Zeilen mit Klasse `zrow` statt `proj`, damit `.proj` je Projekt eindeutig bleibt), vor den Gruppen nach Stand und auch im Modus „Nach Nummer“: bis zu 6 Projekte, neuestes zuerst. Quelle ist die vorhandene Liste `zuletzt` in IndexedDB `mosaik-suite` (je Rechner und Browser, also persönlich), die die Apps schon führen. Die Projekte stehen zusätzlich in ihrer Gruppe.
-- Neu trägt auch die Projektzentrale in `zuletzt` ein (`projektOeffnen` → `zuletztMerken`, Format unverändert: Namen, höchstens 6), wenn ein Projekt von Hand geöffnet wird: Liste, „Heute für dich“, Link `#projekt=`, Dialoge Auslastung/Durchlaufzeiten. Nicht beim Vorwählen beim Start, beim Neu-Einlesen und nicht in der Übung.
-- Die Gruppe folgt den Filtern „Meine“ und Jahr; bei einer Suche entfällt sie. Beim Zurückkehren ins Fenster wird `zuletzt` neu gelesen (in einer App geöffnet → steht oben).
-- Test: neu `tests/zuletzt-gruppe-browser.cjs` (erfundene Ordnernamen). sw.js Cache v68.
+- **Gruppe „Zuletzt geöffnet“** ganz oben in der Liste (`data-gruppe="zuletzt"`, Zeilen mit Klasse `zrow` statt `proj`, damit `.proj[data-name]` je Projekt eindeutig bleibt), vor den Gruppen nach Stand und auch im Modus „Nach Nummer“: bis zu 6 Projekte, neuestes zuerst. Die Projekte stehen zusätzlich in ihrer Gruppe.
+- Eigene Liste der Projektzentrale in localStorage `spektron-liste-zuletzt` (je Rechner und Browser, also persönlich). Sie nimmt auf, was hier von Hand geöffnet wird (Liste, „Heute für dich“, Link `#projekt=`, Dialoge Auslastung/Durchlaufzeiten; nicht beim Vorwählen, Neu-Einlesen und in der Übung), und was die Apps seit dem letzten Lesen neu vorn in ihre Liste `zuletzt` (IndexedDB `mosaik-suite`) gesetzt haben (zuletzt gesehener Stand in `spektron-liste-zuletzt-suite`; beim ersten Mal wird `zuletzt` übernommen).
+- In `zuletzt` schreibt die Projektzentrale bewusst **nicht**: Dessen erster Eintrag ist für die Apps das Projekt, an dem gerade gearbeitet wird (FotoKit öffnet es beim Start und meldet einen Wechsel). Bloßes Durchklicken in der Liste soll das nicht verstellen.
+- Beim Start wird das erste Projekt der Gruppe vorgewählt (bisher: das erste aus `zuletzt`; ohne Klicks hier dasselbe) und die Zeile oben ins Bild geholt. Die Gruppe folgt „Meine“ und dem Jahresfilter, bei einer Suche entfällt sie. Beim Zurückkehren ins Fenster wird `zuletzt` neu gelesen.
+- Tests: neu `tests/zuletzt-gruppe-browser.cjs` (erfundene Ordnernamen; u. a. Klick ändert `zuletzt` nicht), `tests/zuletzt-browser.cjs` leert auch die eigene Liste. sw.js Cache v68.
 
 ## Neu in 1.65.0 · 08.12.2026 – AsbestKit anbinden
 

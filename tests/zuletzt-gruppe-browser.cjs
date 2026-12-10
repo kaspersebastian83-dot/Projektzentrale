@@ -61,13 +61,15 @@ const [A, B, D, E, F, G, H, C] = ORDNER;   // C steht in der Nummernfolge ganz u
     assert.equal(await page.locator('.zrow.active').getAttribute('data-name'), C);
     assert.ok(await page.evaluate(() => { const w = document.getElementById('listWrap').getBoundingClientRect(), z = document.querySelector('#list .zrow').getBoundingClientRect(); return z.top >= w.top && z.bottom <= w.bottom; }), 'Gruppe bleibt nach dem Vorwählen im Blick (nicht zur Zeile weiter unten gescrollt)');
     for (const o of ORDNER) assert.equal((await ohneZul()).filter(n => n === o).length, 1, `${o} genau einmal außerhalb der Gruppe`);
-    assert.deepEqual(await zuletztLesen(), [C, A, 'Gibt es nicht 99.9999'], 'Vorwählen beim Start trägt nichts ein');
+    const eigen = () => page.evaluate(() => JSON.parse(localStorage.getItem('spektron-liste-zuletzt') || '[]'));
+    assert.deepEqual(await zuletztLesen(), [C, A, 'Gibt es nicht 99.9999'], 'die Liste der Apps bleibt unberührt');
 
     // 2. Klick in der normalen Liste: Projekt rückt oben an die erste Stelle, auch im gemeinsamen Speicher
     await page.locator(`.proj[data-name="${B}"]`).click();
     await page.waitForTimeout(300);
     assert.deepEqual(await gruppe(), [B, C, A]);
-    assert.deepEqual((await zuletztLesen()).slice(0, 3), [B, C, A]);
+    assert.deepEqual((await eigen()).slice(0, 3), [B, C, A]);
+    assert.deepEqual(await zuletztLesen(), [C, A, 'Gibt es nicht 99.9999'], 'Klick in der Projektzentrale ändert „zuletzt“ der Apps nicht (FotoKit nimmt dessen erstes Projekt)');
     assert.equal(await page.locator('.zrow.active').getAttribute('data-name'), B, 'gewählt: Zeile oben');
     assert.equal(await page.locator('.proj.active').getAttribute('data-name'), B, 'gewählt: Zeile in der Gruppe (eindeutig)');
 
@@ -97,7 +99,8 @@ const [A, B, D, E, F, G, H, C] = ORDNER;   // C steht in der Nummernfolge ganz u
     assert.deepEqual(await gruppe(), [H, G, F, E, D, A]);
     await page.locator(`.proj[data-name="${C}"]`).click();
     await page.waitForTimeout(300);
-    assert.deepEqual(await zuletztLesen(), [C, H, G, F, E, D], 'gespeichert höchstens 6');
+    assert.deepEqual(await eigen(), [C, H, G, F, E, D], 'gespeichert höchstens 6');
+    assert.deepEqual(await zuletztLesen(), [H, G, F, E, D, A, B, C]);
 
     // 7. Neu laden: Reihenfolge bleibt, das neueste ist vorgewählt
     await page.reload(); await page.waitForSelector('#btnInfo');
@@ -106,8 +109,9 @@ const [A, B, D, E, F, G, H, C] = ORDNER;   // C steht in der Nummernfolge ganz u
     assert.deepEqual(await gruppe(), [C, H, G, F, E, D]);
     assert.equal(await page.locator('.zrow.active').getAttribute('data-name'), C);
 
-    // 8. Ohne „zuletzt“: keine Gruppe
+    // 8. Ohne Einträge: keine Gruppe
     await zuletztSetzen([]);
+    await page.evaluate(() => { localStorage.removeItem('spektron-liste-zuletzt'); localStorage.removeItem('spektron-liste-zuletzt-suite'); });
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await page.waitForTimeout(300);
     assert.equal(await page.locator('#list .group[data-gruppe="zuletzt"]').count(), 0);

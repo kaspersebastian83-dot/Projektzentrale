@@ -1951,9 +1951,9 @@ async function listProjects(){
   if (sprung && token === S.scanToken && await sprungOeffnen(sprung)){ /* Projekt aus dem Link */ }
   else if (S.sel){ const again = projects.find(p => p.name === S.sel.name); if (again) selectProject(again); }
   else{
-    /* Beim Start das zuletzt in einer App geöffnete Projekt vorwählen (Liste „zuletzt“ in „mosaik-suite“, von den Apps geführt) */
-    let z = null; try{ z = await SUITE.get('zuletzt'); }catch(e){}
-    const last = Array.isArray(z) && projects.find(p => p.name.normalize('NFC') === String(z[0] || '').normalize('NFC'));
+    /* Beim Start das zuletzt geöffnete Projekt vorwählen (in einer App oder hier, siehe zuletztLesen) */
+    const z = S.zuletzt || [];   // 1.66.0: wie die Gruppe „Zuletzt geöffnet“ (enthält, was die Apps neu vorn in „zuletzt“ haben)
+    const last = projects.find(p => p.name.normalize('NFC') === String(z[0] || ''));
     if (last && token === S.scanToken && !S.sel){ await selectProject(last); const el = listZeile(last.name); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }
     else if (!S.sel) renderDetail();   // „Heute für dich“
   }
@@ -2159,30 +2159,38 @@ function rowHtml(p, zul){
     <span class="chips">${chipsHtml(p)}</span></button>`;
 }
 /* ---------- Zuletzt geöffnet (1.66.0) ----------
-   Liste „zuletzt“ in „mosaik-suite“ (je Rechner und Browser, also persönlich): Namen, neuester zuerst, höchstens 6. Die Apps
-   führen sie schon; jetzt trägt auch die Projektzentrale ein, wenn jemand ein Projekt von Hand öffnet (nicht beim Vorwählen,
-   Neu-Einlesen oder in der Übung). */
-const ZULETZT_MAX = 6;
+   Eigene Liste der Projektzentrale (localStorage, je Rechner und Browser, also persönlich): Namen, neuester zuerst, höchstens 6.
+   Sie nimmt auf, was hier von Hand geöffnet wird, und was die Apps neu vorn in ihre gemeinsame Liste „zuletzt“ (mosaik-suite)
+   gesetzt haben. In „zuletzt“ schreibt die Projektzentrale bewusst nicht: deren erster Eintrag ist für die Apps „das Projekt,
+   an dem gerade gearbeitet wird“ (FotoKit öffnet es beim Start und meldet einen Wechsel) – bloßes Durchklicken hier soll das
+   nicht verstellen. */
+const ZULETZT_MAX = 6, ZUL_KEY = 'spektron-liste-zuletzt', ZUL_SUITE_KEY = 'spektron-liste-zuletzt-suite';
+const zulNamen = a => [...new Set((Array.isArray(a) ? a : []).filter(n => typeof n === 'string' && n).map(n => n.normalize('NFC')))];
+const zulLs = k => { try{ const v = lsGet(k); return v == null ? null : zulNamen(JSON.parse(v)); }catch(e){ return null; } };
+const zulLsSetzen = (k, a) => { try{ localStorage.setItem(k, JSON.stringify(a)); }catch(e){} };
+/** Neu vorn in „zuletzt“ (seit dem letzten Lesen) kommt vor die eigene Liste. true, wenn sich die eigene Liste geändert hat. */
 async function zuletztLesen(){
   let z = null; try{ z = await SUITE.get('zuletzt'); }catch(e){}
-  const neu = Array.isArray(z) ? z.filter(n => typeof n === 'string').map(n => n.normalize('NFC')) : [];
+  z = zulNamen(z);
+  const eigen = zulLs(ZUL_KEY) || [], gesehen = zulLs(ZUL_SUITE_KEY);
+  let frisch;
+  if (!gesehen) frisch = z;   // zum ersten Mal: die Liste der Apps übernehmen
+  else { const j = gesehen.length ? z.indexOf(gesehen[0]) : -1; frisch = j >= 0 ? z.slice(0, j) : z.filter(n => !gesehen.includes(n)); }
+  const neu = zulNamen([...frisch, ...eigen]).slice(0, ZULETZT_MAX);
+  zulLsSetzen(ZUL_KEY, neu); zulLsSetzen(ZUL_SUITE_KEY, z);
   const anders = (S.zuletzt || []).join('\n') !== neu.join('\n');
   S.zuletzt = neu; return anders;
 }
-async function zuletztMerken(p){
+function zuletztMerken(p){
   if (!p || S.uebung) return;
-  const n = p.name.normalize('NFC');
-  let z = null; try{ z = await SUITE.get('zuletzt'); }catch(e){}
-  const alt = Array.isArray(z) ? z.filter(x => typeof x === 'string' && x.normalize('NFC') !== n) : [];
-  const neu = [n, ...alt].slice(0, ZULETZT_MAX);
-  try{ await SUITE.set('zuletzt', neu); }catch(e){}
-  S.zuletzt = neu.map(x => x.normalize('NFC'));
+  const neu = zulNamen([p.name, ...(zulLs(ZUL_KEY) || [])]).slice(0, ZULETZT_MAX);
+  zulLsSetzen(ZUL_KEY, neu); S.zuletzt = neu;
 }
 /** Von Hand geöffnet (Liste, Heute für dich, Link, Dialoge): merken, dann öffnen. Die Liste wird neu gezeichnet, wenn sich die Reihenfolge ändert. */
 async function projektOeffnen(p){
   if (!p) return;
   const vorher = (S.zuletzt || []).join('\n');
-  await zuletztMerken(p);
+  zuletztMerken(p);
   if ((S.zuletzt || []).join('\n') !== vorher) renderList();
   return selectProject(p);
 }
