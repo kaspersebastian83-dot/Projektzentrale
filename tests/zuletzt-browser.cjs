@@ -46,6 +46,7 @@ const A = '26.0142 Teststadt', B = '26.0150 Köln';
       await new Promise((res, rej) => { const q = indexedDB.open('mosaik-suite', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv');
         q.onsuccess = () => { const t = q.result.transaction('kv', 'readwrite'); const s = t.objectStore('kv'); s.put(archiv, 'archiv'); if (z) s.put(z, 'zuletzt'); else s.delete('zuletzt'); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }; q.onerror = () => rej(q.error); });
       window.showDirectoryPicker = async () => archiv;
+      localStorage.removeItem('spektron-liste-zuletzt'); localStorage.removeItem('spektron-liste-zuletzt-suite');   // 1.66.0: eigene Liste der Projektzentrale
     }, [A, B, zuletzt]);
   };
 

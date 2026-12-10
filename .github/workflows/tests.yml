@@ -159,6 +159,8 @@ jobs:
         run: node tests/zustaendig-browser.cjs ${{ matrix.browser }}
       - name: Project list shows every project (grouped and by number)
         run: node tests/liste-vollstaendig-browser.cjs ${{ matrix.browser }}
+      - name: Project list shows recently opened projects on top
+        run: node tests/zuletzt-gruppe-browser.cjs ${{ matrix.browser }}
       - name: LabelKit daneben holen (öffnet die Übungsvorlage)
         env:
           ZWEIG: ${{ github.head_ref }}
