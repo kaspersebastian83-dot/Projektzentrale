@@ -2165,7 +2165,8 @@ function rowHtml(p, zul){
    an dem gerade gearbeitet wird“ (FotoKit öffnet es beim Start und meldet einen Wechsel) – bloßes Durchklicken hier soll das
    nicht verstellen. */
 const ZULETZT_MAX = 6, ZUL_KEY = 'spektron-liste-zuletzt', ZUL_SUITE_KEY = 'spektron-liste-zuletzt-suite';
-const zulNamen = a => [...new Set((Array.isArray(a) ? a : []).filter(n => typeof n === 'string' && n).map(n => n.normalize('NFC')))];
+// Übungsrunden („26.99nn ÜBUNG …“) nie: sie verschwinden mit der Übung und blockierten sonst Plätze (Uebung.zuletztOhne)
+const zulNamen = a => Uebung.zuletztOhne([...new Set((Array.isArray(a) ? a : []).filter(n => typeof n === 'string' && n).map(n => n.normalize('NFC')))], []);
 const zulLs = k => { try{ const v = lsGet(k); return v == null ? null : zulNamen(JSON.parse(v)); }catch(e){ return null; } };
 const zulLsSetzen = (k, a) => { try{ localStorage.setItem(k, JSON.stringify(a)); }catch(e){} };
 /** Neu vorn in „zuletzt“ (seit dem letzten Lesen) kommt vor die eigene Liste. true, wenn sich die eigene Liste geändert hat. */

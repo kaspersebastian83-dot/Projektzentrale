@@ -115,6 +115,13 @@ const [A, B, D, E, F, G, H, C] = ORDNER;   // C steht in der Nummernfolge ganz u
     await page.waitForTimeout(300);
     assert.deepEqual(await gruppe(), [B, A, D, E, F, G]);
 
+    // 7c. Übungsrunden aus den Apps (LabelKit trägt sie in „zuletzt“ ein) kommen nicht in die eigene Liste
+    await zuletztSetzen(['26.9901 ÜBUNG Musterweg Testheim', B, A, D, E, F, G]);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.waitForTimeout(300);
+    assert.ok(!(await eigen()).some(n => /ÜBUNG/.test(n)), 'keine Übungsrunde gemerkt');
+    assert.deepEqual(await gruppe(), [B, A, D, E, F, G]);
+
     // 8. Ohne Einträge: keine Gruppe
     await zuletztSetzen([]);
     await page.evaluate(() => { localStorage.removeItem('spektron-liste-zuletzt'); localStorage.removeItem('spektron-liste-zuletzt-suite'); });
