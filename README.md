@@ -2,7 +2,15 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.65.0** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.66.0** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.66.0 · 10.12.2026 – Projektliste „Zuletzt geöffnet“
+
+- Verbesserungswunsch: Zuletzt geöffnete Projekte musste man in der Liste suchen oder die Nummer eintippen.
+- **Gruppe „Zuletzt geöffnet“** ganz oben in der Liste (`data-gruppe="zuletzt"`, Zeilen mit Klasse `zrow` statt `proj`, damit `.proj` je Projekt eindeutig bleibt), vor den Gruppen nach Stand und auch im Modus „Nach Nummer“: bis zu 6 Projekte, neuestes zuerst. Quelle ist die vorhandene Liste `zuletzt` in IndexedDB `mosaik-suite` (je Rechner und Browser, also persönlich), die die Apps schon führen. Die Projekte stehen zusätzlich in ihrer Gruppe.
+- Neu trägt auch die Projektzentrale in `zuletzt` ein (`projektOeffnen` → `zuletztMerken`, Format unverändert: Namen, höchstens 6), wenn ein Projekt von Hand geöffnet wird: Liste, „Heute für dich“, Link `#projekt=`, Dialoge Auslastung/Durchlaufzeiten. Nicht beim Vorwählen beim Start, beim Neu-Einlesen und nicht in der Übung.
+- Die Gruppe folgt den Filtern „Meine“ und Jahr; bei einer Suche entfällt sie. Beim Zurückkehren ins Fenster wird `zuletzt` neu gelesen (in einer App geöffnet → steht oben).
+- Test: neu `tests/zuletzt-gruppe-browser.cjs` (erfundene Ordnernamen). sw.js Cache v68.
 
 ## Neu in 1.65.0 · 08.12.2026 – AsbestKit anbinden
 

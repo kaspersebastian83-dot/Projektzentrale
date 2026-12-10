@@ -82,13 +82,13 @@ main{flex:1;display:flex;min-height:0}
 .empty code{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);padding:1px 6px;border-radius:4px;color:var(--text)}
 
 .count{font-size:12.5px;color:var(--muted);margin:2px 4px 8px}
-.proj{width:100%;text-align:left;display:grid;grid-template-columns:86px 1fr;gap:10px;align-items:center;background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:8px 10px;margin-bottom:6px;cursor:pointer}
-.proj:hover{border-color:var(--accent-l)}
-.proj.active{background:var(--focus);border-color:var(--accent)}
-.proj .nr{font:600 13px var(--mono)}
-.proj .ort{min-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.proj .ort small{color:var(--muted);margin-left:6px}
-.proj .ort .wer{font:600 11.5px var(--mono)}
+:is(.proj,.zrow){width:100%;text-align:left;display:grid;grid-template-columns:86px 1fr;gap:10px;align-items:center;background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:8px 10px;margin-bottom:6px;cursor:pointer}
+:is(.proj,.zrow):hover{border-color:var(--accent-l)}
+:is(.proj,.zrow).active{background:var(--focus);border-color:var(--accent)}
+:is(.proj,.zrow) .nr{font:600 13px var(--mono)}
+:is(.proj,.zrow) .ort{min-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(.proj,.zrow) .ort small{color:var(--muted);margin-left:6px}
+:is(.proj,.zrow) .ort .wer{font:600 11.5px var(--mono)}
 .zust{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:-2px 0 8px;font-size:13.5px}
 .zust select{max-width:min(360px,100%)}
 .zust .m{font-size:12.5px}
@@ -109,7 +109,7 @@ main{flex:1;display:flex;min-height:0}
 .chips:empty{display:none}
 .chips{grid-column:1 / -1;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 .chips:empty{display:none}
-.proj .chips:has(> .dot:only-child){grid-column:auto}
+:is(.proj,.zrow) .chips:has(> .dot:only-child){grid-column:auto}
 .chip{font-size:11.5px;padding:1px 7px;border-radius:10px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
 .chip.yes{border-color:color-mix(in srgb,var(--ok) 55%,var(--line));color:var(--ok)}
 .chip.miss{border-style:dashed}
@@ -372,11 +372,11 @@ table.vt button{padding:2px 8px;font-size:12px;margin-left:6px}
 .listbar #btnMeine,.listbar #btnNachNr{border-radius:12px;padding:3px 11px;font-size:12.5px}
 #btnNachNr.on{background:var(--focus);border-color:var(--accent)}
 .group[data-gruppe]:not(.group-vor){position:sticky;top:var(--listbar-h,0px);z-index:2;background:var(--bg);margin:0 -4px;padding:12px 8px 6px}
-.proj{grid-template-columns:76px 1fr auto}
-.proj .mitte{min-width:0}
-.proj .stand{display:block;font-size:12px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.proj .stand:empty{display:none}
-.proj[data-gruppe=fertig],.proj[data-gruppe=vor]{opacity:.78}
+:is(.proj,.zrow){grid-template-columns:76px 1fr auto}
+:is(.proj,.zrow) .mitte{min-width:0}
+:is(.proj,.zrow) .stand{display:block;font-size:12px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(.proj,.zrow) .stand:empty{display:none}
+:is(.proj,.zrow):is([data-gruppe=fertig],[data-gruppe=vor]){opacity:.78}
 button.group-vor{display:flex;width:calc(100% - 8px);align-items:center;gap:6px;border:0;background:none;padding:4px 0;cursor:pointer;text-align:left;font:inherit;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:22px 4px 6px;border-top:1px solid var(--line);padding-top:12px;border-radius:0}
 button.group-vor::before{content:'▸';font-size:11px}
 button.group-vor[aria-expanded=true]::before{content:'▾'}
@@ -1085,9 +1085,10 @@ const ANLAGE = (() => {
    ===================================================================================================== */
 
 /* ---------- version ---------- */
-const APP_VERSION = '1.65.0';
-const APP_DATE = '2026-12-07';
+const APP_VERSION = '1.66.0';
+const APP_DATE = '2026-12-10';
 const CHANGELOG = [
+  ['1.66.0', '10.12.2026', 'Projektliste: Ganz oben steht jetzt die Gruppe „Zuletzt geöffnet“ mit den letzten sechs Projekten, die an diesem Rechner geöffnet wurden – in der Projektzentrale oder in einer App (LabelKit, FotoKit, PlanKit …), das neueste zuerst. Ein Klick öffnet das Projekt wie bisher; in seiner Gruppe weiter unten steht es weiterhin. Bei einer Suche entfällt die Gruppe. Die Liste ist je Rechner, also persönlich.'],
   ['1.65.0', '08.12.2026', 'Neu unter „⋯ Büro & Apps“: AsbestKit. Es rechnet aus, wie viele Proben eine Asbest-Einheit oder ein Haufwerk nach PN 98 braucht, und zählt vor Ort mit. Dazu Schulungsfälle und eine Vorlage für die Gefährdungsbeurteilung. Am Handy lässt sich AsbestKit als App installieren.'],
   ['1.64.1', '07.12.2026', 'Projektliste: Neuer Knopf „Nach Nummer“ neben „Meine“ zeigt alle Projekte in einer Reihe, höchste Nummer oben – ohne Aufteilung nach Stand. Bisher standen Projekte, die gerade beim Labor oder Büro liegen, in einer eigenen Gruppe weiter unten; in der Nummernfolge oben sah es dann so aus, als fehlten sie. Die Wahl wird gemerkt. Außerdem bleiben die Gruppenüberschriften („Braucht dich“, „Läuft …“) beim Scrollen oben stehen.'],
   ['1.64.0', '05.12.2026', 'Neu: RundgangKit – der 360°-Rundgang. Unter „⋯ Büro & Apps“ öffnet „RundgangKit“ die App; im Projekt unter „Mehr zum Projekt …“ öffnet „360°-Rundgang (RundgangKit)“ gleich dieses Projekt. RundgangKit zeigt die 360°-Fotos aus „Fotos\\360“ als Rundgang mit Durchgängen zum Anklicken und kann ihn als eine Datei weitergeben, die ohne Spektron läuft. Die Originalfotos bleiben unverändert; gespeichert wird nur in „_Spektron/RundgangKit“.'],
@@ -1447,7 +1448,7 @@ async function sprungOeffnen(z){
   if (!p){ banner('err', `Das Projekt „${esc(z.projekt)}“ aus dem Link liegt nicht im Archivordner „${esc(S.archive ? S.archive.name : '')}“.`); return false; }
   if (z.mitteilung && /^m\d+$/.test(z.mitteilung)) lsSet(MT_WAHL + p.name, z.mitteilung);   // gilt, wenn es sie gibt (sonst die Vorwahl)
   if (z.uebergabe){ const d = abEntwurf(p); d.wunsch = z.uebergabe; d.offen = true; }   // halb ausgefüllte Angaben (Empfänger, Hinweis) bleiben
-  await selectProject(p);
+  await projektOeffnen(p);
   const el = [...$('list').querySelectorAll('.proj')].find(e => e.dataset.name === p.name); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
   if (z.uebergabe && S.sel === p) bueroLesen(p);   // auch wenn das Projekt schon offen war
   return true;
@@ -1799,7 +1800,7 @@ function auZeichnen(){
     S.au.wahl = S.au.wahl && S.au.wahl.z === w.z && S.au.wahl.s === w.s ? null : w; auZeichnen();
   });
   $('dialog').querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
-    const p = S.projects.find(x => x.name === b.dataset.p); S.au = null; closeDialog(); if (p) selectProject(p);
+    const p = S.projects.find(x => x.name === b.dataset.p); S.au = null; closeDialog(); if (p) projektOeffnen(p);
   });
 }
 /* ---------- Durchlaufzeiten ----------
@@ -1877,7 +1878,7 @@ function dlZeichnen(){
     <div class="btns"><button id="dlZu" class="primary">Schließen</button></div>`);
   $('dialog').classList.add('dl');
   $('dlZu').onclick = closeDialog;
-  $('dialog').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = S.projects.find(x => x.name === b.dataset.p); closeDialog(); if (p) selectProject(p); });
+  $('dialog').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = S.projects.find(x => x.name === b.dataset.p); closeDialog(); if (p) projektOeffnen(p); });
 }
 function maDialog(){
   if (!S.archive) return;
@@ -1943,6 +1944,8 @@ async function listProjects(){
   others.sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true }));
   S.projects = projects; S.others = others;
   hideBanner();
+  await zuletztLesen();   // 1.66.0: Gruppe „Zuletzt geöffnet“
+  if (token !== S.scanToken) return;
   renderYears(); renderList();
   const sprung = S.sprung; S.sprung = null;
   if (sprung && token === S.scanToken && await sprungOeffnen(sprung)){ /* Projekt aus dem Link */ }
@@ -2149,11 +2152,44 @@ function ortHtml(p){
   const k = zustFuer(p).kuerzel;
   return `${esc(p.ort || '–')}${k ? ` <small class="wer" title="Zuständig: ${esc(maName(k))}">${esc(k)}</small>` : ''}`;
 }
-function rowHtml(p){
-  return `<button type="button" class="proj${S.sel === p ? ' active' : ''}" data-name="${esc(p.name)}" data-gruppe="${listGruppe(p)}" aria-pressed="${S.sel === p}">
+function rowHtml(p, zul){
+  return `<button type="button" class="${zul ? 'zrow' : 'proj'}${S.sel === p ? ' active' : ''}" data-name="${esc(p.name)}" data-gruppe="${listGruppe(p)}" aria-pressed="${S.sel === p}">
     <span class="nr">${esc(p.nr)}</span>
     <span class="mitte"><span class="ort">${ortHtml(p)}</span><span class="stand">${esc(standKurz(p))}</span></span>
     <span class="chips">${chipsHtml(p)}</span></button>`;
+}
+/* ---------- Zuletzt geöffnet (1.66.0) ----------
+   Liste „zuletzt“ in „mosaik-suite“ (je Rechner und Browser, also persönlich): Namen, neuester zuerst, höchstens 6. Die Apps
+   führen sie schon; jetzt trägt auch die Projektzentrale ein, wenn jemand ein Projekt von Hand öffnet (nicht beim Vorwählen,
+   Neu-Einlesen oder in der Übung). */
+const ZULETZT_MAX = 6;
+async function zuletztLesen(){
+  let z = null; try{ z = await SUITE.get('zuletzt'); }catch(e){}
+  const neu = Array.isArray(z) ? z.filter(n => typeof n === 'string').map(n => n.normalize('NFC')) : [];
+  const anders = (S.zuletzt || []).join('\n') !== neu.join('\n');
+  S.zuletzt = neu; return anders;
+}
+async function zuletztMerken(p){
+  if (!p || S.uebung) return;
+  const n = p.name.normalize('NFC');
+  let z = null; try{ z = await SUITE.get('zuletzt'); }catch(e){}
+  const alt = Array.isArray(z) ? z.filter(x => typeof x === 'string' && x.normalize('NFC') !== n) : [];
+  const neu = [n, ...alt].slice(0, ZULETZT_MAX);
+  try{ await SUITE.set('zuletzt', neu); }catch(e){}
+  S.zuletzt = neu.map(x => x.normalize('NFC'));
+}
+/** Von Hand geöffnet (Liste, Heute für dich, Link, Dialoge): merken, dann öffnen. Die Liste wird neu gezeichnet, wenn sich die Reihenfolge ändert. */
+async function projektOeffnen(p){
+  if (!p) return;
+  const vorher = (S.zuletzt || []).join('\n');
+  await zuletztMerken(p);
+  if ((S.zuletzt || []).join('\n') !== vorher) renderList();
+  return selectProject(p);
+}
+function zuletztProjekte(vis){
+  if (S.q.trim() || !S.zuletzt || !S.zuletzt.length) return [];
+  const sicht = new Map(vis.map(p => [p.name.normalize('NFC'), p]));
+  return S.zuletzt.map(n => sicht.get(n)).filter(Boolean).slice(0, ZULETZT_MAX);
 }
 function renderList(){
   if (!S.archive) return;
@@ -2162,9 +2198,13 @@ function renderList(){
   const ich = maPerson(lsGet(ICH_KEY));
   if (ich && S.projects.length){ const n = heuteProjekte().dich.length;
     html += `<button type="button" class="heute-link${S.sel ? '' : ' active'}" id="heuteLink"><span>☀ Heute für dich</span>${n ? `<b>${n}</b>` : ''}</button>`; }
+  // 1.66.0: „Zuletzt geöffnet“ – die letzten Projekte aus der Liste „zuletzt“ (Apps und Projektzentrale), neuestes oben.
+  // Sie stehen zusätzlich in ihrer Gruppe; bei einer Suche entfällt die Gruppe (dort zählt jeder Treffer einmal).
+  const zul = zuletztProjekte(vis);
+  if (zul.length) html += `<div class="group" data-gruppe="zuletzt">Zuletzt geöffnet · ${zul.length}</div>` + zul.map(p => rowHtml(p, true)).join('');
   // 1.64.1: „Nach Nummer“ – alle Spektron-Projekte in einer Reihe, höchste Nummer oben (ältere bleiben unten zugeklappt)
   const flach = nachNummer();
-  if (flach){ const ps = vis.filter(p => listGruppe(p) !== 'vor'); if (ps.length) html += `<div class="group" data-gruppe="nr">Nach Projektnummer · ${ps.length}</div>` + ps.map(rowHtml).join(''); }
+  if (flach){ const ps = vis.filter(p => listGruppe(p) !== 'vor'); if (ps.length) html += `<div class="group" data-gruppe="nr">Nach Projektnummer · ${ps.length}</div>` + ps.map(p => rowHtml(p)).join(''); }
   for (const [g, titel] of LISTE_GRUPPEN){
     if (flach && g !== 'vor') continue;
     const ps = vis.filter(p => listGruppe(p) === g);
@@ -2172,10 +2212,10 @@ function renderList(){
     if (g === 'vor'){   // zugeklappt; bei Suche, Jahresfilter oder gewähltem alten Projekt offen
       const auf = !!(S.vorOffen || S.q.trim() || S.year || (S.sel && ps.includes(S.sel)));
       html += `<button type="button" class="group group-vor" data-gruppe="vor" id="vorToggle" aria-expanded="${auf}" title="Projekte vor dem Spektron-Start (bis ${esc(vorherNr())}) – ${auf ? 'zuklappen' : 'aufklappen'}">${esc(titel)} · ${ps.length}</button>`
-        + (auf ? `<div class="vor-hinweis">Angelegt vor ${esc(SPEKTRON_START)} – ohne „Jetzt dran“. Arbeitet eine Spektron-App darin, rückt das Projekt nach oben.</div>` + ps.map(rowHtml).join('') : '');
+        + (auf ? `<div class="vor-hinweis">Angelegt vor ${esc(SPEKTRON_START)} – ohne „Jetzt dran“. Arbeitet eine Spektron-App darin, rückt das Projekt nach oben.</div>` + ps.map(p => rowHtml(p)).join('') : '');
       continue;
     }
-    html += `<div class="group" data-gruppe="${g}">${esc(titel)} · ${ps.length}</div>` + ps.map(rowHtml).join('');
+    html += `<div class="group" data-gruppe="${g}">${esc(titel)} · ${ps.length}</div>` + ps.map(p => rowHtml(p)).join('');
   }
   if (!S.projects.length) html += `<div class="empty"><p>In „${esc(S.archive.name)}“ wurden keine Projektordner gefunden. Erwartet werden Ordnernamen wie <code>26.0123 Köln</code>.</p></div>`;
   const andere = S.others.filter(o => o.name.normalize('NFC') !== Uebung.ORDNER);   // 1.61: der Übungsordner wird nicht genannt (nur Anzeige)
@@ -2184,10 +2224,10 @@ function renderList(){
   }
   // E5 (Audit Lauf 5): Der Hintergrund-Scan zeichnet die Liste neu, wenn ein Projekt die Gruppe wechselt. Wer mit der Tastatur in
   // der Liste steht, behält seine Stelle – sonst läge der Fokus danach auf der Seite und Enter ginge ins Leere.
-  const f = document.activeElement, fokus = f && f !== $('list') && $('list').contains(f) ? (f.dataset.name != null ? `.proj[data-name="${CSS.escape(f.dataset.name)}"]` : f.id ? '#' + CSS.escape(f.id) : '') : '';
+  const f = document.activeElement, fokus = f && f !== $('list') && $('list').contains(f) ? (f.dataset.name != null ? `.${f.classList.contains('zrow') ? 'zrow' : 'proj'}[data-name="${CSS.escape(f.dataset.name)}"]` : f.id ? '#' + CSS.escape(f.id) : '') : '';
   $('list').innerHTML = html;
   if (fokus){ const neu = $('list').querySelector(fokus); if (neu) neu.focus({ preventScroll: true }); }
-  $('list').querySelectorAll('.proj').forEach(el => el.onclick = () => selectProject(S.projects.find(p => p.name === el.dataset.name)));
+  $('list').querySelectorAll('.proj, .zrow').forEach(el => el.onclick = () => projektOeffnen(S.projects.find(p => p.name === el.dataset.name)));
   if ($('heuteLink')) $('heuteLink').onclick = zeigeHeute;
   if ($('vorToggle')) $('vorToggle').onclick = () => { S.vorOffen = $('vorToggle').getAttribute('aria-expanded') !== 'true'; renderList(); };
 }
@@ -2201,6 +2241,9 @@ function updateRow(p){
     // „Nach Nummer“: die Reihenfolge bleibt, neu gezeichnet wird nur, wenn ein älteres Projekt in die Reihe rückt oder sie verlässt
     if (nachNummer() ? (alt === 'vor') !== (neu === 'vor') : alt !== neu){ clearTimeout(S.listTimer); S.listTimer = setTimeout(renderList, 300); }
     else el.dataset.gruppe = neu; }
+  // 1.66.0: dieselbe Zeile oben in „Zuletzt geöffnet“ (bleibt dort, auch wenn die Gruppe wechselt)
+  const z = [...$('list').querySelectorAll('.zrow')].find(e => e.dataset.name === p.name);
+  if (z){ z.querySelector('.chips').innerHTML = chipsHtml(p); z.querySelector('.ort').innerHTML = ortHtml(p); z.querySelector('.stand').textContent = standKurz(p); z.dataset.gruppe = listGruppe(p); }
   if (!S.sel && S.archive){ clearTimeout(S.heuteTimer); S.heuteTimer = setTimeout(() => { if (!S.sel) renderDetail(); }, 400); }
 }
 /* ---------- Heute für dich ----------
@@ -2274,7 +2317,7 @@ async function selectProject(p){
   }
   S.sel = p; S.pj = null; S.pjDirty = {}; S.pjInline = new Set(); S.anl = null;
   if ($('heuteLink')) $('heuteLink').classList.remove('active');
-  $('list').querySelectorAll('.proj').forEach(el => { el.classList.toggle('active', el.dataset.name === p.name); el.setAttribute('aria-pressed', String(el.dataset.name === p.name)); });
+  $('list').querySelectorAll('.proj, .zrow').forEach(el => { el.classList.toggle('active', el.dataset.name === p.name); el.setAttribute('aria-pressed', String(el.dataset.name === p.name)); });
   if (!p.st){ p.scanning = true; p.st = await scanProject(p); p.scanning = false; updateRow(p); }
   const dirH = await pjDir(p), pj = await readPJ(dirH);   // Ordner der Projektdaten (für „Gespeicherte Fassungen“)
   if (S.sel !== p) return;   // inzwischen ein anderes Projekt gewählt: dessen Daten nicht überschreiben
@@ -2298,7 +2341,8 @@ async function meilensteineLaden(p, neu){
   if (S.sel !== p) return;
   stufenZeichnen(p);
 }
-window.addEventListener('focus', () => { if (S.sel && S.ms){ S.ms.delete(S.sel.name); meilensteineLaden(S.sel); } if (S.sel) bueroLesen(S.sel); });   // zurück aus BüroKit: Stand und Rückfragen neu
+window.addEventListener('focus', () => { if (S.archive) zuletztLesen().then(anders => { if (anders) renderList(); });   // 1.66.0: in einer App geöffnet → „Zuletzt geöffnet“ nachziehen
+  if (S.sel && S.ms){ S.ms.delete(S.sel.name); meilensteineLaden(S.sel); } if (S.sel) bueroLesen(S.sel); });   // zurück aus BüroKit: Stand und Rückfragen neu
 /* ---------- Ans Büro (BüroKit) ----------
    Der Sachverständige übergibt das Gutachten in einem Schritt; das Büro arbeitet in BüroKit (eigene App, Tagesliste).
    Hier nur: Stand der Büroaufgaben des Projekts, Rückfragen beantworten, Gutachten übergeben.
@@ -3348,7 +3392,7 @@ function azHandZeigen(leer){
 }
 function renderDetail(){
   const p = S.sel;
-  if (!p){ $('detail').innerHTML = heuteHtml(); $('detail').querySelectorAll('.heute-karte').forEach(el => el.onclick = () => selectProject(S.projects.find(x => x.name === el.dataset.name))); return; }
+  if (!p){ $('detail').innerHTML = heuteHtml(); $('detail').querySelectorAll('.heute-karte').forEach(el => el.onclick = () => projektOeffnen(S.projects.find(x => x.name === el.dataset.name))); return; }
   const pj = S.pj || { data: {} }, d = pj.data;
   const nrWarn = d.projektnummer && d.projektnummer !== p.nr ? `<div class="warn">Achtung: In „${PJ_FILE}“ steht Projektnummer ${esc(d.projektnummer)}, der Ordner heißt ${esc(p.nr)}. Maßgeblich ist der Ordnername.</div>` : '';
   const ro = pj.error || pj.newer, stand = arbeitsstand(p), ms = S.ms && S.ms.get(p.name);
@@ -4719,7 +4763,7 @@ function helpHtml(){
   ${helpDiagram()}
   <div class="cap">Durchgezogene Pfeile: Die App speichert dort. Gestrichelt: PlanKit liest die Proben aus LabelKit und die in ResultKit übernommenen Messwerte.</div>
   <ol>
-    <li><b>Projektzentrale:</b> Links stehen die Projekte in Gruppen: <b>„Braucht dich“</b> (der nächste Schritt liegt bei dir), <b>„Läuft“</b> (Labor oder Büro sind dran), <b>„Abgeschlossen“</b>. Rechts im Projekt steht oben <b>„Jetzt dran“</b> mit einem Knopf in der Farbe der App, in der es weitergeht, darunter <b>sechs Kacheln</b> – dieselben wie oben in jeder App: Proben · Fotos · Labor · Plan · Bericht · Abrechnung. Jede Kachel zeigt ✓ (die Datei der App ist da) und ihren Stand; ein Klick öffnet die App. Die Kacheln sind eine Orientierung aus dem Dateibestand – jede App geht jederzeit. Darunter <b>„Ans Büro übergeben“</b> und die <b>Projektdaten</b> (oben „Projektdaten ändern“). Den <b>Arbeitszettel</b> aus dem Ordner „Arbeitszettel“ liest die Projektzentrale beim ersten Öffnen eines Projekts von selbst und trägt ihn in leere Felder ein; die Zeile über „Jetzt dran“ sagt, was passiert ist (mit „Ansehen“ und „Rückgängig“), oder warum nicht. Ein anderes PDF geht über „Andere Datei wählen …“ in den Projektdaten. Seltenes steht unter <b>„Mehr zum Projekt …“</b>: einen bestimmten Bericht öffnen, Anlage Probenahme, Ordner, frühere Versandangaben.</li>
+    <li><b>Projektzentrale:</b> Links stehen die Projekte in Gruppen: <b>„Braucht dich“</b> (der nächste Schritt liegt bei dir), <b>„Läuft“</b> (Labor oder Büro sind dran), <b>„Abgeschlossen“</b>; ganz oben steht <b>„Zuletzt geöffnet“</b> mit den letzten sechs Projekten, die an diesem Rechner offen waren. Rechts im Projekt steht oben <b>„Jetzt dran“</b> mit einem Knopf in der Farbe der App, in der es weitergeht, darunter <b>sechs Kacheln</b> – dieselben wie oben in jeder App: Proben · Fotos · Labor · Plan · Bericht · Abrechnung. Jede Kachel zeigt ✓ (die Datei der App ist da) und ihren Stand; ein Klick öffnet die App. Die Kacheln sind eine Orientierung aus dem Dateibestand – jede App geht jederzeit. Darunter <b>„Ans Büro übergeben“</b> und die <b>Projektdaten</b> (oben „Projektdaten ändern“). Den <b>Arbeitszettel</b> aus dem Ordner „Arbeitszettel“ liest die Projektzentrale beim ersten Öffnen eines Projekts von selbst und trägt ihn in leere Felder ein; die Zeile über „Jetzt dran“ sagt, was passiert ist (mit „Ansehen“ und „Rückgängig“), oder warum nicht. Ein anderes PDF geht über „Andere Datei wählen …“ in den Projektdaten. Seltenes steht unter <b>„Mehr zum Projekt …“</b>: einen bestimmten Bericht öffnen, Anlage Probenahme, Ordner, frühere Versandangaben.</li>
     <li><b>LabelKit – Kachel „Proben“:</b> Proben anlegen, Etiketten drucken, Laborübergabe erstellen, <b>Strg+S</b>. Alles landet in „Laboraufträge“.</li>
     <li><b>FotoKit – Kachel „Fotos“:</b> Fotos benennen und die Bilddokumentation als PDF erstellen (Ordner „Fotos“).</li>
     <li><b>ResultKit – Kachel „Labor“:</b> Zeigt, was beim Labor ist, was zurück ist und was fehlt. Kommt der Prüfbericht: XML und PDF dort importieren, prüfen und <b>„Ergebnisse übernehmen“</b>. FotoKits Ergebnistabelle nimmt die Werte von selbst.</li>

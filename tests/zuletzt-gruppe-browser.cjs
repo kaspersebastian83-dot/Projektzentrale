@@ -1,0 +1,117 @@
+// Gruppe „Zuletzt geöffnet“ oben in der Projektliste (1.66.0): node tests/zuletzt-gruppe-browser.cjs [chromium|webkit]
+// Quelle ist die Liste „zuletzt“ in IndexedDB „mosaik-suite“ (Apps und Projektzentrale). Alle Namen sind erfunden.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const playwright = require('playwright');
+
+const name = process.argv[2] || 'chromium';
+const root = path.join(__dirname, '..');
+const ORDNER = ['26.0918 Musterweg Fiktivstadt', '26.0917 Testallee Beispielort', '26.0916 Probenring Testheim', '26.0915 Am Musterfeld Probedorf',
+  '26.0914 Laborgasse Testort', '26.0913 Beispielplatz Musterhausen', '26.0912 Fiktivstr. Testdorf', '26.0911 Erfundener Weg Beispielstadt'];
+const [A, B, C, D, E, F, G, H] = ORDNER;
+
+(async () => {
+  const server = http.createServer((req, res) => {
+    const f = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html');
+    if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()){ res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html; charset=utf-8' : f.endsWith('.js') ? 'application/javascript' : 'application/octet-stream' });
+    res.end(fs.readFileSync(f));
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const browser = await playwright[name].launch(); require('./spektron-start-test.cjs')(browser);
+  try{
+    const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+    await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
+    await page.waitForSelector('#btnInfo');
+    const kann = await page.evaluate(async () => {
+      try{ const r = await navigator.storage.getDirectory(); const h = await r.getFileHandle('probe', { create: true }); if (!h.createWritable) return false; await r.removeEntry('probe'); return 'showDirectoryPicker' in window; }catch(e){ return false; }
+    });
+    if (!kann){ assert.deepEqual(errors, []); console.log(`OK (${name}, ohne Ordnerzugriff: nur Laden geprüft)`); return; }
+
+    const zuletztSetzen = z => page.evaluate(z => new Promise((res, rej) => { const q = indexedDB.open('mosaik-suite', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv');
+      q.onsuccess = () => { const t = q.result.transaction('kv', 'readwrite'); t.objectStore('kv').put(z, 'zuletzt'); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }; q.onerror = () => rej(q.error); }), z);
+    const zuletztLesen = () => page.evaluate(() => new Promise((res, rej) => { const q = indexedDB.open('mosaik-suite', 1);
+      q.onsuccess = () => { const r = q.result.transaction('kv').objectStore('kv').get('zuletzt'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }; q.onerror = () => rej(q.error); }));
+    await page.evaluate(async ordner => {
+      const r = await navigator.storage.getDirectory();
+      for await (const [n] of r.entries()) await r.removeEntry(n, { recursive: true });
+      const archiv = await r.getDirectoryHandle('Mosaik Archivordner', { create: true });
+      for (const n of ordner) await archiv.getDirectoryHandle(n, { create: true });
+      window.showDirectoryPicker = async () => archiv;
+    }, ORDNER);
+    await zuletztSetzen([C, A, 'Gibt es nicht 99.9999']);   // von einer App geführt; Unbekanntes wird übergangen
+
+    const gruppe = () => page.evaluate(() => [...document.querySelectorAll('#list .zrow')].map(e => e.dataset.name));
+    const ersteGruppe = () => page.evaluate(() => document.querySelector('#list .group')?.dataset.gruppe);
+    const ohneZul = () => page.evaluate(() => [...document.querySelectorAll('#list .proj')].map(e => e.dataset.name));
+    const oeffnen = async () => { await page.locator('#btnStart, #btnArchive').first().click(); await page.locator('.proj').first().waitFor();
+      await page.waitForFunction(() => !document.querySelector('#list .chip.wait'), null, { timeout: 20000 }); await page.waitForTimeout(500); };
+    await oeffnen();
+
+    // 1. Beim Start: Gruppe ganz oben, Reihenfolge aus „zuletzt“; vorgewählt ist das neueste; jedes Projekt steht weiter in seiner Gruppe
+    assert.equal(await ersteGruppe(), 'zuletzt');
+    assert.match(await page.locator('#list .group[data-gruppe="zuletzt"]').textContent(), /^Zuletzt geöffnet · 2$/);
+    assert.deepEqual(await gruppe(), [C, A]);
+    assert.equal(await page.locator('.zrow.active').getAttribute('data-name'), C);
+    for (const o of ORDNER) assert.equal((await ohneZul()).filter(n => n === o).length, 1, `${o} genau einmal außerhalb der Gruppe`);
+    assert.deepEqual(await zuletztLesen(), [C, A, 'Gibt es nicht 99.9999'], 'Vorwählen beim Start trägt nichts ein');
+
+    // 2. Klick in der normalen Liste: Projekt rückt oben an die erste Stelle, auch im gemeinsamen Speicher
+    await page.locator(`.proj[data-name="${B}"]`).click();
+    await page.waitForTimeout(300);
+    assert.deepEqual(await gruppe(), [B, C, A]);
+    assert.deepEqual((await zuletztLesen()).slice(0, 3), [B, C, A]);
+    assert.equal(await page.locator('.zrow.active').getAttribute('data-name'), B, 'gewählt: Zeile oben');
+    assert.equal(await page.locator('.proj.active').getAttribute('data-name'), B, 'gewählt: Zeile in der Gruppe (eindeutig)');
+
+    // 3. Klick in der Gruppe selbst
+    await page.locator(`.zrow[data-name="${A}"]`).click();
+    await page.waitForTimeout(300);
+    assert.deepEqual(await gruppe(), [A, B, C]);
+    assert.match(await page.locator('#detail').textContent(), /26\.0918/);
+
+    // 4. „Nach Nummer“: Gruppe bleibt oben, die Nummernreihe darunter vollständig
+    await page.click('#btnNachNr');
+    assert.equal(await ersteGruppe(), 'zuletzt');
+    assert.deepEqual(await gruppe(), [A, B, C]);
+    assert.deepEqual(await ohneZul(), ORDNER);
+    await page.click('#btnNachNr');
+
+    // 5. Suche: keine Gruppe, jeder Treffer einmal
+    await page.fill('#q', '26.0917'); await page.waitForTimeout(200);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#list .proj')].map(e => e.dataset.name)), [B]);
+    await page.fill('#q', ''); await page.waitForTimeout(200);
+    assert.deepEqual(await gruppe(), [A, B, C]);
+
+    // 6. In einer App geöffnet (Liste „zuletzt“ geändert) und zurück ins Fenster: Gruppe zieht nach, höchstens 6
+    await zuletztSetzen([H, G, F, E, D, A, B, C]);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.waitForTimeout(300);
+    assert.deepEqual(await gruppe(), [H, G, F, E, D, A]);
+    await page.locator(`.proj[data-name="${C}"]`).click();
+    await page.waitForTimeout(300);
+    assert.deepEqual(await zuletztLesen(), [C, H, G, F, E, D], 'gespeichert höchstens 6');
+
+    // 7. Neu laden: Reihenfolge bleibt, das neueste ist vorgewählt
+    await page.reload(); await page.waitForSelector('#btnInfo');
+    await page.evaluate(async () => { const r = await navigator.storage.getDirectory(); const a = await r.getDirectoryHandle('Mosaik Archivordner'); window.showDirectoryPicker = async () => a; });
+    await oeffnen();
+    assert.deepEqual(await gruppe(), [C, H, G, F, E, D]);
+    assert.equal(await page.locator('.zrow.active').getAttribute('data-name'), C);
+
+    // 8. Ohne „zuletzt“: keine Gruppe
+    await zuletztSetzen([]);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator('#list .group[data-gruppe="zuletzt"]').count(), 0);
+    assert.notEqual(await ersteGruppe(), 'zuletzt');
+
+    assert.deepEqual(errors, []);
+    console.log(`OK (${name})`);
+  } finally { await browser.close(); server.close(); }
+})().catch(e => { console.error(e); process.exit(1); });
