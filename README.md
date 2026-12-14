@@ -2,7 +2,14 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.66.2** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.67.0** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.67.0 · 14.12.2026 – Prüfbericht in ResultKit einer Mitteilung zugeordnet
+
+- ResultKit 2.8.0 schreibt in `_Ergebnisse.json` je Prüfbericht `berichte[].mitteilung` (z. B. `"m2"`), wenn jemand ihn dort von Hand einer Mitteilung zugeordnet hat. `mitteilungen.js` behält das im Auszug (`ergebnisAuszug`), `wahlAus()` macht daraus PDF → Mitteilung.
+- Anlagen-Liste (`pruefberichteFuer`): Ein so zugeordneter Prüfbericht steht nur in dieser Mitteilung („in ResultKit dieser Mitteilung zugeordnet“), in keiner anderen – vor der Regel nach dem Laborauftrag und auch, wenn LabelKit nur einen Auftrag kennt. Eine Wahl, deren Mitteilung es nicht gibt, zählt nicht (Hinweis an der Zeile).
+- P9: Nennt BerichtKit einen Prüfbericht, den ResultKit einer anderen Mitteilung zugeordnet hat, wird die Zeile gelb (nie still entfernt).
+- Gleiche Regel (MITTEILUNG-JE-BERICHT v1) in ResultKit `src/mitteilung.ts` und BerichtKit `bericht-mitteilung.js`; `mitteilungen.js` liegt byte-gleich in BerichtKit.
 
 ## Neu in 1.66.2 · 10.12.2026 – anlagen.js wie BerichtKit 1.31.0
 

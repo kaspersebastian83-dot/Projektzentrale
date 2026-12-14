@@ -1085,9 +1085,10 @@ const ANLAGE = (() => {
    ===================================================================================================== */
 
 /* ---------- version ---------- */
-const APP_VERSION = '1.66.2';
+const APP_VERSION = '1.67.0';
 const APP_DATE = '2026-12-10';
 const CHANGELOG = [
+  ['1.67.0', '14.12.2026', 'Mitteilungen: Ist ein Prüfbericht in ResultKit (ab 2.8.0) von Hand einer Mitteilung zugeordnet, schlägt die Anlagen-Liste ihn nur dort vor („in ResultKit dieser Mitteilung zugeordnet“) – auch wenn sein Laborauftrag woanders hingehört oder LabelKit nur einen Auftrag kennt. Nennt BerichtKit ihn in einer anderen Mitteilung, wird die Zeile gelb.'],
   ['1.66.2', '10.12.2026', 'Anlagen der Mitteilungen wie in BerichtKit 1.31.0: Der Bericht nennt keine Anlagen-Nummern mehr, deshalb entfällt auch hier der Hinweis zur Anlagen-Nr. der Bilddokumentation aus FotoKit.'],
   ['1.66.1', '10.12.2026', 'Übung: Beim Neuladen ist das zuletzt geöffnete Übungsprojekt wieder vorgewählt (seit 1.66.0 blieb die Auswahl leer, weil Übungsprojekte nicht unter „Zuletzt geöffnet“ stehen).'],
   ['1.66.0', '10.12.2026', 'Projektliste: Ganz oben steht jetzt die Gruppe „Zuletzt geöffnet“ mit den letzten sechs Projekten, die an diesem Rechner geöffnet wurden – in der Projektzentrale oder in einer App (LabelKit, FotoKit, PlanKit …), das neueste zuerst. Ein Klick öffnet das Projekt wie bisher; in seiner Gruppe weiter unten steht es weiterhin. Bei einer Suche entfällt die Gruppe. Die Liste ist je Rechner, also persönlich.'],
@@ -3064,7 +3065,13 @@ function mtEingaben(p, st, d){
   const anl = st.anl || [], im = o => anl.filter(x => abKey(x.ordner) === abKey(o)).map(x => ({ name: x.name, t: x.t || 0 }));
   return { pj: d, fotos: im('Fotos').filter(x => /\.pdf$/i.test(x.name)), plaene: im('Pläne'), labor: im('Laborergebnisse').filter(x => /\.pdf$/i.test(x.name)),
     vorhanden: new Set([...anl.map(x => abKey(x.rel)), ...(st.word || []).map(w => abKey(w.rel))]), fk: st.fk || null, bk: st.bk || [], ordnerName: p.name, projektNr: p.nr,
-    ...(lageVon(p) ? { lage: lageVon(p) } : {}) };   // 1.55: nur bei Kennungen in LabelKit (sonst alles wie 1.54.0)
+    ...(lageVon(p) ? { lage: lageVon(p) } : {}),   // 1.55: nur bei Kennungen in LabelKit (sonst alles wie 1.54.0)
+    ...(wahlVon(p) ? { wahl: wahlVon(p) } : {}) };  // 1.67: Prüfberichte, die in ResultKit von Hand einer Mitteilung zugeordnet sind
+}
+/** Wahl von Hand je Prüfbericht aus der ResultKit-Übernahme (Map PDF → Mitteilung) – null ohne Wahl oder ohne lesbare Übernahme. */
+function wahlVon(p){
+  const er = Mitteilungen.wahlAus && p.st && !p.st.err && p.st.subs.laberg ? p.st.subs.laberg.ergebnisse : null;
+  return er && !er.fehler && er.lage ? Mitteilungen.wahlAus(er.lage) : null;
 }
 /** Stand der Mitteilungen des gewählten Projekts: { l (Liste mit Zustand), listen (Anlagen je Mitteilung), m (gewählt, nur bei
     mehreren), e } – null, solange Word-Dateien oder Büroaufgaben nicht gelesen sind (dann gilt alles wie bisher). */

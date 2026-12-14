@@ -373,6 +373,43 @@ console.log('OK mitteilungen: Kacheltext je Mitteilung ändert nur Text und gelb
   assert.deepEqual(pb(M.anlagenListen(M.liste(dW, w19, []), E2(dW, lab(A1, A2), lage, { bk: [bk1] }), A), 'm1').map(z => z[0]), [A1]);
   console.log('OK mitteilungen 1.55: P9 – BerichtKit-Zeile gelb, wenn der Prüfbericht laut Auftrag zur anderen Mitteilung gehört (nie still entfernt)');
 
+  // 1.67.0: Prüfbericht in ResultKit (2.8.0) von Hand einer Mitteilung zugeordnet (berichte[].mitteilung) – MITTEILUNG-JE-BERICHT v1
+  {
+    const roh = (wahl) => { const o = fix('ergebnisse-2.7.0-A.json'); for (const b of o.berichte) if (wahl[b.sources.pdf]) b.mitteilung = wahl[b.sources.pdf]; return o; };
+    const w = wahl => M.wahlAus(M.ergebnisAuszug(roh(wahl)));
+    assert.equal(M.ergebnisAuszug(roh({ [A1]: 'm2' })).berichte[0].mitteilung, 'm2');
+    assert.ok(!('mitteilung' in M.ergebnisAuszug(roh({})).berichte[1]), 'ohne Wahl kein Feld');
+    assert.equal(w({}), null, 'keine Wahl → null');
+    assert.deepEqual([...w({ [A1]: 'm2' })], [[A1.toLowerCase(), 'm2']]);
+    assert.equal(M.wahlAus({ berichte: [{ pdf: A1, mitteilung: 'm1' }, { pdf: A1, mitteilung: 'm2' }] }), null, 'widersprüchlich für dieselbe PDF → keine Wahl');
+    const dH = mit(['a1'], ['a2']), lH = M.liste(dH, w19, []), lgA = M.auftragsLage(LK2, erg('A'));
+    // Nachanalyse-Fall: Bericht mit Proben aus Auftrag 1, in ResultKit der 2. Mitteilung zugeordnet → nur in der 2.
+    let LH = M.anlagenListen(lH, E2(dH, lab(A1, A2), lgA, { wahl: w({ [A1]: 'm2' }) }), A);
+    assert.deepEqual(pb(LH, 'm1'), [['–', '', '', '', '']], 'm1 ohne A1: nur „Prüfbericht folgt“');
+    assert.deepEqual(pb(LH, 'm2'), [[A1, 'in ResultKit dieser Mitteilung zugeordnet', '', '', ''], [A2, 'aus Auftrag 2', '', '', '']]);
+    // auch ohne Lage (LabelKit mit nur einem Auftrag): die Wahl gilt, anderswo nicht vorgeschlagen
+    LH = M.anlagenListen(lH, E2(dH, lab(A1, A2), null, { wahl: w({ [A2]: 'm2' }) }), A);
+    assert.deepEqual(pb(LH, 'm1').map(z => z[0]), [A1]);
+    assert.deepEqual(pb(LH, 'm2').map(z => [z[0], z[1]]), [[A1, 'noch in keiner Mitteilung'], [A2, 'in ResultKit dieser Mitteilung zugeordnet']]);
+    // Mitteilung gibt es nicht → zählt wie ohne Wahl, mit Satz
+    LH = M.anlagenListen(lH, E2(dH, lab(A1, A2), lgA, { wahl: w({ [A1]: 'm7' }) }), A);
+    assert.deepEqual(pb(LH, 'm1'), [[A1, 'aus Auftrag 1', 'in ResultKit der Mitteilung „m7“ zugeordnet, die es nicht (mehr) gibt – zählt wie ohne Wahl', '', '']]);
+    // ohne Wahl genau wie bisher
+    assert.deepEqual(pb(M.anlagenListen(lH, E2(dH, lab(A1, A2), lgA, { wahl: null }), A), 'm2'), [[A2, 'aus Auftrag 2', '', '', '']]);
+    // P9 mit Wahl: BerichtKit nennt A1 in der 1., ResultKit hat ihn der 2. zugeordnet → gelb; A2 von Hand der 1. zugeordnet → nicht gelb
+    const bkH = { datei: w19[0].name, am: '2026-08-25T10:00:00.000Z', anlagen: [`Laborergebnisse/${A1}`, `Laborergebnisse/${A2}`] };
+    LH = M.anlagenListen(lH, E2(dH, lab(A1, A2), lgA, { bk: [bkH], wahl: w({ [A1]: 'm2', [A2]: 'm1' }) }), A);
+    assert.deepEqual(pb(LH, 'm1').map(z => [z[0], z[4]]), [[A1, 'in ResultKit der 2. Mitteilung zugeordnet – in BerichtKit abwählen oder hier entfernen'], [A2, '']]);
+    assert.deepEqual(M.pfade(LH.get('m1').zeilen), bkH.anlagen, 'nie still entfernt');
+    // P9 ohne Lage: die Wahl reicht für die gelbe Zeile
+    LH = M.anlagenListen(lH, E2(dH, lab(A1, A2), null, { bk: [bkH], wahl: w({ [A2]: 'm2' }) }), A);
+    assert.deepEqual(pb(LH, 'm1').map(z => [z[0], z[4]]), [[A1, ''], [A2, 'in ResultKit der 2. Mitteilung zugeordnet – in BerichtKit abwählen oder hier entfernen']]);
+    // eine Mitteilung: Wahl ohne Wirkung
+    const l1 = M.liste(pj, [w19[0]], []);
+    assert.equal(l1.mehrere, false);
+    console.log('OK mitteilungen 1.67: Prüfbericht in ResultKit von Hand zugeordnet – nur dort vorgeschlagen, auch ohne Lage; ungültige Wahl mit Satz; P9 gelb');
+  }
+
   // Kacheltexte je Mitteilung (P7)
   lage = M.auftragsLage(LK2, erg('nur1'));
   d = mit(['a1'], ['a2']); l = M.liste(d, w19, []); L = M.anlagenListen(l, E2(d, lab(A1), lage), A);
