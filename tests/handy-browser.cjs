@@ -119,6 +119,8 @@ let schritt = 'Start';
   assert.equal(await handy.evaluate(() => location.hash), '', 'Daten nicht in der Adresse lassen');
   assert.match(await handy.locator('header h1').innerText(), /^26\.0301 /);
   assert.match(await handy.locator('.meldung').innerText(), /auf dem Handy gespeichert/);
+  assert.equal(await handy.locator('#appleKarten').count(), 0, 'Android: nur Google Maps');
+  assert.equal(await handy.locator('#iosHinweis, #iosWebapp').count(), 0);
   assert.equal(await handy.locator('a.gross').getAttribute('href'), 'https://www.google.com/maps/dir/?api=1&destination=Musterstra%C3%9Fe%2012%2C%2099999%20Teststadt');
   assert.deepEqual(await handy.locator('a.tel').evaluateAll(l => l.map(a => a.getAttribute('href'))), ['tel:0999333444']);
   assert.match(await handy.locator('.notiz').innerText(), /<b>kein HTML<\/b>/, 'Notizen als Text, nie als HTML');
@@ -153,7 +155,37 @@ let schritt = 'Start';
   await handy.locator('.meldung').waitFor();
   assert.deepEqual(await handy.locator('.zeile').evaluateAll(l => l.map(z => z.dataset.nr)), ['26.0398']);
 
+  // 9) iPhone (1.69.0): Kennung eines iPhones – zusätzlich Apple Karten, Hinweise zu Safari (7 Tage, Home-Bildschirm)
+  schritt = 'iPhone';
+  if (name === 'chromium'){
+    const { userAgent, viewport, deviceScaleFactor, isMobile, hasTouch } = playwright.devices['iPhone 15'];
+    const iphoneCtx = await browser.newContext({ userAgent, viewport, deviceScaleFactor, isMobile, hasTouch });
+    const iphone = await iphoneCtx.newPage();
+    iphone.on('pageerror', e => errors.push('iPhone: ' + e.message));
+    await iphone.goto(url);
+    await iphone.locator('#loeschen').waitFor();
+    assert.equal(await iphone.evaluate(() => location.hash), '');
+    assert.equal(await iphone.locator('a.gross:not(.zweit)').getAttribute('href'), 'https://www.google.com/maps/dir/?api=1&destination=Musterstra%C3%9Fe%2012%2C%2099999%20Teststadt', 'Google Maps bleibt oben');
+    assert.equal(await iphone.locator('#appleKarten').getAttribute('href'), 'https://maps.apple.com/directions?destination=Musterstra%C3%9Fe%2012%2C%2099999%20Teststadt&mode=driving');
+    assert.match(await iphone.locator('#appleKarten').innerText(), /Route in Apple Karten/);
+    await iphone.locator('.zurueck').click();
+    assert.match(await iphone.locator('#iosHinweis').innerText(), /7 Tage[\s\S]*Web-App/);
+    assert.equal(await iphone.locator('#iosWebapp').count(), 0);
+    // als Web-App vom Home-Bildschirm gestartet: eigener Speicher → deutlicher Hinweis
+    const webapp = await iphoneCtx.newPage();
+    await webapp.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
+    await webapp.goto(basis + 'unterwegs/');
+    assert.match(await webapp.locator('#iosWebapp').innerText(), /in Safari an, nicht in dieser Home-Bildschirm-App/);
+    // zu alter Browser (ohne DecompressionStream „deflate-raw“): klare Meldung statt „nicht lesbar“
+    const alt = await iphoneCtx.newPage();
+    await alt.addInitScript(() => { delete window.DecompressionStream; });
+    await alt.goto(url);
+    assert.match(await alt.locator('.meldung.fehler').innerText(), /zu alt[\s\S]*iOS 16\.4/);
+    assert.equal(await alt.evaluate(() => location.hash), '', 'auch dann die Daten nicht in der Adresse lassen');
+    await iphoneCtx.close();
+  }
+
   assert.deepEqual(errors, []);
   await browser.close(); server.close();
-  console.log(`OK (${name}): Uhrzeit Termin 1 und weitere, QR-Dialog, unsichere Adresse, Handy-Seite, Liste, Ablauf, kaputter Code, Löschen`);
+  console.log(`OK (${name}): Uhrzeit Termin 1 und weitere, QR-Dialog, unsichere Adresse, Handy-Seite, Liste, Ablauf, kaputter Code, Löschen${name === 'chromium' ? ', iPhone (Apple Karten, Safari-Hinweise, alter Browser)' : ''}`);
 })().catch(async e => { console.error(`FEHLER bei „${schritt}“:`, e); if (errors.length) console.error(errors); process.exit(1); });

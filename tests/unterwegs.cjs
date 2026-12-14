@@ -19,6 +19,8 @@ const qrcode = require(path.join(__dirname, '..', 'vendor', 'qrcode', 'qrcode.js
   assert.deepEqual(z('EFH'), { ziel: 'Teststadt', sicher: false }, 'nichts erkennbar: Schadenort');
   assert.deepEqual(z(''), { ziel: 'Teststadt', sicher: false });
   assert.deepEqual(z(undefined, ''), { ziel: '', sicher: false });
+  assert.equal(U.appleMapsLink('Musterstraße 12, 99999 Teststadt'), 'https://maps.apple.com/directions?destination=Musterstra%C3%9Fe%2012%2C%2099999%20Teststadt&mode=driving');
+  assert.equal(U.kannAuspacken(), true, 'Node 18+ kann deflate-raw');
   assert.equal(U.mapsLink('Musterstraße 12, 99999 Teststadt'), 'https://www.google.com/maps/dir/?api=1&destination=Musterstra%C3%9Fe%2012%2C%2099999%20Teststadt');
 
   // Telefonnummern ab 6 Ziffern werden Links; kürzere Zahlen (Hausnummer, PLZ, Durchwahl) nicht

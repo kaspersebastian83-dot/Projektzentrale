@@ -2,7 +2,15 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.68.0** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.69.0** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.69.0 · 14.12.2026 – „Aufs Handy“ auch fürs iPhone
+
+- Den QR-Code mit der iPhone-Kamera scannen, „Spektron unterwegs“ öffnet sich in Safari (DecompressionStream „deflate-raw“ gibt es ab iOS 16.4; ältere Browser bekommen eine klare Meldung statt „Code nicht lesbar“).
+- Auf iPhone/iPad zusätzlich **„Route in Apple Karten“** (`#appleKarten`, `https://maps.apple.com/directions?destination=…&mode=driving`, Unified Maps URLs ab iOS 18.4). „Route in Google Maps“ bleibt oben; der Link öffnet die Google-Maps-App, wenn sie installiert ist.
+- Zwei Eigenheiten von Safari stehen als Hinweis auf der Seite: Safari kann den Speicher einer Seite löschen, die 7 Tage nicht geöffnet wurde (darum kurz vor dem Termin scannen; die Seite bittet zusätzlich mit `navigator.storage.persist()` ums Behalten). Und eine Web-App auf dem Home-Bildschirm hat eigenen Speicher, getrennt von Safari: Gescannte Projekte landen in Safari. Als Web-App gestartet zeigt die Seite das deutlich (`#iosWebapp`); als Lesezeichen (Schalter „Web-App“ aus) öffnet das Symbol Safari und sieht die Projekte.
+- `apple-touch-icon` und Titel für den Home-Bildschirm. Service Worker der Handy-Seite v2, Projektzentrale v73.
+- Getestet mit Chromium und iPhone-Kennung (Playwright „iPhone 15“). WebKit selbst lief in der Testumgebung nicht; ein echter Scan mit einem iPhone steht noch aus.
 
 ## Neu in 1.68.0 · 14.12.2026 – „Aufs Handy“: Projekt per QR-Code für den Ortstermin
 
