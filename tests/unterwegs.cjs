@@ -13,6 +13,8 @@ const qrcode = require(path.join(__dirname, '..', 'vendor', 'qrcode', 'qrcode.js
   assert.deepEqual(z('EFH, Musterstr. 1 99999 Teststadt'), { ziel: 'Musterstr. 1 99999 Teststadt', sicher: true }, 'Straße und Ort in einem Stück');
   assert.deepEqual(z('EFH; Beispielweg 3a; 99998 Beispielstadt'), { ziel: 'Beispielweg 3a, 99998 Beispielstadt', sicher: true });
   assert.deepEqual(z('Musterweg 3'), { ziel: 'Musterweg 3, Teststadt', sicher: false }, 'ohne PLZ: Schadenort dazu, nicht sicher');
+  assert.deepEqual(z('Musterstr. 12, Teststadt'), { ziel: 'Musterstr. 12, Teststadt', sicher: false }, 'abgekürzte Straße ohne PLZ (Codex-Review #116)');
+  assert.deepEqual(z('EFH; Beispielstr.3'), { ziel: 'Beispielstr.3, Teststadt', sicher: false });
   assert.deepEqual(z('99999 Teststadt'), { ziel: '99999 Teststadt', sicher: false }, 'ohne Straße nicht sicher');
   assert.deepEqual(z('EFH'), { ziel: 'Teststadt', sicher: false }, 'nichts erkennbar: Schadenort');
   assert.deepEqual(z(''), { ziel: 'Teststadt', sicher: false });
@@ -24,6 +26,8 @@ const qrcode = require(path.join(__dirname, '..', 'vendor', 'qrcode', 'qrcode.js
     { text: 'Regulierer: Herr Regel ' }, { text: '09991234567', tel: 'tel:09991234567' }, { text: '\nASP: Frau Probe ' },
     { text: '0999 333444', tel: 'tel:0999333444' }, { text: ', ' }, { text: '0999-12345', tel: 'tel:099912345' }, { text: ' od. 12346' }]);
   assert.deepEqual(U.telefone('+49 999 1234567'), [{ text: '+49 999 1234567', tel: 'tel:+499991234567' }]);
+  assert.deepEqual(U.telefone('+49 (0)999 123456'), [{ text: '+49 (0)999 123456', tel: 'tel:+49999123456' }], '(0) nach Landesvorwahl nicht wählen (Codex-Review #116)');
+  assert.deepEqual(U.telefone('+49 ( 0 ) 999-123456'), [{ text: '+49 ( 0 ) 999-123456', tel: 'tel:+49999123456' }]);
   assert.deepEqual(U.telefone('Musterstraße 12, 99999 Teststadt'), [{ text: 'Musterstraße 12, 99999 Teststadt' }]);
   assert.deepEqual(U.telefone(''), []);
   // „/“ zwischen zwei ganzen Nummern trennt sie (Codex-Review #116); innerhalb einer Nummer (Vorwahl/Anschluss) nicht

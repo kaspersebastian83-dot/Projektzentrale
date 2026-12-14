@@ -26,7 +26,7 @@
       if (vor && /\d/.test(vor) && !strasseDrin) return { ziel: `${vor}, ${teile[plz]}`, sicher: true };
       return { ziel: teile[plz], sicher: strasseDrin };
     }
-    const str = teile.find(s => /(stra(ss|ß)e|str\.|weg|platz|allee|gasse|ring|damm|ufer|chaussee|markt)\b.*\d/i.test(s));
+    const str = teile.find(s => /((stra(ss|ß)e|weg|platz|allee|gasse|ring|damm|ufer|chaussee|markt)\b|str\.).*\d/i.test(s));
     if (str) return { ziel: txt(ort) ? `${str}, ${txt(ort)}` : str, sicher: false };
     return { ziel: txt(ort), sicher: false };
   }
@@ -39,7 +39,11 @@
   function telefone(s){
     const out = [], t = String(s == null ? '' : s), re = /\+?\d[\d \/\-()]{4,}\d/g;
     const ziffern = x => x.replace(/\D/g, '');
-    const link = x => ({ text: x, tel: 'tel:' + (x.trim().startsWith('+') ? '+' : '') + ziffern(x) });
+    // „+49 (0)30 …“: die (0) nach der Landesvorwahl wird nicht mitgewählt (Codex-Review #116)
+    const link = x => {
+      const intl = x.trim().startsWith('+');
+      return { text: x, tel: 'tel:' + (intl ? '+' + ziffern(x.replace(/\(\s*0\s*\)/g, '')) : ziffern(x)) };
+    };
     let m, ab = 0;
     while ((m = re.exec(t))){
       if (ziffern(m[0]).length < 6) continue;
