@@ -59,6 +59,7 @@ jobs:
       - run: node tests/rueckmeldung-link.cjs
       - run: node tests/stufen.cjs
       - run: node tests/ortstermine.cjs
+      - run: node tests/unterwegs.cjs
       - name: BerichtKit daneben holen (Anlagen-Baustein byte-gleich prüfen)
         env:
           ZWEIG: ${{ github.head_ref }}
@@ -141,6 +142,8 @@ jobs:
         run: node tests/durchlauf-neu-browser.cjs ${{ matrix.browser }}
       - name: Further site visits in the project data – add, change, remove, two windows, photo count, hand-over (1.53)
         run: node tests/ortstermine-browser.cjs ${{ matrix.browser }}
+      - name: „Aufs Handy“ (1.68) – time of the site visit, QR dialog, phone page Spektron unterwegs (route, call, list, expiry, delete)
+        run: node tests/handy-browser.cjs ${{ matrix.browser }}
       - name: FotoKit daneben holen (speichert nach der Projektzentrale – weitereMitteilungen bleibt)
         env:
           ZWEIG: ${{ github.head_ref }}

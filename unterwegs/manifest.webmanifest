@@ -1,0 +1,16 @@
+{
+  "name": "Spektron unterwegs",
+  "short_name": "Unterwegs",
+  "description": "Projektdaten für den Ortstermin – aus der Projektzentrale per QR-Code aufs Handy geholt.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef4fb",
+  "theme_color": "#245a93",
+  "icons": [
+    { "src": "../icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "../icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
