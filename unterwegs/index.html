@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#245a93">
+<title>Spektron unterwegs</title>
+<link rel="icon" href="../icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--bg:#eef4fb;--karte:#fff;--text:#17222e;--leise:#44515f;--akzent:#245a93;--akzent-hell:#e3eefa;--linie:#dde6f0;--gelb:#fff8e6;--gelb-rand:#ecd9a4;--rot:#8a2a1f}
+@media (prefers-color-scheme:dark){:root{--bg:#121a23;--karte:#1c2733;--text:#e6edf5;--leise:#a9b6c4;--akzent:#2f6aa8;--akzent-hell:#24364a;--linie:#2c3a49;--gelb:#2e2a1c;--gelb-rand:#5a4c22;--rot:#f19a8e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 'Segoe UI',Roboto,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+header{background:var(--akzent);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 16px 14px;display:flex;align-items:flex-start;gap:6px;position:sticky;top:0;z-index:2}
+header .klein{font-size:12px;letter-spacing:.05em;opacity:.9}
+header h1{margin:2px 0 0;font-size:22px;line-height:1.2}
+header .unter{font-size:14px;opacity:.92;margin-top:2px}
+.zurueck{width:44px;height:44px;flex:0 0 44px;border:0;background:none;color:#fff;font-size:26px;cursor:pointer;margin-left:-8px}
+main{padding:14px 14px 28px;display:flex;flex-direction:column;gap:12px;max-width:640px;margin:0 auto}
+.karte{background:var(--karte);border-radius:14px;padding:14px 16px;box-shadow:0 1px 3px rgba(20,40,70,.12)}
+.titel{font-size:12px;font-weight:600;color:var(--leise);letter-spacing:.05em;text-transform:uppercase;margin-bottom:6px}
+.zeile{display:flex;background:var(--karte);border-radius:14px;box-shadow:0 1px 3px rgba(20,40,70,.12);overflow:hidden}
+.zeile button.auf{flex:1;text-align:left;background:none;border:0;padding:14px 12px 14px 16px;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-width:0}
+.zeile .wann{font-size:14px;font-weight:600;color:var(--akzent)}
+@media (prefers-color-scheme:dark){.zeile .wann{color:#8fbbe8}}
+.zeile .wer{font-size:18px;font-weight:700}
+.zeile .was{font-size:14px;color:var(--leise);overflow-wrap:anywhere}
+.zeile.vorbei{opacity:.7}
+.route-klein{width:68px;flex:0 0 68px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--akzent-hell);color:var(--akzent);text-decoration:none;font-size:13px;font-weight:600}
+@media (prefers-color-scheme:dark){.route-klein{color:#cfe2f7}}
+.route-klein span{font-size:22px;line-height:1}
+.gross{display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;border-radius:12px;background:var(--akzent);color:#fff;text-decoration:none;font-size:17px;font-weight:600;border:0;width:100%;font-family:inherit;cursor:pointer}
+.adresse{font-size:18px;font-weight:600;white-space:pre-line;overflow-wrap:anywhere;margin-bottom:10px}
+.hinweis{font-size:13px;color:var(--leise);margin-top:8px}
+dl{margin:0;display:grid;grid-template-columns:minmax(136px,38%) 1fr;gap:6px 10px;font-size:15px}
+dt{color:var(--leise);hyphens:auto;overflow-wrap:break-word}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-space:pre-line}
+.beteiligt{padding:8px 0;border-top:1px solid var(--linie)}.beteiligt:first-of-type{border-top:0;padding-top:0}
+.beteiligt .rolle{font-size:13px;color:var(--leise)}
+.beteiligt .text{white-space:pre-line;overflow-wrap:anywhere}
+a.tel{display:inline-block;padding:2px 10px;margin:2px 0;border-radius:16px;background:var(--akzent-hell);color:var(--akzent);font-weight:600;text-decoration:none;min-height:32px;line-height:28px}
+@media (prefers-color-scheme:dark){a.tel{color:#cfe2f7}}
+.notiz{background:var(--gelb);border:1px solid var(--gelb-rand)}
+.notiz .text{white-space:pre-line;overflow-wrap:anywhere}
+.fuss{font-size:13px;color:var(--leise);padding:0 4px}
+.loeschen{min-height:46px;border-radius:12px;border:1px solid var(--linie);background:var(--karte);color:var(--rot);font:inherit;font-weight:600;cursor:pointer}
+.meldung{background:#e5f4ea;color:#14532d;border-radius:12px;padding:10px 14px;font-weight:600}
+.meldung.fehler{background:#fdecea;color:#7a1d12}
+.leer{text-align:center;color:var(--leise);padding:24px 8px}
+.leer b{color:var(--text)}
+ol.schritte{margin:8px 0 0;padding-left:20px}
+</style>
+</head>
+<body>
+<header id="kopf"></header>
+<main id="inhalt" aria-live="polite"></main>
+<script src="unterwegs-daten.js"></script>
+<script>
+'use strict';
+/* Spektron unterwegs (Projektzentrale 1.68.0): zeigt Projekte, die mit „Aufs Handy“ (QR-Code) aufs Handy geholt wurden.
+   Alles bleibt in diesem Browser (localStorage „spektron-unterwegs“); nichts wird hochgeladen. 30 Tage nach dem letzten
+   Termin wird ein Projekt von selbst gelöscht. Alle Texte kommen über textContent auf die Seite (nie als HTML). */
+const SPEICHER = 'spektron-unterwegs';
+const $ = id => document.getElementById(id);
+const heute = () => new Date().toLocaleDateString('sv-SE');
+function el(tag, attr, ...kinder){
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attr || {})) if (v != null && v !== false) { if (k === 'text') e.textContent = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? '' : v); }
+  for (const k of kinder.flat(Infinity)) if (k != null && k !== false) e.append(k);
+  return e;
+}
+function lesen(){
+  try{ const o = JSON.parse(localStorage.getItem(SPEICHER) || '{}'); return o && typeof o.projekte === 'object' && o.projekte ? o : { v: 1, projekte: {} }; }
+  catch(_){ return { v: 1, projekte: {} }; }
+}
+function schreiben(o){ localStorage.setItem(SPEICHER, JSON.stringify(o)); }
+/** Abgelaufene Projekte (letzter Termin + 30 Tage) löschen. */
+function aufraeumen(){
+  const o = lesen(); let weg = 0;
+  for (const [nr, e] of Object.entries(o.projekte)){
+    if (!e || !Unterwegs.pruefen(e.auszug)){ delete o.projekte[nr]; weg++; continue; }
+    const bis = Unterwegs.loeschenAm(e.auszug, e.geholt);
+    if (bis && bis < heute()){ delete o.projekte[nr]; weg++; }
+  }
+  if (weg) schreiben(o);
+  return o;
+}
+const terminText = t => t ? `${Unterwegs.wochentag(t[0])} ${Unterwegs.de(t[0])}${t[1] ? ', ' + t[1] + ' Uhr' : ''}` : 'ohne Termin';
+const naechster = a => Unterwegs.naechster(a.t, heute());
+const route = a => Unterwegs.mapsLink(a.z || a.o || '');
+function textMitTelefon(s){
+  return Unterwegs.telefone(s).map(x => x.tel ? el('a', { class: 'tel', href: x.tel, 'aria-label': 'Anrufen: ' + x.text }, '☎ ' + x.text) : document.createTextNode(x.text));
+}
+const kurzObjekt = a => String(a.a || '').split(/\n/).map(s => s.trim()).filter(Boolean).join(', ');
+
+function liste(meldung){
+  const o = aufraeumen(), l = Object.values(o.projekte), h = heute();
+  // Kommende Termine zuerst (der nächste oben), danach vergangene (der jüngste oben)
+  const schl = e => { const t = naechster(e.auszug); return t ? t[0] + ' ' + (t[1] || '') : ''; };
+  const kommt = l.filter(e => schl(e) && schl(e).slice(0, 10) >= h).sort((x, y) => schl(x).localeCompare(schl(y)));
+  const war = l.filter(e => !kommt.includes(e)).sort((x, y) => schl(y).localeCompare(schl(x)));
+  l.splice(0, l.length, ...kommt, ...war);
+  $('kopf').replaceChildren(el('div', {}, el('div', { class: 'klein', text: 'SPEKTRON UNTERWEGS' }), el('h1', { text: 'Meine Ortstermine' }),
+    el('div', { class: 'unter', text: l.length ? `${l.length} Projekt${l.length === 1 ? '' : 'e'} auf diesem Handy` : 'Noch keine Projekte auf diesem Handy' })));
+  const kinder = [];
+  if (meldung) kinder.push(el('div', { class: 'meldung' + (meldung.fehler ? ' fehler' : ''), role: 'status', text: meldung.text }));
+  for (const e of l){
+    const a = e.auszug, t = naechster(a), vorbei = !t || t[0] < h;
+    kinder.push(el('div', { class: 'zeile' + (vorbei ? ' vorbei' : ''), 'data-nr': a.n },
+      el('button', { type: 'button', class: 'auf', onclick: () => zeigen(a.n, true) },
+        el('span', { class: 'wann', text: terminText(t) + (t && t[2] ? ' · ' + t[2] : '') }),
+        el('span', { class: 'wer', text: `${a.n} ${a.o || ''}`.trim() }),
+        kurzObjekt(a) ? el('span', { class: 'was', text: kurzObjekt(a) }) : null),
+      el('a', { class: 'route-klein', href: route(a), target: '_blank', rel: 'noopener', 'aria-label': `Route zu ${a.n} in Google Maps` }, el('span', { 'aria-hidden': 'true', text: '➤' }), 'Route')));
+  }
+  if (!l.length) kinder.push(el('div', { class: 'karte leer' }, el('b', { text: 'So kommt ein Projekt aufs Handy:' }),
+    el('ol', { class: 'schritte', style: 'text-align:left' }, el('li', { text: 'In der Projektzentrale das Projekt öffnen.' }), el('li', { text: 'Oben „Aufs Handy“ klicken.' }), el('li', { text: 'Den QR-Code mit der Kamera dieses Handys scannen.' }))));
+  kinder.push(el('p', { class: 'fuss', text: `Die Projekte liegen nur in diesem Browser auf dem Handy und werden ${Unterwegs.TAGE_BEHALTEN} Tage nach dem letzten Termin von selbst gelöscht. Änderungen im Büro kommen erst mit einem neuen Scan.` }));
+  $('inhalt').replaceChildren(...kinder);
+  document.title = 'Spektron unterwegs';
+}
+
+function zeigen(nr, merken, meldung){
+  const o = aufraeumen(), e = o.projekte[nr];
+  if (!e) return liste();
+  if (merken) history.pushState({ nr }, '', location.pathname);
+  const a = e.auszug, t = naechster(a);
+  $('kopf').replaceChildren(el('button', { type: 'button', class: 'zurueck', 'aria-label': 'Zurück zur Liste', onclick: () => history.state && history.state.nr ? history.back() : liste(), text: '‹' }),
+    el('div', {}, el('h1', { text: `${a.n} ${a.o || ''}`.trim() }), el('div', { class: 'unter', text: terminText(t) + (t && t[2] ? ' · ' + t[2] : '') })));
+  const k = [];
+  if (meldung) k.push(el('div', { class: 'meldung', role: 'status', text: meldung }));
+  k.push(el('section', { class: 'karte', 'aria-label': 'Adresse' }, el('div', { class: 'titel', text: 'Objekt / Adresse' }),
+    el('div', { class: 'adresse', text: a.a || a.z || a.o || '–' }),
+    el('a', { class: 'gross', href: route(a), target: '_blank', rel: 'noopener' }, el('span', { 'aria-hidden': 'true', text: '➤' }), 'Route in Google Maps'),
+    el('div', { class: 'hinweis', text: `Ziel: ${a.z || a.o || '–'}${a.zs ? '' : ' – Adresse nicht sicher erkannt, bitte prüfen.'}` })));
+  if (a.t && a.t.length > 1) k.push(el('section', { class: 'karte' }, el('div', { class: 'titel', text: 'Ortstermine' }),
+    el('dl', {}, a.t.map((x, i) => [el('dt', { text: `Termin ${i + 1}` }), el('dd', { text: terminText(x) + (x[2] ? ' · ' + x[2] : '') })]))));
+  if (a.k) k.push(el('section', { class: 'karte' }, el('div', { class: 'titel', text: 'Ansprechpartner und Beteiligte' }),
+    a.k.map(([rolle, text]) => el('div', { class: 'beteiligt' }, el('div', { class: 'rolle', text: rolle }), el('div', { class: 'text' }, textMitTelefon(text))))));
+  if (a.d) k.push(el('section', { class: 'karte' }, el('div', { class: 'titel', text: 'Schaden und Auftrag' }),
+    el('dl', {}, a.d.map(([x, y]) => [el('dt', { text: x }), el('dd', { text: y })]))));
+  if (a.no) k.push(el('section', { class: 'karte notiz' }, el('div', { class: 'titel', text: 'Notizen' }), el('div', { class: 'text' }, textMitTelefon(a.no))));
+  if (a.st) k.push(el('section', { class: 'karte' }, el('div', { class: 'titel', text: 'Stand im Büro' }),
+    el('dl', {}, a.st.map(([x, y]) => [el('dt', { text: x }), el('dd', { text: y })]))));
+  const stand = new Date(a.s), bis = Unterwegs.loeschenAm(a, e.geholt);
+  k.push(el('p', { class: 'fuss', text: `Stand ${isNaN(stand) ? '' : stand.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })} aus der Projektzentrale · nur auf diesem Handy gespeichert${bis ? ' · wird am ' + Unterwegs.de(bis) + ' gelöscht' : ''}` }));
+  k.push(el('button', { type: 'button', class: 'loeschen', id: 'loeschen', onclick: () => {
+    if (!confirm(`${a.n} vom Handy löschen?`)) return;
+    const o2 = lesen(); delete o2.projekte[a.n]; schreiben(o2);
+    history.replaceState(null, '', location.pathname); liste({ text: `${a.n} gelöscht.` });
+  } }, 'Vom Handy löschen'));
+  $('inhalt').replaceChildren(...k);
+  document.title = `${a.n} · Spektron unterwegs`;
+  scrollTo(0, 0);
+}
+
+addEventListener('popstate', e => { if (e.state && e.state.nr) zeigen(e.state.nr, false); else liste(); });
+addEventListener('hashchange', () => { if (location.hash.length > 1) start(); });   // neuer Code, während die Seite schon offen ist
+
+async function start(){
+  const h = location.hash;
+  if (h.length > 1){
+    // Die Daten nie in der Adresse lassen (Verlauf, Teilen): sofort entfernen, dann lesen
+    history.replaceState(null, '', location.pathname);
+    const a = await Unterwegs.auspacken(h);
+    if (!a) return liste({ fehler: true, text: 'Der QR-Code ließ sich nicht lesen. Bitte in der Projektzentrale „Aufs Handy“ neu öffnen und noch einmal scannen.' });
+    const o = lesen(), vorher = o.projekte[a.n];
+    o.projekte[a.n] = { auszug: a, geholt: new Date().toISOString() };
+    schreiben(o);
+    return zeigen(a.n, true, `${a.n} ${a.o || ''} ${vorher ? 'aktualisiert' : 'auf dem Handy gespeichert'}.`.replace(/\s+/g, ' '));
+  }
+  liste();
+}
+start();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

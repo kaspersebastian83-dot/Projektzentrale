@@ -2,7 +2,17 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.67.0** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.68.0** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.68.0 · 14.12.2026 – „Aufs Handy“: Projekt per QR-Code für den Ortstermin
+
+- Wunsch: auf der Fahrt zum Ortstermin alle Angaben zum Projekt am Handy, mit Route in Google Maps. Das Handy kommt nicht an den Archivordner am Terminalserver, darum bringt ein QR-Code einen Auszug hinüber.
+- **„📱 Aufs Handy“** oben im Projekt (`#aufsHandy`, `data-aktion="handy"`) öffnet einen Dialog mit QR-Code (`#handyQr`), dem erkannten Ziel der Route (gelber Hinweis, wenn die Adresse nicht sicher erkannt ist), dem nächsten Termin und „Link kopieren“. Der Dialog schreibt nichts.
+- **Handy-Seite „Spektron unterwegs“** (`unterwegs/`, `…/Projektzentrale/unterwegs/`): liest den Auszug aus dem Teil hinter `#`, nimmt ihn sofort aus der Adresse, speichert ihn im Browser des Handys (localStorage `spektron-unterwegs`) und zeigt: Adresse mit „Route in Google Maps“ (Maps-URL `dir/?api=1&destination=…`), Termine, Ansprechpartner und Beteiligte mit Telefonnummern zum Antippen (`tel:`), Schaden und Auftrag, Notizen, Stand im Büro (Jetzt dran, Proben, Fotos, Labor, Plan). Liste „Meine Ortstermine“ (kommende oben), „Vom Handy löschen“, von selbst gelöscht 30 Tage nach dem letzten Termin. Offline über einen eigenen Service Worker (`unterwegs/sw.js`, Cache-Präfix `spektron-unterwegs:`), installierbar (`unterwegs/manifest.webmanifest`). Alle Texte über `textContent`.
+- **Datenweg** (`unterwegs/unterwegs-daten.js`, von Projektzentrale und Handy-Seite geladen): Auszug als JSON (Format `su1`, nur nicht leere Angaben) → `deflate-raw` (CompressionStream) → Base43 (Zeichen des QR-Alphanumerik-Modus ohne Leerzeichen und `%`) → `#p=1.<Daten>`. Im QR-Code steht der Anfang der Adresse im Byte-Modus, die Daten im Alphanumerik-Modus (rund ein Viertel kleiner als Base64); Fehlerkorrektur M bis 89 Module, sonst L. Der Teil hinter `#` wird vom Browser nie an GitHub geschickt. Ziel der Route: aus „Objekt / Adresse“ Straße + PLZ/Ort (auch mehrzeilig aus dem Arbeitszettel), sonst der Schadenort.
+- **Uhrzeit des Ortstermins** (optional): Termin 1 → `ortsterminUhrzeit` (`HH:MM`, Feld rechts neben dem Datum), weitere Termine → `weitereOrtstermine[].uhrzeit` (neue Spalte „Uhrzeit“ in der Terminliste; leer = Feld fehlt). Andere Apps behalten das Feld als unbekanntes Feld.
+- QR-Bibliothek: qrcode-generator 2.0.4 (Kazuhiko Arase, MIT) unverändert in `vendor/qrcode/`.
+- Tests: neu `tests/unterwegs.cjs` (Ziel, Telefonnummern, Termine, Auszug, Packen/Auspacken, fremde Daten, Löschdatum, Größe des QR-Codes) und `tests/handy-browser.cjs` (Uhrzeit Termin 1 und weitere, Dialog, unsichere Adresse, Handy-Seite mit Route, Anrufen, Liste, Ablauf nach 30 Tagen, kaputter Code, Löschen). sw.js Cache v72 (mit `unterwegs/unterwegs-daten.js` und `vendor/qrcode/qrcode.js`).
 
 ## Neu in 1.67.0 · 14.12.2026 – Prüfbericht in ResultKit einer Mitteilung zugeordnet
 
@@ -483,7 +493,7 @@ Die App läuft vollständig im Browser auf dem eigenen Rechner. **Ordner, Dateie
 | Absprung | `../labelkit/?projekt=<Ordnername>` (LabelKit) · `../Bildumbenenner/?projekt=<Ordnername>` (FotoKit) · `../Probenplan/?projekt=<Ordnername>` (PlanKit, mit `&aktion=anlage` direkt zur Anlage) · `../berichtkit/#projekt=<Ordnername>&art=asbest|brand` (BerichtKit: „Asbestbericht“ / „Brandbericht“) · `../aufwandkit/?projekt=<Ordnername>` (BelegKit) · `../reisekosten-pro/` (SpesenKit, ohne Projekt) |
 | Offline-Speicher | Jede App verwaltet nur Caches mit eigenem Präfix (`projektzentrale:`, `bildumbenenner:`, `probenplan:`, `aufwandkit:`, `reisekosten-pro:`; LabelKit hat keinen Service Worker). |
 
-Felder in `_Projekt.json`: `projektnummer`, `schadenort`, `objekt`, `nutzung` (`Wohnen` | `Büro` | `Öffentlich` | `Gesundheit & Labor` | `Gewerbe/Industrie` | `Landwirtschaft`; PlanKit: Gewerbe/Industrie und Landwirtschaft → VdS-Referenz Industrie, sonst Wohn-/Büroräume), `brandgut` (optional), `auftraggeber`, `versicherer` (ab 1.37), `schadennummer`, `schadenereignis`, `schadendatum`, `ortstermin`, `auftragsdatum` (Daten `JJJJ-MM-TT`), `sachverstaendiger`, `versicherungsnehmer`, `sachverstaendigerBeteiligt`, `sanierung`, `kontakte`, `notizen`, `zustaendig` (`{ kuerzel, gesetzt: "manuell", am, von }`, fehlt = wie Ordnername), `verteiler` (`{ versicherung|sachverstaendiger|versicherungsnehmer|sanierung: { an: true, versandt: "JJJJ-MM-TT" } }`), `arbeitszettel` (`{ datei, sha256, titel, eingelesen }`), `geaendert`, `geaendertMit`.
+Felder in `_Projekt.json`: `projektnummer`, `schadenort`, `objekt`, `nutzung` (`Wohnen` | `Büro` | `Öffentlich` | `Gesundheit & Labor` | `Gewerbe/Industrie` | `Landwirtschaft`; PlanKit: Gewerbe/Industrie und Landwirtschaft → VdS-Referenz Industrie, sonst Wohn-/Büroräume), `brandgut` (optional), `auftraggeber`, `versicherer` (ab 1.37), `schadennummer`, `schadenereignis`, `schadendatum`, `ortstermin`, `auftragsdatum` (Daten `JJJJ-MM-TT`), `ortsterminUhrzeit` (optional, `HH:MM`, ab 1.68; weitere Termine: `weitereOrtstermine[].uhrzeit`), `sachverstaendiger`, `versicherungsnehmer`, `sachverstaendigerBeteiligt`, `sanierung`, `kontakte`, `notizen`, `zustaendig` (`{ kuerzel, gesetzt: "manuell", am, von }`, fehlt = wie Ordnername), `verteiler` (`{ versicherung|sachverstaendiger|versicherungsnehmer|sanierung: { an: true, versandt: "JJJJ-MM-TT" } }`), `arbeitszettel` (`{ datei, sha256, titel, eingelesen }`), `geaendert`, `geaendertMit`.
 
 ## Neue Version veröffentlichen
 
@@ -518,6 +528,8 @@ node tests/zuletzt-browser.cjs chromium         # zuletzt geöffnete Projekte, V
 node tests/zustaendig-browser.cjs chromium      # Mitarbeiterliste, Zuständig, Meine Projekte, unlesbare Liste, Konflikt
 node tests/wechsel-browser.cjs chromium         # Projektwechsel nach gescheitertem Speichern: nichts geht still verloren
 node tests/team-browser.cjs chromium            # TeamKit im Rahmen (braucht ../teamkit): Knopf, Schlagzeile, Öffnen/Schließen, Esc, Fokus
+node tests/unterwegs.cjs                        # Auszug fürs Handy: Ziel, Telefon, Termine, Packen, Löschen, QR-Größe
+node tests/handy-browser.cjs chromium           # „Aufs Handy“: Uhrzeit, QR-Dialog, Handy-Seite, Liste, Ablauf, Löschen
 ```
 
 Die Test-Arbeitszettel in `tests/fixtures/` sind frei erfunden (gleiche Form wie das Original, keine echten Daten).
@@ -528,6 +540,8 @@ GitHub führt alle Tests bei jedem Pull Request aus (`.github/workflows/tests.ym
 
 - `index.html` – die komplette App
 - `durchlauf.js` – Rechnung der Durchlaufzeiten (ohne Oberfläche, mit Node testbar)
+- `unterwegs/` – Handy-Seite „Spektron unterwegs“ (`index.html`, `sw.js`, `manifest.webmanifest`) und `unterwegs-daten.js` (Auszug, Packen, Ziel der Route – auch von der Projektzentrale geladen)
+- `vendor/qrcode/` – QR-Code-Bibliothek (qrcode-generator, MIT)
 - `buero-aufgaben.js` – Büroaufgaben je Projekt (`_Buero`), byte-gleich mit BüroKit
 - `buero/` – nur noch Weiterleitung zu BüroKit
 - `vendor/pdfjs/` – pdf.js (Apache-2.0, siehe `LICENSE` dort), nur zum Lesen der Arbeitszettel; wird bei Bedarf geladen

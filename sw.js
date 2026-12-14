@@ -8,9 +8,9 @@
    This worker therefore only ever touches caches with its own prefix and only answers requests inside its own scope. */
 const SCOPE = self.registration.scope;
 const PREFIX = 'projektzentrale:' + SCOPE + ':';
-const CACHE = PREFIX + 'v71';
+const CACHE = PREFIX + 'v72';
 const LEGACY = [];
-const ASSETS = ['./', './index.html', './spektron-ordner.js', './spektron-umzug.js', './project-store.js', './durchlauf.js', './buero-aufgaben.js', './stufen.js', './ortstermine.js', './anlagen.js', './laborauftraege.js', './mitteilungen.js', './word-luecken.js', './word-wahl.js', './word-kennzeilen.js', './uebung.js', './uebung-labelkit-vorlage.json', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
+const ASSETS = ['./', './index.html', './spektron-ordner.js', './spektron-umzug.js', './project-store.js', './durchlauf.js', './buero-aufgaben.js', './stufen.js', './ortstermine.js', './anlagen.js', './laborauftraege.js', './mitteilungen.js', './word-luecken.js', './word-wahl.js', './word-kennzeilen.js', './uebung.js', './uebung-labelkit-vorlage.json', './unterwegs/unterwegs-daten.js', './vendor/qrcode/qrcode.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
   './buero/', './buero/index.html',   // nur noch Weiterleitung zu BüroKit
   './archiv/', './archiv/index.html', './archiv/auswertung.js', './archiv/lesen.js', './archiv/archiv.js', './archiv/archiv.css',
   './vendor/pdfjs/pdf.min.js', './vendor/pdfjs/pdf.worker.min.js']   // pdf.js für „Arbeitszettel einlesen“ – auch offline
@@ -34,7 +34,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || !req.url.startsWith(SCOPE)) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const pageIndex = ['buero/', 'archiv/'].map(d => new URL(d, SCOPE).href).filter(d => req.url.startsWith(d)).map(d => d + 'index.html')[0] || INDEX;
+    const pageIndex = ['buero/', 'archiv/', 'unterwegs/'].map(d => new URL(d, SCOPE).href).filter(d => req.url.startsWith(d)).map(d => d + 'index.html')[0] || INDEX;
     const fromNet = fetch(req, { cache: 'no-store' }).then(res => {
       if (res.ok && res.type === 'basic') cache.put(req.mode === 'navigate' ? pageIndex : req, res.clone());
       return res;
