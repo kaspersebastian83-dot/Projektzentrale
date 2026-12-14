@@ -293,6 +293,9 @@ const EINST_TEXT = '\uFEFF' + JSON.stringify(EINST, null, 2) + '\r\n';   // mit 
       // nur in einer Runde mit Übungs-Kennzeichen: Projektdaten inzwischen ohne „uebung: true“ → nichts angelegt
       const pjText = (await liesDatei(...U1, '_Spektron', '_Projekt.json')).text;
       await alt.evaluate(() => window.dispatchEvent(new Event('focus'))); await alt.locator('#uebFotos2').waitFor({ timeout: 10000 });
+      // „focus“ liest auch die Projektdaten neu. Ist das erst nach dem Schreiben unten fertig, sieht es „uebung: false“ und nimmt den
+      // Knopf vor dem Klick weg (CI-Lauf 14.12.2026 auf main, Zeitfrage). Darum erst abwarten, bis das Neulesen durch ist.
+      await alt.waitForTimeout(1500); await alt.locator('#uebFotos2').waitFor({ timeout: 10000 });
       const pjSchreiben = t => page.evaluate(async ([U1, t]) => { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner'); for (const x of [...U1, '_Spektron']) d = await d.getDirectoryHandle(x);
         const w = await (await d.getFileHandle('_Projekt.json')).createWritable(); await w.write(t); await w.close(); }, [U1, t]);
       await pjSchreiben(JSON.stringify({ ...JSON.parse(pjText), uebung: false }, null, 2));
