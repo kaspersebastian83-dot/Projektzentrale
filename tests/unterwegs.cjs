@@ -26,6 +26,13 @@ const qrcode = require(path.join(__dirname, '..', 'vendor', 'qrcode', 'qrcode.js
   assert.deepEqual(U.telefone('+49 999 1234567'), [{ text: '+49 999 1234567', tel: 'tel:+499991234567' }]);
   assert.deepEqual(U.telefone('Musterstraße 12, 99999 Teststadt'), [{ text: 'Musterstraße 12, 99999 Teststadt' }]);
   assert.deepEqual(U.telefone(''), []);
+  // „/“ zwischen zwei ganzen Nummern trennt sie (Codex-Review #116); innerhalb einer Nummer (Vorwahl/Anschluss) nicht
+  assert.deepEqual(U.telefone('Tel. 0999 123456 / 0999 654321'), [{ text: 'Tel. ' }, { text: '0999 123456', tel: 'tel:0999123456' }, { text: ' / ' },
+    { text: '0999 654321', tel: 'tel:0999654321' }]);
+  assert.deepEqual(U.telefone('0999123456/0999654321/0999777888'), [{ text: '0999123456', tel: 'tel:0999123456' }, { text: '/' },
+    { text: '0999654321', tel: 'tel:0999654321' }, { text: '/' }, { text: '0999777888', tel: 'tel:0999777888' }]);
+  assert.deepEqual(U.telefone('Büro 0999/123456'), [{ text: 'Büro ' }, { text: '0999/123456', tel: 'tel:0999123456' }]);
+  assert.deepEqual(U.telefone('0999 / 123456'), [{ text: '0999 / 123456', tel: 'tel:0999123456' }]);
 
   // Termine: Termin 1 und weitere, nach Datum; ohne gültiges Datum oder Kennung nicht; Uhrzeit nur HH:MM
   const pj = { ortstermin: '2026-12-15', ortsterminUhrzeit: '09:30', ortsterminBezeichnung: 'Erstbegehung',

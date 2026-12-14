@@ -33,15 +33,21 @@
   /** Link zur Route in Google Maps (offizielle „Maps URLs“, öffnet am Handy die Maps-App). */
   const mapsLink = z => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(txt(z));
 
-  /** Text in Stücke teilen: [{ text }, { text, tel }] – Telefonnummern (mind. 6 Ziffern) werden zum Anrufen verlinkt. */
+  /** Text in Stücke teilen: [{ text }, { text, tel }] – Telefonnummern (mind. 6 Ziffern) werden zum Anrufen verlinkt.
+      Ein „/“ gehört zur Nummer („0999/123456“), außer auf beiden Seiten steht eine ganze Nummer (je mind. 6 Ziffern):
+      „0999 123456 / 0999 654321“ sind zwei Nummern mit je eigenem Link (Codex-Review #116). */
   function telefone(s){
     const out = [], t = String(s == null ? '' : s), re = /\+?\d[\d \/\-()]{4,}\d/g;
+    const ziffern = x => x.replace(/\D/g, '');
+    const link = x => ({ text: x, tel: 'tel:' + (x.trim().startsWith('+') ? '+' : '') + ziffern(x) });
     let m, ab = 0;
     while ((m = re.exec(t))){
-      const ziffern = m[0].replace(/\D/g, '');
-      if (ziffern.length < 6) continue;
+      if (ziffern(m[0]).length < 6) continue;
       if (m.index > ab) out.push({ text: t.slice(ab, m.index) });
-      out.push({ text: m[0], tel: 'tel:' + (m[0].trim().startsWith('+') ? '+' : '') + ziffern });
+      const teile = m[0].split(/(\s*\/\s*)/);   // ungerade Stellen: die Trenner
+      const getrennt = teile.length > 1 && teile.every((x, i) => i % 2 || ziffern(x).length >= 6);
+      if (getrennt) teile.forEach((x, i) => out.push(i % 2 ? { text: x } : link(x)));
+      else out.push(link(m[0]));
       ab = m.index + m[0].length;
     }
     if (ab < t.length) out.push({ text: t.slice(ab) });
