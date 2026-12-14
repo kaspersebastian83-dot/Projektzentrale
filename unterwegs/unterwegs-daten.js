@@ -32,6 +32,10 @@
   }
   /** Link zur Route in Google Maps (offizielle „Maps URLs“, öffnet am Handy die Maps-App). */
   const mapsLink = z => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(txt(z));
+  /** Dasselbe für Apple Karten (iPhone; „Unified Maps URLs“ ab iOS 18.4, ältere Geräte öffnen maps.apple.com im Browser). */
+  const appleMapsLink = z => 'https://maps.apple.com/directions?destination=' + encodeURIComponent(txt(z)) + '&mode=driving';
+  /** Kann dieser Browser die Daten auspacken? (DecompressionStream „deflate-raw“: Chrome 103+, Safari/iOS 16.4+) */
+  const kannAuspacken = () => typeof DecompressionStream === 'function' && (() => { try{ new DecompressionStream('deflate-raw'); return true; }catch(_){ return false; } })();
 
   /** Text in Stücke teilen: [{ text }, { text, tel }] – Telefonnummern (mind. 6 Ziffern) werden zum Anrufen verlinkt.
       Ein „/“ gehört zur Nummer („0999/123456“), außer auf beiden Seiten steht eine ganze Nummer (je mind. 6 Ziffern):
@@ -104,7 +108,7 @@
       && ['o', 's', 'a', 'z', 'no'].every(k => o[k] === undefined || typeof o[k] === 'string');
   }
 
-  /* ---------- packen: JSON → deflate-raw → Base43 (CompressionStream: Chrome/Edge, Android-Chrome, Node 18+) ----------
+  /* ---------- packen: JSON → deflate-raw → Base43 (CompressionStream: Chrome/Edge, Android-Chrome, Safari/iPhone ab iOS 16.4, Node 18+) ----------
      Base43 = die 45 Zeichen des QR-Alphanumerik-Modus ohne Leerzeichen und „%“ (beides stört in Adressen): je 2 Byte → 3 Zeichen
      (43³ = 79 507 ≥ 65 536), ein letztes einzelnes Byte → 2 Zeichen. Im QR-Code steht der Text im Alphanumerik-Modus (5,5 Bit je
      Zeichen) – rund ein Viertel kleiner als Base64 im Byte-Modus, also ein gröberer, leichter scanbarer Code. Alle Zeichen sind
@@ -162,7 +166,7 @@
     return d.toISOString().slice(0, 10);
   }
 
-  const api = { FORMAT, PRAEFIX, TAGE_BEHALTEN, ziel, mapsLink, telefone, termine, naechster, auszug, pruefen, packen, auspacken, qrTeile, loeschenAm, de, wochentag, gueltig };
+  const api = { FORMAT, PRAEFIX, TAGE_BEHALTEN, ziel, mapsLink, appleMapsLink, kannAuspacken, telefone, termine, naechster, auszug, pruefen, packen, auspacken, qrTeile, loeschenAm, de, wochentag, gueltig };
   root.Unterwegs = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

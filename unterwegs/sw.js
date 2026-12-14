@@ -5,7 +5,7 @@
    damit sich Projektzentrale und Handy-Seite nicht gegenseitig die Caches löschen. */
 const SCOPE = self.registration.scope;
 const PREFIX = 'spektron-unterwegs:' + SCOPE + ':';
-const CACHE = PREFIX + 'v1';
+const CACHE = PREFIX + 'v2';
 const ASSETS = ['./', './index.html', './unterwegs-daten.js', './manifest.webmanifest', '../icon.svg', '../icon-192.png', '../icon-512.png']
   .map(f => new URL(f, SCOPE).href);
 const INDEX = new URL('index.html', SCOPE).href;
