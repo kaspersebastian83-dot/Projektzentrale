@@ -215,9 +215,26 @@
       pdf: b.sources && typeof b.sources.pdf === 'string' ? base(b.sources.pdf) : '', labels: (Array.isArray(b.proben) ? b.proben : []).map(x => x && gross(x.label)).filter(Boolean),
       // Proben des Berichts ohne Probennummer (Labor-Probe, die ResultKit keiner LabelKit-Probe zuordnen konnte) – Bericht dann „unbekannt“.
       // Nicht zu sehen sind Proben ohne Werte: ResultKit schreibt sie nicht in berichte[].proben.
-      ohneLabel: (Array.isArray(b.proben) ? b.proben : []).filter(x => !x || !gross(x.label)).length }));
+      ohneLabel: (Array.isArray(b.proben) ? b.proben : []).filter(x => !x || !gross(x.label)).length,
+      // ab 1.67.0 (ResultKit 2.8.0): von Hand gewählte Mitteilung des Prüfberichts (Kennung „m2“) – nur, wenn gesetzt
+      ...(typeof b.mitteilung === 'string' && b.mitteilung.trim() ? { mitteilung: b.mitteilung.trim() } : {}) }));
     return { kennung, berichte, offen: (Array.isArray(o.offen) ? o.offen : []).map(gross).filter(Boolean),
       dateien: (Array.isArray(o.dateien) ? o.dateien : []).map(d => d && typeof d.name === 'string' ? base(d.name) : '').filter(Boolean), mitAuftrag: !!(o.auftrag && proben.length) };
+  }
+  /** Wahl von Hand je Prüfbericht-PDF (ab 1.67.0, MITTEILUNG-JE-BERICHT v1 wie BerichtKit bericht-mitteilung.js und ResultKit
+      src/mitteilung.ts): auszug = ergebnisAuszug(…) → Map key(PDF-Name) → Kennung der Mitteilung | null (keine Wahl). Gilt auch, wenn die
+      Übernahme veraltet ist oder LabelKit nur einen Auftrag hat – die Wahl ist eine Entscheidung im Büro, keine gerechnete Zuordnung.
+      Nennen mehrere Berichte dieselbe PDF, zählt die Wahl nur, wenn sie gleich ist. */
+  function wahlAus(auszug){
+    if (!auszug || !Array.isArray(auszug.berichte)) return null;
+    const je = new Map();
+    for (const b of auszug.berichte){
+      if (!b || !b.pdf) continue;
+      const k = key(b.pdf), w = text(b.mitteilung);
+      je.set(k, je.has(k) && je.get(k) !== w ? null : w);
+    }
+    const out = new Map([...je].filter(([, w]) => w));
+    return out.size ? out : null;
   }
   /** Sätze zum Grund „Auftrag unbekannt“ (F3). */
   const GRUND = {
@@ -489,16 +506,29 @@
     const nrn = ids => ids.map(id => (lage.auftrag(id) || { nr: nummerA(id) }).nr);
     const mitAuftrag = (id, ohne) => ms.filter(x => x !== ohne && vonJe.get(x.schluessel).ids.has(id));
     const festIn = m => p => ms.filter(x => x !== m && festJe.get(x.schluessel).has(key(p))).map(x => x.nr);
-    return { e, ms, t, tJe, festJe, inFestAnderer, lage, vonJe, nrn, mitAuftrag, festIn };
+    // ab 1.67.0: Wahl von Hand in ResultKit (wahlAus) – hand(p) → { m: Mitteilung | null, w: Kennung } | null; m null = Kennung gibt es nicht
+    const wahl = e.wahl instanceof Map && l && l.mehrere ? e.wahl : null;
+    const hand = p => { const w = wahl && wahl.get(key(base(p))); return w ? { m: ms.find(x => x.eintrag && x.id === w) || null, w } : null; };
+    return { e, ms, t, tJe, festJe, inFestAnderer, lage, vonJe, nrn, mitAuftrag, festIn, hand };
   }
   const bezVon = m => m && m.eintrag && Array.isArray(m.eintrag.termine) ? m.eintrag.termine.map(text) : null;
   /** Prüfberichte einer (nicht übergebenen) Mitteilung aus dem Bezug: ohne Lage „noch in keiner Mitteilung“ (= in keiner festen Liste einer
       anderen); mit Lage (ab 1.55.0, P5, P6) nach den Aufträgen ihrer Proben, bei unbekanntem Auftrag mit dem Grund (hinweis). → Zeilen */
   function pruefberichteFuer(m, l, e, r){
     r = r || rahmen(l, e); e = r.e;
-    const zeilen = [], { lage, vonJe, inFestAnderer, nrn, mitAuftrag } = r;
+    const zeilen = [], { lage, vonJe, inFestAnderer, nrn, mitAuftrag, hand } = r, ungueltig = new Map();
     for (const f of (e.labor || []).slice().sort((a, b) => nfc(a.name).localeCompare(nfc(b.name), 'de', { numeric: true }))){
       const p = 'Laborergebnisse/' + nfc(f.name);
+      // ab 1.67.0: in ResultKit von Hand einer Mitteilung zugeordnet → nur dort vorgeschlagen, mit oder ohne Laborauftrag (Regel bei wahlAus)
+      const h = r.hand ? hand(p) : null;
+      if (h && h.m){
+        if (h.m !== m) continue;
+        const nrnFest = r.festIn(m)(p);
+        zeilen.push({ art: 'pruefbericht', titel: 'Prüfbericht', dateien: [p], herkunft: 'resultkit', herkunftText: 'in ResultKit dieser Mitteilung zugeordnet',
+          ...(nrnFest.length ? { hinweis: `schon mit der ${nrnFest.map(n => n + '.').join(', ')} Mitteilung übergeben` } : {}) });
+        continue;
+      }
+      if (h) ungueltig.set(p, `in ResultKit der Mitteilung „${h.w}“ zugeordnet, die es nicht (mehr) gibt – zählt wie ohne Wahl`);
       if (!lage){ if (!inFestAnderer(m, p)) zeilen.push({ art: 'pruefbericht', titel: 'Prüfbericht', dateien: [p], herkunft: 'frei', herkunftText: 'noch in keiner Mitteilung' }); continue; }
       // ab 1.55.0 (P5, P6): nach den Aufträgen seiner Proben – nur, wenn die Übernahme passt; sonst wie bisher mit dem Grund
       const info = lage.pdf(f.name);
@@ -519,6 +549,7 @@
         zeilen.push({ art: 'pruefbericht', titel: 'Prüfbericht', dateien: [p], herkunft: 'frei', herkunftText: `noch in keiner Mitteilung · ${auftragWort(nrn(info.auftraege))} keiner Mitteilung zugeordnet`, auftraege: info.auftraege });
       // sonst gehört er laut Auftrag zu einer anderen Mitteilung – nicht vorgeschlagen
     }
+    for (const z of zeilen) if (ungueltig.has(z.dateien[0])) z.hinweis = [ungueltig.get(z.dateien[0]), z.hinweis].filter(Boolean).join(' · ');
     return zeilen;
   }
   /** Tage einer Mitteilung und ob sie alle Tage des Projekts (mindestens zwei) abdeckt (T13: gerechnet wird nach dem Tag) */
@@ -684,12 +715,22 @@
         quelle = 'berichtkit';
         for (const d of bkE.anlagen) zeilen.push({ art: artVon(d), titel: titelVon(A, artVon(d)), dateien: [text(d)], herkunft: 'berichtkit', herkunftText: 'aus BerichtKit' });
       }
+      const handGeprueft = new Set();
+      if (quelle === 'berichtkit' && r.hand) for (const z of zeilen){
+        // ab 1.67.0: Prüfbericht in ResultKit von Hand zugeordnet – das gilt vor dem Laborauftrag (auch ohne Aufträge in LabelKit)
+        if (z.art !== 'pruefbericht' || z.dateien.length !== 1) continue;
+        const h = r.hand(z.dateien[0]);
+        if (!h) continue;
+        if (!h.m){ z.hinweis = `in ResultKit der Mitteilung „${h.w}“ zugeordnet, die es nicht (mehr) gibt – zählt wie ohne Wahl`; continue; }
+        handGeprueft.add(z);
+        if (h.m !== m) z.warnung = `in ResultKit der ${h.m.nr}. Mitteilung zugeordnet – in BerichtKit abwählen oder hier entfernen`;
+      }
       if (quelle === 'berichtkit' && lage){
         // P9: BerichtKit nennt bis Stufe 4 alle Prüfberichte des Projekts – gehört einer laut Laborauftrag zu einer ANDEREN Mitteilung
         // (und zu keinem Auftrag dieser), wird die Zeile gelb. Sie bleibt stehen, bis jemand sie entfernt (nie still entfernen).
         const eigene = vonJe.get(m.schluessel);
         for (const z of zeilen){
-          if (z.art !== 'pruefbericht' || z.dateien.length !== 1) continue;
+          if (z.art !== 'pruefbericht' || z.dateien.length !== 1 || handGeprueft.has(z)) continue;
           const info = lage.pdf(base(z.dateien[0]));
           if (!info.auftraege){
             // Auftrag gerade unbekannt (z. B. Übernahme veraltet): sagen, statt still nichts zu prüfen (Review 1.55.0); steht der Prüfbericht
@@ -830,7 +871,7 @@
   const api = Object.freeze({ MITTEILUNG, nrAusName, eintraege, zaehler, naechsteKennung, zaehlerNach, naechsteNr, bereinigt, termine, terminText,
     liste, zustandText, nurEntwurf, NEBEN, entfernbar, vorwahl, ende, grenze, vorwahlTermine, artVon, nummerieren, sortiert, bilddokuFuer, bilderJeTermin, berichtEintrag, anlagenListen, pfade, vergleich,
     pruefberichteFuer, bilddokuJeMitteilung, planJeMitteilung, wordJeMitteilung,
-    kachelTexte, angebot, tag, nummer, ergebnisAuszug, auftragsLage, auftraegeVon, frei, freiText, auftragText, vorwahlAuftraege, GRUND });
+    kachelTexte, angebot, tag, nummer, ergebnisAuszug, wahlAus, auftragsLage, auftraegeVon, frei, freiText, auftragText, vorwahlAuftraege, GRUND });
   root.Mitteilungen = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
