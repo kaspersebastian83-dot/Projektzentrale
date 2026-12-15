@@ -326,9 +326,13 @@
     return [`Auftrag ${a.nr}`, a.am ? de(a.am) : 'ohne Datum', `${n} ${n === 1 ? 'Probe' : 'Proben'}${n ? ` (${nrListe(a.proben)})` : ''}`,
       pn.length ? `Probenahme ${pn[0] === pn[1] ? de(pn[0]) : de(pn[0]) + '–' + de(pn[1])}` : ''].filter(Boolean).join(' · ');
   }
+  /** „P14–P21, A1–A3“ – Zahlen sind P-Nummern, 'A5' eigene Asbest-Nummern (LabelKit 5.12.0, wie laborauftraege.js nrListeText) */
   function nrListe(nrs){
-    const s = [...new Set(nrs)].sort((a, b) => a - b), teile = [];
-    for (let i = 0; i < s.length;){ let j = i; while (j + 1 < s.length && s[j + 1] === s[j] + 1) j++; teile.push(j > i ? 'P' + s[i] + '–P' + s[j] : 'P' + s[i]); i = j + 1; }
+    const istA = k => typeof k === 'string' && /^A\d+$/.test(k), teile = [];
+    for (const a of [false, true]){
+      const s = [...new Set((nrs || []).filter(k => istA(k) === a).map(k => a ? Number(k.slice(1)) : k))].sort((x, y) => x - y), v = a ? 'A' : 'P';
+      for (let i = 0; i < s.length;){ let j = i; while (j + 1 < s.length && s[j + 1] === s[j] + 1) j++; teile.push(j > i ? v + s[i] + '–' + v + s[j] : v + s[i]); i = j + 1; }
+    }
     return teile.join(', ');
   }
   /** Vorwahl der Aufträge je Spalte (P2). spalten wie bei vorwahlTermine ({ schluessel, eintrag?, m?, nr, gesperrt? }, älteste zuerst);

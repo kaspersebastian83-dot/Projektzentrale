@@ -217,6 +217,8 @@ console.log('OK mitteilungen: Kacheltext je Mitteilung ändert nur Text und gelb
   assert.deepEqual([lage.ok, lage.auftraege.map(a => [a.id, a.am, a.proben.length]), lage.neu], [true, [['a1', '2026-08-14', 13], ['a2', '2026-08-22', 8]], []]);
   assert.deepEqual(lage.pdf(A2), { auftraege: ['a2'] }); assert.deepEqual(lage.pdf('ar-26-0001-01.PDF'), { auftraege: ['a1'] }, 'Name genau, klein');
   assert.equal(M.auftragText(lage.auftraege[1]), 'Auftrag 2 · 22.08. · 8 Proben (P14–P21) · Probenahme 20.08.');
+  // 1.69.1: eigene Asbest-Nummern (LabelKit 5.12.0) – 'A1' … getrennt hinter den P-Nummern (Codex)
+  assert.equal(M.auftragText({ nr: 3, am: '2026-09-01', proben: [9, 'A1', 'A2', 'A3'], probenahme: [] }), 'Auftrag 3 · 01.09. · 4 Proben (P9, A1–A3)');
 
   // A · zwei offene Mitteilungen, m1 = [a1], m2 = [a2] → jede nur ihren Prüfbericht (heute: beide je beide)
   let d = mit(['a1'], ['a2']), l = M.liste(d, w19, []);

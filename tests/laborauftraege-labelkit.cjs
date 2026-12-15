@@ -30,10 +30,12 @@ function labelkit(data){
   vm.createContext(c); vm.runInContext(code + '\n;globalThis.__get = n => eval(n);', c);
   c.auftraegeAnwenden(data);
   const proben = LISTEN.flatMap(k => c[k]);
-  const nr = p => Number(p._nr) || Number(p.chloridNr) || Number(p.id) || 0;
-  const neu = c.neueProbenListen().flat().map(nr).filter(Boolean).sort((a, b) => a - b);
+  // ab LabelKit 5.12.0: eigene Asbest-Nummern → Schlüssel 'A5' (nrSchl), sortiert erst P, dann A (schlSort)
+  const a5 = p => typeof c.nrSchl === 'function' && typeof c.nrSchl(p) === 'string', sort = typeof c.schlSort === 'function' ? c.schlSort : (x, y) => x - y;
+  const nr = p => { const n = Number(p._nr) || Number(p.chloridNr) || Number(p.id) || 0; return n && a5(p) ? 'A' + n : n; };
+  const neu = c.neueProbenListen().flat().map(nr).filter(Boolean).sort(sort);
   const auftraege = JSON.parse(JSON.stringify(c.auftraegeBekannt())).map(a => ({ id: a.id, am: /^\d{4}-\d{2}-\d{2}$/.test(String(a.am || '').slice(0, 10)) ? String(a.am).slice(0, 10) : '',
-    proben: c.aktiv(proben).filter(p => c.auftragVon(p) === a.id).map(nr).filter(Boolean).sort((x, y) => x - y) }));
+    proben: c.aktiv(proben).filter(p => c.auftragVon(p) === a.id).map(nr).filter(Boolean).sort(sort) }));
   return JSON.parse(JSON.stringify({ kennung: proben.map(p => c.auftragVon(p)), aufgebaut: c.__get('auftragAufgebaut') !== '', auftraege, neu }));   // aus dem vm-Kontext lösen
 }
 function projektzentrale(data){
@@ -50,6 +52,11 @@ const gespeichert = () => ({ version: '5.5.0', nrSchutz: 1, projekt: { nr: '26.0
   asbestProben: r(18, 21).map(n => probe(n, 'a2', { matrix: 'Material (mineralisch)' })), sonstigeProben: [],
   weitereAuftraege: [{ id: 'a2', am: '2026-08-22', von: 'Ka', proben: r(14, 21) }], auftragZaehler: 2, auftrag1: { am: '2026-08-14', quelle: 'Laborübergabe vom 14.08.2026', proben: r(1, 13) } });
 const ohne = (d, ...felder) => { for (const f of felder) delete d[f]; return d; };
+// ab LabelKit 5.12.0: eigene Asbest-Nummern – Auftrag 1 P1–P8, Auftrag 2 P9–P10 und A1–A3, A4 neu (gleiche Zahlen in beiden Kreisen)
+const mitA = () => ({ version: '5.12.0', nrSchutz: 1, projekt: { nr: '99.9002' }, asbestNummern: 'A',
+  proben: [...r(1, 8).map(n => probe(n, 'a1')), ...r(9, 10).map(n => probe(n, 'a2'))], chloridProben: [],
+  asbestProben: [...r(1, 3).map(n => probe(n, 'a2', { matrix: 'Material (mineralisch)' })), { ...probe(4, ''), nrFest: undefined }], sonstigeProben: [],
+  weitereAuftraege: [{ id: 'a2', am: '2026-08-22', von: 'Ka', proben: [9, 10], asbest: [1, 2, 3] }], auftragZaehler: 2, auftrag1: { am: '2026-08-14', quelle: 'x', proben: r(1, 8) } });
 const fixture = path.join(__dirname, 'fixtures', 'labelkit-5.5.0-zwei-auftraege.json');
 const FAELLE = [
   ['wie gespeichert', gespeichert()],
@@ -74,6 +81,11 @@ const FAELLE = [
   ['drei Aufträge, Auftrag 2 zurückgenommen (Kennung verbraucht)', (d => { d.proben.push(...[22, 23].map(n => probe(n, 'a3', { nrFest: fest('2026-09-03') }))); d.weitereAuftraege = [{ id: 'a3', am: '2026-09-03', von: 'Ka', proben: [22, 23] }]; d.auftragZaehler = 3;
     for (const p of [...d.proben, ...d.asbestProben]) if (p.auftrag === 'a2') delete p.auftrag; return d; })(gespeichert())],
 ];
+// nur gegen ein LabelKit, das eigene Asbest-Nummern kennt (ab 5.12.0) – ältere rechnen sie im P-Kreis
+const LK_A = html.includes('function nrSchl(');
+if (LK_A) FAELLE.push(['eigene Asbest-Nummern A1 … (LabelKit 5.12.0)', mitA()],
+  ['eigene Asbest-Nummern, Listen fehlen (neu aufgebaut)', ohne(mitA(), 'weitereAuftraege', 'auftragZaehler', 'auftrag1')],
+  ['eigene Asbest-Nummern, A2 nicht in der Liste', (d => { d.weitereAuftraege[0].asbest = [1, 3]; return d; })(mitA())]);
 let n = 0;
 for (const [name, data] of FAELLE){
   const a = labelkit(JSON.parse(JSON.stringify(data))), b = projektzentrale(JSON.parse(JSON.stringify(data)));
@@ -109,6 +121,17 @@ assert.equal(L.lesen(null).mehrere, false); assert.deepEqual(L.lesen({}).auftrae
   assert.equal(x.von(rueck), 'a2'); assert.equal(lkx.kennung[lkx.kennung.length - 2], 'a2', 'LabelKit gibt der Rückstellprobe die Kennung');
   assert.equal(x.kennungJe.P22, undefined, 'Rückstellprobe nicht im Vergleich (wie ResultKit)');
   assert.deepEqual(x.auftraege[1].proben, r(14, 21), 'Auftrag 2: 8 Proben, ohne Rückstellprobe, P14 einmal');
+}
+// eigene Asbest-Nummern: Kennung je Label „A1“, Texte „P9–P10, A1–A3“
+{
+  const x = L.lesen(mitA());
+  assert.equal(x.kennungJe.A1, 'a2'); assert.equal(x.kennungJe.P1, 'a1'); assert.equal(x.kennungJe.A4, undefined);
+  assert.deepEqual(x.auftraege[1].proben, [9, 10, 'A1', 'A2', 'A3']); assert.deepEqual(x.neu, ['A4']);
+  assert.equal(L.nrListeText(x.auftraege[1].proben), 'P9–P10, A1–A3');
+  const kopie = JSON.parse(JSON.stringify(mitA().asbestProben[0]));   // Kopie einer Probe: Liste mitgeben
+  assert.equal(x.von(kopie, 'asbestProben'), 'a2'); assert.equal(x.von(kopie), null, 'ohne Liste gilt die Kopie als P1');
+  const ohneA = mitA(); delete ohneA.asbestNummern;   // ohne das Feld: Asbest zählt im P-Kreis (A1 = P1 → doppelt, die erste zählt)
+  assert.equal(L.lesen(ohneA).kennungJe.A1, undefined);
 }
 const vorher = JSON.stringify(FAELLE[0][1]); L.lesen(FAELLE[0][1]); assert.equal(JSON.stringify(FAELLE[0][1]), vorher, 'ändert die Datei nicht');
 console.log(`OK Kopie LabelKit: Laborauftrag je Probe, Aufträge und neue Proben gleich (${n} Fälle, ${lk})`);
