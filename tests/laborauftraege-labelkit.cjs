@@ -128,6 +128,8 @@ assert.equal(L.lesen(null).mehrere, false); assert.deepEqual(L.lesen({}).auftrae
   assert.equal(x.kennungJe.A1, 'a2'); assert.equal(x.kennungJe.P1, 'a1'); assert.equal(x.kennungJe.A4, undefined);
   assert.deepEqual(x.auftraege[1].proben, [9, 10, 'A1', 'A2', 'A3']); assert.deepEqual(x.neu, ['A4']);
   assert.equal(L.nrListeText(x.auftraege[1].proben), 'P9–P10, A1–A3');
+  const kopie = JSON.parse(JSON.stringify(mitA().asbestProben[0]));   // Kopie einer Probe: Liste mitgeben
+  assert.equal(x.von(kopie, 'asbestProben'), 'a2'); assert.equal(x.von(kopie), null, 'ohne Liste gilt die Kopie als P1');
   const ohneA = mitA(); delete ohneA.asbestNummern;   // ohne das Feld: Asbest zählt im P-Kreis (A1 = P1 → doppelt, die erste zählt)
   assert.equal(L.lesen(ohneA).kennungJe.A1, undefined);
 }

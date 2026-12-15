@@ -34,15 +34,16 @@
 
   /** Laboraufträge einer LabelKit-Projektdatei (reine Funktion, ändert `data` nicht).
       → { auftraege: [{ id, nr, am, von, proben: [Nummern wie in ResultKit: aktiv, ohne Rückstellproben, nach Nummer], probenahme: [früheste, späteste] }],
-          von(probe) → Kennung | null, kennungJe: { 'P14': 'a2', … } (nur gültige), neu: [Nummern der neuen Proben],
+          von(probe, liste?) → Kennung | null, kennungJe: { 'P14': 'a2', … } (nur gültige), neu: [Nummern der neuen Proben],
           aufgebaut: Liste/Zähler fehlten und wurden neu aufgebaut, mehrere: mindestens eine aktive Probe mit gültiger Kennung (sonst: ein Auftrag, alles wie bis 1.54.0) } */
   function lesen(data){
     data = data && typeof data === 'object' ? data : {};
     const alle = NUMMERIERT.flatMap(k => Array.isArray(data[k]) ? data[k] : []).filter(p => !!p && typeof p === 'object');
     // eigene Asbest-Nummern (LabelKit 5.12.0): Schlüssel wie LabelKit nrSchl, Kennung wie ResultKit
     const asbA = data.asbestNummern === 'A', asb = new Set(Array.isArray(data.asbestProben) ? data.asbestProben : []);
-    const istA = p => asbA && asb.has(p);
-    const schl = p => { const n = Number(p._nr); return istA(p) && Number.isFinite(n) ? 'A' + n : n; };
+    // liste: Name der Liste, aus der p stammt – nötig für Kopien der Proben (sonst zählt, ob p genau ein Objekt aus asbestProben ist)
+    const istA = (p, liste) => asbA && (liste ? liste === 'asbestProben' : asb.has(p));
+    const schl = (p, liste) => { const n = Number(p._nr); return istA(p, liste) && Number.isFinite(n) ? 'A' + n : n; };
     const schlAus = p => { const n = nummer(p); return n && istA(p) ? 'A' + n : n; };
     // auftraegeAnwenden (Liste: P-Nummern, dahinter 'A'+Nummer aus „asbest“)
     const nrs = a => (Array.isArray(a.proben) ? a.proben.map(Number) : []).concat(Array.isArray(a.asbest) ? a.asbest.map(n => 'A' + Number(n)) : []);
@@ -62,8 +63,8 @@
     }
     // auftragListe / auftragMerkmalGilt
     const liste = id => { if (id === 'a1') return auftrag1 ? auftrag1.proben : null; const e = (weitere || []).find(a => a && a.id === id); return e ? e.proben : null; };
-    const gilt = p => { if (!p || !auftragNr(p.auftrag) || !nrIstFest(p)) return false; const l = liste(p.auftrag); return !!l && l.includes(schl(p)); };
-    const von = p => gilt(p) ? String(p.auftrag) : null;
+    const gilt = (p, k) => { if (!p || !auftragNr(p.auftrag) || !nrIstFest(p)) return false; const l = liste(p.auftrag); return !!l && l.includes(schl(p, k)); };
+    const von = (p, k) => gilt(p, k) ? String(p.auftrag) : null;   // k (Listenname) nur bei Kopien der Proben nötig
     // auftraegeBekannt (ohne die Rückfrage der laufenden LabelKit-Sitzung – die steht nicht in der Datei)
     const bekannt = new Map(), dazu = (id, o) => { if (auftragNr(id) && !bekannt.has(id)) bekannt.set(id, o || {}); };
     if (auftrag1) dazu('a1', auftrag1); for (const a of weitere || []) if (a) dazu(a.id, a);
