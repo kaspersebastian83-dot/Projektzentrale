@@ -2,7 +2,12 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.69.0** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.69.1** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.69.1 · 15.12.2026 – vorbereitet für Asbest-Nummern A1, A2 …
+
+- `laborauftraege.js` liest LabelKits `asbestNummern: "A"` (LabelKit 5.12.0): Asbestproben haben dann eigene Nummern, Aufträge tragen sie in `asbest: […]`. Schlüssel in `proben`/`neu` sind Zahlen (P) oder `'A5'`, `kennungJe` hat Labels „A5“, `nrListeText` schreibt „P9–P10, A1–A3“. Ohne das Feld alles wie bisher. Byte-gleich in BerichtKit und LagerKit.
+- Test `tests/laborauftraege-labelkit.cjs`: drei Fälle mit A-Nummern (nur gegen ein LabelKit, das sie kennt). Service Worker v74.
 
 ## Neu in 1.69.0 · 14.12.2026 – „Aufs Handy“ auch fürs iPhone
 
