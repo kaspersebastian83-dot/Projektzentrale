@@ -543,6 +543,21 @@ summary.stufe-kopf::-webkit-details-marker{display:none}
 .kachel.luecke .ks{color:var(--warn);font-weight:600}
 .jetzt.mit-angebot{flex-wrap:wrap}
 .mt-angebot{flex-basis:100%;font-size:13px;color:var(--text);border-top:1px solid var(--line);padding-top:8px}
+/* 1.70: weitere Mitteilungen leichter finden – Zeile schon bei einer Mitteilung (A), Angebot als Hauptschritt, Frage am Termin (B) */
+.mt-start{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:6px;align-items:stretch}
+.mt-start[hidden]{display:none}
+.mt-start .mt-eins{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;padding:6px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--panel);font-size:13.5px;font-weight:600}
+.mt-start .mt-eins small,.mt-weiter small{font-weight:400;color:var(--muted);font-size:12px}
+.mt-start .mt-eins.z-versandt small{color:var(--ok)}
+.mt-weiter{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;padding:6px 14px;border:1.5px dashed var(--accent);border-radius:10px;background:transparent;color:var(--accent);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;text-align:left}
+.mt-weiter:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.mt-reiter .mt-weiter{padding:4px 12px}
+.mt-angebot .mt-sonst{display:block;margin-top:6px;color:var(--muted)}
+.jetzt .mt-angebot .mt-sonst b{display:inline;font-size:inherit;margin:0;color:var(--text);font-weight:600}
+.jetzt .mt-angebot button,.jetzt .mt-angebot #jetztGo{margin-left:6px;font-size:13px;padding:5px 12px;min-height:0}
+.jetzt #mtAngebotJa{font-size:16px;padding:12px 20px;background:var(--accent);border-color:var(--accent);color:#fff}
+.ot-frage{margin:8px 0 4px 30px;padding:9px 12px;border:1px solid var(--sp-pille,#e4c04a);background:color-mix(in srgb,var(--sp-pille,#e4c04a) 14%,var(--panel));border-radius:10px;font-size:13.5px;display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap}
+.ot-frage[hidden]{display:none}
 #bueroPanel .mt-karte{margin:8px 0}
 #bueroPanel table.mt-anl{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}
 #bueroPanel table.mt-anl td{padding:4px 6px;border-top:1px solid var(--line);vertical-align:top}
@@ -1092,9 +1107,10 @@ const ANLAGE = (() => {
    ===================================================================================================== */
 
 /* ---------- version ---------- */
-const APP_VERSION = '1.69.1';
-const APP_DATE = '2026-12-15';
+const APP_VERSION = '1.70.0';
+const APP_DATE = '2026-12-21';
 const CHANGELOG = [
+  ['1.70.0', '21.12.2026', 'Weitere Mitteilungen leichter finden: Gibt es erst eine Mitteilung, steht sie über „Jetzt dran“ mit dem Knopf „+ 2. Mitteilung beginnen …“ (z. B. Nachbeprobung, Nachtrag, weitere Proben) – nicht mehr nur unter „Mehr zum Projekt …“. Wer einen weiteren Ortstermin einträgt, wird gleich darunter gefragt, ob daraus ein eigener Bericht wird. Ist nach der Übergabe etwas Neues da, ist „2. Mitteilung beginnen?“ der Hauptschritt in „Jetzt dran“; „Nein, keine 2. Mitteilung“ nimmt das Angebot weg, bis wieder etwas Neues kommt. Ab zwei Mitteilungen heißt das kleine „+“ jetzt „+ 3. Mitteilung beginnen …“.'],
   ['1.69.1', '15.12.2026', 'Vorbereitet für Asbestproben mit eigenen Nummern A1, A2 … (LabelKit 5.12.0): Laboraufträge und Mitteilungen lesen A-Nummern („P9–P10, A1–A3“). Ohne diese Wahl in LabelKit ändert sich nichts.'],
   ['1.69.0', '14.12.2026', '„Aufs Handy“ auch fürs iPhone: Den QR-Code mit der iPhone-Kamera scannen, „Spektron unterwegs“ öffnet sich in Safari. Dort gibt es neben „Route in Google Maps“ auch „Route in Apple Karten“. Hinweise auf der Handy-Seite: Safari kann die Daten löschen, wenn die Seite 7 Tage nicht geöffnet wurde (darum kurz vor dem Termin scannen), und ein Symbol auf dem Home-Bildschirm sieht die Projekte nur, wenn dort der Schalter für „Web-App“ aus ist.'],
   ['1.68.0', '14.12.2026', 'Neu: „📱 Aufs Handy“ oben im Projekt. Ein QR-Code, mit der Handy-Kamera gescannt, holt das Projekt auf das Handy (Seite „Spektron unterwegs“): Adresse mit „Route in Google Maps“, Termin(e), Ansprechpartner und Beteiligte mit Telefonnummern zum Antippen, Schaden und Auftrag, Notizen und der Stand im Büro. Es geht danach auch ohne Netz. Die Daten stehen nur im QR-Code, gehen nicht über das Internet und liegen auf dem Handy nur im Browser; 30 Tage nach dem letzten Termin werden sie dort von selbst gelöscht. Neu in den Projektdaten: die Uhrzeit des Ortstermins (optional, rechts neben dem Datum; bei weiteren Ortsterminen in der Liste).'],
@@ -2963,6 +2979,7 @@ function otZeichnen(p, ro){
     ${l.map((t, i) => zeile(i + 2, t.id, ein(t.id, 'datum', '', `Datum Termin ${i + 2}`, 'type="date"'), weg(t.id, i + 2, false), Ortstermine.gueltig(String(t.datum || '')) ? '' : ' ot-ohne-datum')).join('')}
     ${e ? zeile(l.length + 2, e.id, ein(e.id, 'datum', '', `Datum Termin ${l.length + 2}`, 'type="date"'), weg(e.id, l.length + 2, true), ' ot-entwurf') + '<div class="ot-hinweis m" id="otEntwurfHinweis">Neuer Termin – wird gespeichert, sobald das Datum eingetragen ist.</div>' : ''}
     <datalist id="otVorschlag">${Ortstermine.VORSCHLAEGE.map(v => `<option value="${esc(v)}"></option>`).join('')}</datalist>
+    <div class="ot-frage" id="otFrage" role="group" aria-label="Eigene Mitteilung für den Termin?" hidden></div>
     ${neuKnopf}<div id="otFrei" hidden></div>`;
   // Werte über .value (kein Escaping im Attribut nötig); Termin 1 aus ortsterminBezeichnung/-Wer
   const setz = (id, feld, v) => { const el = $(`pj_ot_${id}_${feld}`); if (el) el.value = String(v == null ? '' : v); };
@@ -2977,11 +2994,35 @@ function otZeichnen(p, ro){
 /** 1.55 (P3): unter der Liste der Ortstermine dieselbe gelbe Zeile wie in der Mitteilungs-Zeile, sobald ein neuer Termin (oder Auftrag)
     zu keiner Mitteilung gehört – „zuordnen …“ öffnet die Rückfrage, nichts springt von selbst auf. */
 function otFreiZeichnen(p){
+  otFrageZeichnen(p);   // 1.70 (B)
   const el = $('otFrei'); if (!el || S.sel !== p) return;
   const html = abRo() ? '' : mtFreiHtml(p, mtGewaehlt(p), 'otFreiZu', true);
   if (el.dataset.html === html) return;
   el.dataset.html = html; el.innerHTML = html; el.hidden = !html; el.className = html ? 'ot-frei' : '';
   if ($('otFreiZu')) $('otFreiZu').onclick = () => mtBezugDialog(p, $('otFreiZu').dataset.neu ? 'neu' : 'zuordnen');
+}
+/** 1.70 (B): gibt es erst eine Mitteilung, fragt die Projektzentrale direkt unter dem weiteren Ortstermin, ob daraus ein eigener
+    Bericht wird. Nur Termine mit Datum, die nicht hier schon abgelehnt sind; ist die 1. Mitteilung übergeben (oder versandt), nur
+    Termine nach dieser Grenze – ältere gehörten zu ihr. Nichts springt auf, geschrieben wird erst in der Rückfrage. */
+function otFrageZeichnen(p){
+  const el = $('otFrage'); if (!el || S.sel !== p) return;
+  const ms = abRo() || vorSpektron(p) ? null : mtStand(p);
+  const eine = ms && !ms.l.mehrere && ms.l.mitteilungen.length === 1 ? ms.l.mitteilungen[0] : null;
+  let t = null, nr = 0;
+  if (eine){
+    const g = eine.fest ? Mitteilungen.ende(eine) : null, nein = mtNein(p), alle = Mitteilungen.termine(otStand());
+    const i = alle.findIndex((x, k) => k > 0 && x.datum && (!g || x.datum > g.datum) && !nein.has(mtTerminWort(x.datum)));
+    if (i > 0){ t = alle[i]; nr = i + 1; }
+  }
+  const n = t ? Mitteilungen.naechsteNr(ms.st.word, otStand()) : 0;
+  const html = !t ? '' : `<span><b>Termin ${nr} am ${esc(Mitteilungen.terminText(t, true))}</b> ${eine.fest ? `kommt nach der Übergabe der ${eine.nr}. Mitteilung.` : `– bisher gibt es nur die ${eine.nr}. Mitteilung.`} Wird daraus ein eigener Bericht?</span>`
+    + `<button type="button" class="primary" id="otFrageJa" data-termin="${esc(t.id)}">Ja – ${n}. Mitteilung beginnen …</button>`
+    + `<button type="button" class="sk" id="otFrageNein" title="Für diesen Termin nicht mehr fragen (gemerkt in diesem Browser)">Nein, gehört zur ${eine.nr}. Mitteilung</button>`;
+  if (el.dataset.html === html) return;
+  el.dataset.html = html; el.innerHTML = html; el.hidden = !html;
+  if (!t) return;
+  $('otFrageJa').onclick = () => mtBezugDialog(p, 'neu', { termin: t.id, anlass: t.bezeichnung });
+  $('otFrageNein').onclick = () => { mtNeinDazu(p, [mtTerminWort(t.datum)]); otFrageZeichnen(p); stufenZeichnen(p); };
 }
 function otKnoepfe(p, ro){
   const box = $('otBlock'); if (!box || ro) return;
@@ -3075,6 +3116,37 @@ async function otEntfernen(p, id){
    otStand() (gespeichert + unterwegs + offen, 1.53.1). Die gewählte Mitteilung merkt sich der Browser je Projekt (Entscheidung 10). */
 const MT_WAHL = 'pz-mitteilung:';
 const mtGemerkt = p => lsGet(MT_WAHL + p.name);
+/* 1.70 (B): „Nein, keine 2. Mitteilung“ – je Projekt in diesem Browser gemerkt, was schon abgelehnt wurde (die Texte aus
+   Mitteilungen.angebot, z. B. „Ortstermin 10.12.2026“). Kommt danach etwas Neues, fragt die Projektzentrale wieder. Nichts in
+   „_Projekt.json“: die Ablehnung ist nur ein Hinweis, kein Projektstand. */
+const MT_NEIN = 'pz-mitteilung-nein:';
+const mtNein = p => { try{ const a = JSON.parse(lsGet(MT_NEIN + p.name) || '[]'); return new Set(Array.isArray(a) ? a.map(String) : []); }catch(e){ return new Set(); } };
+function mtNeinDazu(p, texte){
+  const n = mtNein(p); for (const t of texte) n.add(String(t));
+  lsSet(MT_NEIN + p.name, n.size ? JSON.stringify([...n].slice(-50)) : '');
+}
+/** Text eines Termins wie in Mitteilungen.angebot („Ortstermin 10.12.2026“) – damit „Nein“ am Termin und in „Jetzt dran“ dasselbe meint. */
+const mtTerminWort = datum => /^\d{4}-\d\d-\d\d$/.test(String(datum || '')) ? `Ortstermin ${datum.slice(8, 10)}.${datum.slice(5, 7)}.${datum.slice(0, 4)}` : '';
+/** Angebot „2. Mitteilung beginnen?“ ohne das, was hier schon abgelehnt wurde (null, wenn nichts Neues bleibt). */
+function mtAngebotOffen(p, ang){
+  if (!ang) return null;
+  const nein = mtNein(p), neu = ang.neu.filter(x => !nein.has(x));
+  return neu.length ? { ...ang, offen: neu } : null;
+}
+/** 1.70 (A): bei genau einer Mitteilung die Zeile über „Jetzt dran“ – die Mitteilung und ein beschrifteter Knopf für die nächste.
+    Ab zwei Mitteilungen übernimmt die Reiter-Zeile (#mtZeile). */
+function mtStartZeichnen(p, ms){
+  const box = $('mtStart'); if (!box) return;
+  const eine = ms && !ms.l.mehrere && ms.l.mitteilungen.length === 1 && !abRo() && !vorSpektron(p) ? ms.l.mitteilungen[0] : null;
+  if (!eine){ if (box.dataset.key){ box.innerHTML = ''; box.dataset.key = ''; } box.hidden = true; return; }
+  const n = Mitteilungen.naechsteNr(ms.st.word, otStand());
+  const html = `<div class="mt-eins z-${esc(eine.zustand)}">${eine.nr}. Mitteilung${eine.zustand === 'versandt' ? ' ✓' : ''}<small>${esc(Mitteilungen.zustandText(eine))}</small></div>`
+    + `<button type="button" class="mt-weiter" id="mtStartNeu" data-aktion="mitteilung-neu" title="Eigener Bericht im selben Projekt, z. B. nach einer Nachbeprobung – eine Rückfrage: welcher Ortstermin und welcher Laborauftrag gehört wohin. Danach steht hier eine Zeile je Mitteilung">+ ${n}. Mitteilung beginnen …<small>z. B. Nachbeprobung, Nachtrag, weitere Proben</small></button>`;
+  box.hidden = false;
+  if (box.dataset.key === html) return;
+  box.innerHTML = html; box.dataset.key = html;
+  $('mtStartNeu').onclick = () => mtBezugDialog(p, 'neu');
+}
 /** Eingaben für mitteilungen.js aus dem, was „Ans Büro“ ohnehin liest (Word-Dateien, mögliche Anlagen, BerichtKit, FotoKit). */
 function mtEingaben(p, st, d){
   const anl = st.anl || [], im = o => anl.filter(x => abKey(x.ordner) === abKey(o)).map(x => ({ name: x.name, t: x.t || 0 }));
@@ -3123,6 +3195,7 @@ function mtZeichnen(p, ms){
   const box = $('mtZeile'); if (!box) return;
   const beg = $('mtBeginnen'), ro = abRo();
   if (beg) beg.hidden = !ms || ms.l.mehrere || !!ro || vorSpektron(p);
+  mtStartZeichnen(p, ms);   // 1.70 (A)
   if (!ms || !ms.l.mehrere || vorSpektron(p)){ if (box.dataset.key){ box.innerHTML = ''; box.dataset.key = ''; } box.hidden = true; return; }
   const m = ms.m, d = otStand(), tJe = mtTermine(d), l = ms.l;
   const bez = m.eintrag && Array.isArray(m.eintrag.termine) ? m.eintrag.termine : null;
@@ -3137,7 +3210,7 @@ function mtZeichnen(p, ms){
   for (const a of l.ohneWord) hinweise.push(`Übergabe ohne Word-Datei vom ${esc(abDatum(a.erstellt))} – keiner Mitteilung zuzuordnen.`);
   for (const a of l.fremd) hinweise.push(`Übergabe von „${esc(String(a.word).split('/').pop())}“ (${esc(abDatum(a.erstellt))}) – der Name trägt keine Nummer, keiner Mitteilung zuzuordnen.`);
   const html = `<div class="mt-reiter" role="tablist" aria-label="Mitteilungen">${l.mitteilungen.map(x => `<button type="button" role="tab" class="mt-tab z-${x.zustand}${x === m ? ' an' : ''}" aria-selected="${x === m}" data-mt="${esc(x.schluessel)}">${x.nr}. Mitteilung${x.zustand === 'versandt' ? ' ✓' : ''}<small>${esc(Mitteilungen.zustandText(x))}</small></button>`).join('')}`
-    + `${ro ? '' : '<button type="button" class="mt-plus" id="mtNeu" title="Weitere Mitteilung beginnen – eine Rückfrage: welcher Ortstermin gehört wohin">+</button>'}</div>`
+    + `${ro ? '' : `<button type="button" class="mt-weiter" id="mtNeu" title="Weitere Mitteilung beginnen, z. B. nach einer Nachbeprobung – eine Rückfrage: welcher Ortstermin gehört wohin">+ ${Mitteilungen.naechsteNr(ms.st.word, d)}. Mitteilung beginnen …</button>`}</div>`
     + `<div class="mt-bezug">Bezug der ${m.nr}. Mitteilung: ${bezText}${aufText}${m.fest ? ' <span class="m">· fest seit der Übergabe</span>' : ro ? '' : ` · <button type="button" class="linkbtn" id="mtBezug">${bez ? 'ändern' : 'zuordnen …'}</button>`}`
     + `${!ro && Mitteilungen.entfernbar(m) ? ` · <button type="button" class="linkbtn" id="mtWeg" title="Nur ohne Word-Datei und nie übergeben – die Kennung ${esc(m.id)} wird nicht neu vergeben">Mitteilung entfernen</button>` : ''}</div>`
     + hinweise.map(h => `<div class="mt-hinweis warn">${h}</div>`).join('') + (ro ? '' : mtFreiHtml(p, ms, 'mtFreiZu'));
@@ -3198,7 +3271,7 @@ async function mtNachSpeichern(p, was){
 /** Rückfrage „Worauf bezieht sich …?“ (Abschnitt 3): Haken je Ortstermin und Mitteilung. modus 'neu' (weitere Mitteilung beginnen –
     bei einer Mitteilung schreibt sie m1 und m2 in einem Patch) oder 'zuordnen' (Bestand zuordnen / Bezug ändern). Mitteilungen,
     deren Bezug mit der Übergabe fest ist, sind gesperrt. */
-async function mtBezugDialog(p, modus){
+async function mtBezugDialog(p, modus, opt = {}){   // 1.70: opt { termin, anlass } aus der Frage am Ortstermin (nur 'neu')
   if (S.sel !== p || abRo()) return;
   if (S.mtLaedt === p.name){ banner('err', 'Die Mitteilungen werden gerade neu gelesen – bitte gleich noch einmal.'); return; }
   await flushPJ(); if (S.sel !== p) return;
@@ -3213,6 +3286,11 @@ async function mtBezugDialog(p, modus){
   const neuNr = modus === 'neu' ? Mitteilungen.naechsteNr(st.word, d) : 0;
   if (modus === 'neu') spalten.push({ schluessel: 'neu', eintrag: null, m: null, nr: neuNr, gesperrt: false, zustand: 'neu', neu: true });
   const vor = Mitteilungen.vorwahlTermine(d, spalten, { versandt: pjFakten(d).versandt });
+  // 1.70 (B): „Ja – 2. Mitteilung beginnen“ am Termin: dieser Termin gehört zur neuen Mitteilung (aus nicht gesperrten Spalten genommen)
+  if (modus === 'neu' && opt.termin && t.some(x => x.id === opt.termin)){
+    for (const sp of spalten) if (!sp.gesperrt && !sp.neu) vor[sp.schluessel] = (vor[sp.schluessel] || []).filter(id => id !== opt.termin);
+    vor.neu = [...new Set([...(vor.neu || []), opt.termin])];
+  }
   const g = !spalten.some(s => s.eintrag) ? Mitteilungen.grenze(l, { versandt: pjFakten(d).versandt }) : null;
   // 1.55 (Review): freie Termine, die nach dem Datum vorgewählt sind (alle Spalten haben Einträge) – sagen, warum
   const tFreiVor = spalten.every(s => s.eintrag) ? t.map((x, i) => [x, i]).filter(([x]) => !spalten.some(s => (s.eintrag.termine || []).includes(x.id))).flatMap(([x, i]) => spalten.filter(s => (vor[s.schluessel] || []).includes(x.id)).map(s => `Termin ${i + 1} (${Mitteilungen.terminText(x, true)}) gehört noch zu keiner Mitteilung – nach dem Datum vorgewählt: ${s.nr}. Mitteilung.`)) : [];
@@ -3239,7 +3317,7 @@ async function mtBezugDialog(p, modus){
       ${tFreiVor.length ? `<ul class="mtb-saetze m">${tFreiVor.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
       ${spalten.some(s => s.gesperrt) ? '<p class="m">Gesperrt: Mitteilungen, die beim Büro oder versandt sind – ihr Bezug ist mit der Übergabe fest.</p>' : ''}
       ${aTabelle}
-      ${modus === 'neu' ? `<label class="mtb-anlass">Anlass (optional)<input type="text" id="mtbAnlass" list="mtbVorschlag" maxlength="80" placeholder="z. B. Nachbeprobung"></label><datalist id="mtbVorschlag">${['Nachbeprobung', 'Freimessung', 'Ergänzung', 'Nachtrag'].map(v => `<option value="${v}"></option>`).join('')}</datalist>` : ''}
+      ${modus === 'neu' ? `<label class="mtb-anlass">Anlass (optional)<input type="text" id="mtbAnlass" list="mtbVorschlag" maxlength="80" placeholder="z. B. Nachbeprobung" value="${esc(String(opt.anlass || '').slice(0, 80))}"></label><datalist id="mtbVorschlag">${['Nachbeprobung', 'Freimessung', 'Ergänzung', 'Nachtrag'].map(v => `<option value="${v}"></option>`).join('')}</datalist>` : ''}
       <p class="m">Die Anlagen schlägt die Projektzentrale danach aus dem Bezug vor; jede Zeile bleibt bis zur Übergabe von Hand änderbar.</p></div>
     <div class="btns"><button id="dNo">Abbrechen</button><button class="primary" id="dYes">${modus === 'neu' ? 'Anlegen' : 'Übernehmen'}</button></div>`;
   const wahl = await new Promise(res => {
@@ -3521,6 +3599,7 @@ function renderDetail(){
     <div class="kopfzeile">${zustHtml(p, zustaendigVon(p, pj.error ? undefined : d), ro)}<button type="button" class="pflichtFehlt" id="pflichtFehlt" hidden></button>${p.key < SPEKTRON_START_KEY && d.spektron === true && !ro ? `<span class="uebernommen-tag">In Spektron übernommen</span>` : ''}<button type="button" class="pj-aendern" id="pjAendern" data-aktion="daten-auf" title="Projektdaten aufklappen – Objekt, Auftraggeber, Termine, Beteiligte">${ro ? 'Projektdaten ansehen' : 'Projektdaten ändern'}</button>${pj.error ? '' : `<button type="button" class="pj-handy" id="aufsHandy" data-aktion="handy" title="QR-Code für das Handy: Adresse mit Route in Google Maps, Termin, Ansprechpartner, Schaden und Auftrag, Notizen – für die Fahrt zum Ortstermin">📱 Aufs Handy</button>`}</div>
     <div id="pjAttention" role="status"></div><div id="umzugAttention" role="status" style="display:none;margin:10px 0;padding:10px;border-left:3px solid var(--warn);background:var(--panel2)"></div><div id="bueroAttention" role="status"></div>
     <div class="az-meldung" id="azMeldung" role="status" aria-live="polite"></div>
+    <div class="mt-start" id="mtStart" role="group" aria-label="Mitteilungen" hidden></div>
     <div class="mt-zeile" id="mtZeile" hidden></div>
     <div class="jetzt" id="jetzt" role="status" aria-live="polite"></div>
     <div class="kacheln" id="kacheln" role="group" aria-label="Arbeitsschritte">${KACHELN.map(([key, id, name, app, aktion, farbe, tip]) =>
@@ -3746,19 +3825,32 @@ function stufenZeichnen(p){
     $('spektronAn').onclick = () => spektronSetzen(p, true);
     return;
   }
-  // 1.54: Angebot „2. Mitteilung beginnen?“ (M5) – nur bei einer übergebenen Mitteilung und etwas Neuem danach
-  const ang = !mehr && ms && !abRo() ? Mitteilungen.angebot(ms.l, ms.e) : null;
-  const angHtml = ang ? `<div class="mt-angebot" id="mtAngebot">${esc(ang.text)} <button type="button" class="sk" data-aktion="mitteilung-neu">${Mitteilungen.naechsteNr(ms.st.word, otStand())}. Mitteilung beginnen …</button></div>` : '';
-  const key = JSON.stringify([j, !!frageOben, angHtml]);
+  // 1.54: Angebot „2. Mitteilung beginnen?“ (M5) – nur bei einer übergebenen Mitteilung und etwas Neuem danach.
+  // 1.70 (B): das Angebot ist dann der Hauptschritt in „Jetzt dran“; der bisherige Schritt steht darunter („Sonst als Nächstes“).
+  // „Nein, keine 2. Mitteilung“ merkt sich das Neue (mtNein) – erst etwas weiteres Neues fragt wieder.
+  const ang = !mehr && ms && !abRo() ? mtAngebotOffen(p, Mitteilungen.angebot(ms.l, ms.e)) : null;
+  const angNr = ang ? Mitteilungen.naechsteNr(ms.st.word, otStand()) : 0;
+  const key = JSON.stringify([j, !!frageOben, ang && ang.text, ang && ang.offen, angNr]);
   if (box.dataset.key === key) return;
-  if (frageOben){ box.dataset.key = key; box.className = 'jetzt'; box.innerHTML = ''; return; }
+  if (frageOben && !ang){ box.dataset.key = key; box.className = 'jetzt'; box.innerHTML = ''; return; }
   box.dataset.key = key;
-  box.className = 'jetzt' + (j.wartet ? ' wartet' : '') + (!j.aktion ? ' fertig' : '') + (angHtml ? ' mit-angebot' : '');
-  box.style.setProperty('--ac', AKTION_FARBE[j.aktion] || '');   // Farbe der App, in der es weitergeht
-  box.innerHTML = `<div class="t"><small>${j.wartet ? (r.aktuell === 'buero' ? 'Gerade beim Büro' : 'Gerade beim Labor') : j.aktion ? 'Jetzt dran' : 'Stand'}</small><b>${esc(j.titel)}</b>${j.text && j.text !== j.titel ? `<span>${esc(j.text)}</span>` : ''}</div>`
-    + (j.aktion && j.knopf ? `<button type="button" class="${j.wartet ? '' : 'primary'}" id="jetztGo" data-aktion="${esc(j.aktion)}">${esc(j.knopf)} →</button>` : '') + angHtml;
-  const go = $('jetztGo'); if (go) go.onclick = () => stufeAktion(p, j.aktion);
-  box.querySelectorAll('.mt-angebot [data-aktion]').forEach(b => b.onclick = e => { e.preventDefault(); stufeAktion(p, b.dataset.aktion); });
+  const stufeKnopf = (klasse) => j.aktion && j.knopf ? `<button type="button" class="${klasse}" id="jetztGo" data-aktion="${esc(j.aktion)}">${esc(j.knopf)} →</button>` : '';
+  if (ang){
+    box.className = 'jetzt mit-angebot mt-angebot-haupt';
+    box.style.setProperty('--ac', AKTION_FARBE['mitteilung-neu'] || 'var(--accent)');
+    const sonst = frageOben ? 'Sonst: die Rückfrage des Büros oben beantworten.' : j.aktion ? `Sonst als Nächstes: <b>${esc(j.titel)}</b>${stufeKnopf('sk')}` : '';
+    box.innerHTML = `<div class="t"><small>Jetzt dran</small><b>${angNr}. Mitteilung beginnen?</b><span>${esc(ang.text)} Wird daraus ein eigener Bericht? Eine Rückfrage klärt, was wohin gehört.</span></div>`
+      + `<button type="button" class="primary" id="mtAngebotJa" data-aktion="mitteilung-neu">${angNr}. Mitteilung beginnen →</button>`
+      + `<div class="mt-angebot" id="mtAngebot">Gehört alles noch zur ${angNr - 1}. Mitteilung? <button type="button" class="sk mt-nein" id="mtAngebotNein" title="Nicht mehr anbieten – erst wieder, wenn noch etwas Neues dazukommt (gemerkt in diesem Browser)">Nein, keine ${angNr}. Mitteilung</button>${sonst ? `<span class="mt-sonst">${sonst}</span>` : ''}</div>`;
+    $('mtAngebotJa').onclick = () => stufeAktion(p, 'mitteilung-neu');
+    $('mtAngebotNein').onclick = () => { mtNeinDazu(p, ang.offen); stufenZeichnen(p); };
+  } else {
+    box.className = 'jetzt' + (j.wartet ? ' wartet' : '') + (!j.aktion ? ' fertig' : '');
+    box.style.setProperty('--ac', AKTION_FARBE[j.aktion] || '');   // Farbe der App, in der es weitergeht
+    box.innerHTML = `<div class="t"><small>${j.wartet ? (r.aktuell === 'buero' ? 'Gerade beim Büro' : 'Gerade beim Labor') : j.aktion ? 'Jetzt dran' : 'Stand'}</small><b>${esc(j.titel)}</b>${j.text && j.text !== j.titel ? `<span>${esc(j.text)}</span>` : ''}</div>`
+      + stufeKnopf(j.wartet ? '' : 'primary');
+  }
+  const go = $('jetztGo'); if (go) go.onclick = e => { e.preventDefault(); stufeAktion(p, j.aktion); };
 }
 /** Eine Aktion aus Stufe oder „Jetzt dran“ ausführen. */
 function stufeAktion(p, aktion){
