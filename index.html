@@ -3128,10 +3128,15 @@ function mtNeinDazu(p, texte){
 /** Text eines Termins wie in Mitteilungen.angebot („Ortstermin 10.12.2026“) – damit „Nein“ am Termin und in „Jetzt dran“ dasselbe meint. */
 const mtTerminWort = datum => /^\d{4}-\d\d-\d\d$/.test(String(datum || '')) ? `Ortstermin ${datum.slice(8, 10)}.${datum.slice(5, 7)}.${datum.slice(0, 4)}` : '';
 /** Angebot „2. Mitteilung beginnen?“ ohne das, was hier schon abgelehnt wurde (null, wenn nichts Neues bleibt). */
-function mtAngebotOffen(p, ang){
+function mtAngebotOffen(p, ang, l){
   if (!ang) return null;
   const nein = mtNein(p), neu = ang.neu.filter(x => !nein.has(x));
-  return neu.length ? { ...ang, offen: neu } : null;
+  if (!neu.length) return null;
+  if (neu.length === ang.neu.length) return { ...ang, offen: neu };
+  // Text nur aus dem, was noch nicht abgelehnt ist – sonst nennt das erneute Angebot das Abgelehnte (Codex-Review #120)
+  const g = Mitteilungen.ende(((l && l.mitteilungen) || [])[0]);
+  const zeigen = neu.slice(0, 3).join(', ') + (neu.length > 3 ? ` und ${neu.length - 3} weitere` : '');
+  return { ...ang, offen: neu, text: g ? `Neu ${g.text}: ${zeigen}.` : `Neu: ${zeigen}.` };
 }
 /** 1.70 (A): bei genau einer Mitteilung die Zeile über „Jetzt dran“ – die Mitteilung und ein beschrifteter Knopf für die nächste.
     Ab zwei Mitteilungen übernimmt die Reiter-Zeile (#mtZeile). */
@@ -3828,7 +3833,7 @@ function stufenZeichnen(p){
   // 1.54: Angebot „2. Mitteilung beginnen?“ (M5) – nur bei einer übergebenen Mitteilung und etwas Neuem danach.
   // 1.70 (B): das Angebot ist dann der Hauptschritt in „Jetzt dran“; der bisherige Schritt steht darunter („Sonst als Nächstes“).
   // „Nein, keine 2. Mitteilung“ merkt sich das Neue (mtNein) – erst etwas weiteres Neues fragt wieder.
-  const ang = !mehr && ms && !abRo() ? mtAngebotOffen(p, Mitteilungen.angebot(ms.l, ms.e)) : null;
+  const ang = !mehr && ms && !abRo() ? mtAngebotOffen(p, Mitteilungen.angebot(ms.l, ms.e), ms.l) : null;
   const angNr = ang ? Mitteilungen.naechsteNr(ms.st.word, otStand()) : 0;
   const key = JSON.stringify([j, !!frageOben, ang && ang.text, ang && ang.offen, angNr]);
   if (box.dataset.key === key) return;
