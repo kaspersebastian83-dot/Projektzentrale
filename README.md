@@ -2,7 +2,16 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.69.1** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.70.0** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.70.0 · 21.12.2026 – weitere Mitteilungen leichter finden
+
+- Rückmeldung: Die 2., 3. … Mitteilung anzulegen fanden Kollegen nicht. Bei nur einer Mitteilung lag der Knopf ganz unten im zugeklappten „Mehr zum Projekt …“; das Angebot nach einer Übergabe war eine kleine Nebenzeile unter „Jetzt dran“.
+- **Zeile schon bei einer Mitteilung** (`#mtStart`, über „Jetzt dran“): die Mitteilung mit ihrem Stand und der beschriftete Knopf **„+ 2. Mitteilung beginnen …“** (`#mtStartNeu`, „z. B. Nachbeprobung, Nachtrag, weitere Proben“). Ab zwei Mitteilungen übernimmt wie bisher die Reiter-Zeile `#mtZeile`; ihr kleines „+“ heißt jetzt „+ 3. Mitteilung beginnen …“ (`#mtNeu`, Klasse `mt-weiter`). Nicht in „nur ansehen“ und nicht vor Spektron. Der Knopf unter „Mehr zum Projekt …“ bleibt.
+- **Frage am weiteren Ortstermin** (`#otFrage`, unter der Terminliste in den Projektdaten): Gibt es erst eine Mitteilung und einen weiteren Termin mit Datum (ist die 1. Mitteilung übergeben: nur Termine nach der Übergabe), steht dort „Termin 2 (10.12.) … Wird daraus ein eigener Bericht?“ mit **„Ja – 2. Mitteilung beginnen …“** (öffnet die bekannte Rückfrage, der Termin ist bei der neuen Mitteilung angehakt, sein Name als Anlass vorbelegt) und „Nein, gehört zur 1. Mitteilung“.
+- **Angebot als Hauptschritt** (`#jetzt.mt-angebot-haupt`): Ist nach der Übergabe etwas Neues da (`Mitteilungen.angebot`, unverändert), heißt „Jetzt dran“ „2. Mitteilung beginnen?“ mit dem Knopf `#mtAngebotJa`; der bisherige Schritt steht darunter („Sonst als Nächstes …“, weiter `#jetztGo`). **„Nein, keine 2. Mitteilung“** (`#mtAngebotNein`) nimmt Angebot und Frage am Termin weg, bis etwas weiteres Neues kommt.
+- „Nein“ wird je Projekt nur in diesem Browser gemerkt (localStorage `pz-mitteilung-nein:<Projektordner>`, die Texte aus dem Angebot wie „Ortstermin 10.12.2026“) – `_Projekt.json` bleibt unverändert. `mitteilungen.js` ist unverändert (byte-gleich mit BerichtKit).
+- Test: `tests/mitteilungen-browser.cjs` Schritt 5 (Zeile, Frage am Termin, Hauptschritt, „Nein“ schreibt nichts, „Ja“ am Termin). sw.js Cache v75.
 
 ## Neu in 1.69.1 · 15.12.2026 – vorbereitet für Asbest-Nummern A1, A2 …
 

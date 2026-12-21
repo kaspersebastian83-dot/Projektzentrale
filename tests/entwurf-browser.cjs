@@ -163,7 +163,7 @@ let altRoot = '';
     await waehlen(page, P.A);
     // 1.63.2 (Entscheidung Frage 3): Zeile „nur Entwurf (nicht versenden)“, „Jetzt dran“ führt zu BerichtKit (die 1. ist fertig → Haken bleibt)
     assert.deepEqual(await kachel(page), { bericht: 'Bericht ✓ · 2. Mitteilung · nur Entwurf (nicht versenden)', jetzt: 'JETZT DRAN Gutachten schreiben Nur ein Entwurf gespeichert – in BerichtKit fertig machen BerichtKit öffnen →',
-      zeile: '1. Mitteilung beim Büro 2. Mitteilung nur Entwurf (nicht versenden) + Bezug der 2. Mitteilung: nicht zugeordnet · zuordnen …' }, 'A: Kachel, Jetzt dran, Zeile');
+      zeile: '1. Mitteilung beim Büro 2. Mitteilung nur Entwurf (nicht versenden) + 3. Mitteilung beginnen … Bezug der 2. Mitteilung: nicht zugeordnet · zuordnen …' }, 'A: Kachel, Jetzt dran, Zeile');
     {const f = await formular(page);
       assert.equal(f.wert, '?', 'A: der Entwurf ist nicht vorgewählt');
       assert.deepEqual(f.optionen, [['?', '– bitte die Word-Datei wählen –', true], ['Mitteilungen/2._Mitteilung_26.0620_ENTWURF.docx', '2._Mitteilung_26.0620_ENTWURF.docx', false]], 'A: Entwurf bleibt wählbar');
