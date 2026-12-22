@@ -121,10 +121,16 @@ let schritt = 'Start';
   assert.match(await handy.locator('.meldung').innerText(), /auf dem Handy gespeichert/);
   assert.equal(await handy.locator('#appleKarten').count(), 0, 'Android: nur Google Maps');
   assert.equal(await handy.locator('#iosHinweis, #iosWebapp').count(), 0);
-  assert.equal(await handy.locator('a.gross').getAttribute('href'), 'https://www.google.com/maps/dir/?api=1&destination=Musterstra%C3%9Fe%2012%2C%2099999%20Teststadt');
+  assert.equal(await handy.locator('[aria-label=Adresse] a.gross').getAttribute('href'), 'https://www.google.com/maps/dir/?api=1&destination=Musterstra%C3%9Fe%2012%2C%2099999%20Teststadt');
   assert.deepEqual(await handy.locator('a.tel').evaluateAll(l => l.map(a => a.getAttribute('href'))), ['tel:0999333444']);
   assert.match(await handy.locator('.notiz').innerText(), /<b>kein HTML<\/b>/, 'Notizen als Text, nie als HTML');
   assert.match(await handy.locator('main').innerText(), /09:30 Uhr · Erstbegehung[\s\S]*14:00 Uhr · Nachbeprobung/);
+  // 1.71.0: Foto-App mit der Projekt-Nr. öffnen; Android ohne iPhone-Hinweis
+  assert.equal(await handy.locator('#fotoApp').getAttribute('href'), basis + 'Bildumbenenner/vorort.html?nr=26.0301');
+  assert.match(await handy.locator('#fotoApp').innerText(), /Fotos zu 26\.0301 aufnehmen/); assert.equal(await handy.locator('#nrKopieren').count(), 0);
+  assert.doesNotMatch(await handy.locator('#fotoKarte').innerText(), /Safari/);
+  assert.equal(await handy.evaluate(() => ['', '26.1', 'Muster', '26.0301/2', '<b>'].map(fotoKarte).filter(Boolean).length), 0, 'ohne gültige Projekt-Nr. keine Karte');
+  if (process.env.SHOTS){ await handy.locator('#fotoKarte').scrollIntoViewIfNeeded(); await handy.screenshot({ path: path.join(process.env.SHOTS, 'unterwegs-android.png') }); }
   const gemerkt = await handy.evaluate(() => JSON.parse(localStorage.getItem('spektron-unterwegs')));
   assert.deepEqual(Object.keys(gemerkt.projekte), ['26.0301']);
 
@@ -165,9 +171,16 @@ let schritt = 'Start';
     await iphone.goto(url);
     await iphone.locator('#loeschen').waitFor();
     assert.equal(await iphone.evaluate(() => location.hash), '');
-    assert.equal(await iphone.locator('a.gross:not(.zweit)').getAttribute('href'), 'https://www.google.com/maps/dir/?api=1&destination=Musterstra%C3%9Fe%2012%2C%2099999%20Teststadt', 'Google Maps bleibt oben');
+    assert.equal(await iphone.locator('[aria-label=Adresse] a.gross:not(.zweit)').getAttribute('href'), 'https://www.google.com/maps/dir/?api=1&destination=Musterstra%C3%9Fe%2012%2C%2099999%20Teststadt', 'Google Maps bleibt oben');
     assert.equal(await iphone.locator('#appleKarten').getAttribute('href'), 'https://maps.apple.com/directions?destination=Musterstra%C3%9Fe%2012%2C%2099999%20Teststadt&mode=driving');
     assert.match(await iphone.locator('#appleKarten').innerText(), /Route in Apple Karten/);
+    assert.match(await iphone.locator('#fotoKarte').innerText(), /in Safari[\s\S]*nimm besser das Symbol/);
+    if (process.env.SHOTS) await iphone.screenshot({ path: path.join(process.env.SHOTS, 'unterwegs-iphone.png') });
+    await iphoneCtx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(basis).origin });
+    await iphone.locator('#nrKopieren').click(); await iphone.locator('#nrKopieren', { hasText: '✓ 26.0301 kopiert' }).waitFor();
+    assert.equal(await iphone.evaluate(() => navigator.clipboard.readText()), '26.0301');
+    await iphone.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('nein')); });
+    await iphone.locator('#nrKopieren').click(); await iphone.locator('#nrKopieren', { hasText: 'Bitte abtippen: 26.0301' }).waitFor();
     await iphone.locator('.zurueck').click();
     assert.match(await iphone.locator('#iosHinweis').innerText(), /7 Tage[\s\S]*Web-App/);
     assert.equal(await iphone.locator('#iosWebapp').count(), 0);

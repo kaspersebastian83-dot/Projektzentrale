@@ -63,7 +63,7 @@ ol.schritte{margin:8px 0 0;padding-left:20px}
 <script src="unterwegs-daten.js"></script>
 <script>
 'use strict';
-/* Spektron unterwegs (Projektzentrale 1.68.0, iPhone ab 1.69.0): zeigt Projekte, die mit „Aufs Handy“ (QR-Code) aufs Handy geholt wurden.
+/* Spektron unterwegs (Projektzentrale 1.68.0, iPhone ab 1.69.0, Foto-App ab 1.71.0): zeigt Projekte, die mit „Aufs Handy“ (QR-Code) aufs Handy geholt wurden.
    Alles bleibt in diesem Browser (localStorage „spektron-unterwegs“); nichts wird hochgeladen. 30 Tage nach dem letzten
    Termin wird ein Projekt von selbst gelöscht. Alle Texte kommen über textContent auf die Seite (nie als HTML). */
 const SPEICHER = 'spektron-unterwegs';
@@ -103,6 +103,22 @@ function iosHinweise(){
   if (!IOS) return [];
   if (WEBAPP) return [el('div', { class: 'meldung fehler', id: 'iosWebapp', role: 'note', text: 'Auf dem iPhone kommen gescannte Projekte in Safari an, nicht in dieser Home-Bildschirm-App. Bitte „Spektron unterwegs“ in Safari öffnen. Tipp: Beim Hinzufügen zum Home-Bildschirm den Schalter für „Web-App“ ausschalten, dann öffnet das Symbol Safari.' })];
   return [el('p', { class: 'fuss', id: 'iosHinweis', text: 'iPhone: Safari kann die Projekte löschen, wenn du diese Seite 7 Tage lang nicht öffnest. Am besten kurz vor dem Termin scannen. Für den Home-Bildschirm: Teilen → „Zum Home-Bildschirm“ und dort den Schalter für „Web-App“ ausschalten, sonst sieht das Symbol die gescannten Projekte nicht.' })];
+}
+/* Foto-App fürs Handy (FotoKit Vor Ort) mit der Projekt-Nr. öffnen (1.71.0, Wunsch Dr. S 22.12.2026). Sie liegt neben der Projektzentrale; ?nr= öffnet dort das Projekt oder fängt es an,
+   andere Fotolisten bleiben liegen. Am iPhone hat das Symbol auf dem Home-Bildschirm eigenen Speicher: Der Knopf öffnet Safari, darum dort zusätzlich „Nummer kopieren“ für das Symbol. */
+const FOTO_NR = /^\d{2}\.\d{2,6}$/;   // wie nrOk() in vorort.html
+const fotoLink = nr => new URL('../../Bildumbenenner/vorort.html?nr=' + encodeURIComponent(nr), location.href).href;
+async function nrKopieren(b, nr){
+  try{ await navigator.clipboard.writeText(nr); b.textContent = `✓ ${nr} kopiert`; }
+  catch(_){ b.textContent = `Bitte abtippen: ${nr}`; }
+}
+function fotoKarte(nr){
+  if (!FOTO_NR.test(nr)) return null;
+  return el('section', { class: 'karte', id: 'fotoKarte' }, el('div', { class: 'titel', text: 'Fotos vor Ort' }),
+    el('a', { class: 'gross', id: 'fotoApp', href: fotoLink(nr), target: '_blank', rel: 'noopener' }, el('span', { 'aria-hidden': 'true', text: '📷' }), `Fotos zu ${nr} aufnehmen`),
+    IOS ? [el('div', { class: 'hinweis', text: 'Öffnet die Foto-App in Safari. Hast du sie als Symbol auf dem Home-Bildschirm, nimm besser das Symbol: Fotos aus Safari sind dort nicht zu sehen.' }),
+        el('button', { type: 'button', class: 'gross zweit', id: 'nrKopieren', onclick: e => nrKopieren(e.currentTarget, nr) }, 'Nummer fürs Symbol kopieren')]
+      : el('div', { class: 'hinweis', text: `Öffnet die Foto-App mit Projekt ${nr}. Zu den Asbestproben geht es dort oben mit „Asbest“.` }));
 }
 function textMitTelefon(s){
   return Unterwegs.telefone(s).map(x => x.tel ? el('a', { class: 'tel', href: x.tel, 'aria-label': 'Anrufen: ' + x.text }, '☎ ' + x.text) : document.createTextNode(x.text));
@@ -151,6 +167,7 @@ function zeigen(nr, merken, meldung){
     el('a', { class: 'gross', href: route(a), target: '_blank', rel: 'noopener' }, el('span', { 'aria-hidden': 'true', text: '➤' }), 'Route in Google Maps'),
     IOS ? el('a', { class: 'gross zweit', id: 'appleKarten', href: Unterwegs.appleMapsLink(a.z || a.o || ''), target: '_blank', rel: 'noopener' }, el('span', { 'aria-hidden': 'true', text: '➤' }), 'Route in Apple Karten') : null,
     el('div', { class: 'hinweis', text: `Ziel: ${a.z || a.o || '–'}${a.zs ? '' : ' – Adresse nicht sicher erkannt, bitte prüfen.'}` })));
+  const fotos = fotoKarte(a.n); if (fotos) k.push(fotos);
   if (a.t && a.t.length > 1) k.push(el('section', { class: 'karte' }, el('div', { class: 'titel', text: 'Ortstermine' }),
     el('dl', {}, a.t.map((x, i) => [el('dt', { text: `Termin ${i + 1}` }), el('dd', { text: terminText(x) + (x[2] ? ' · ' + x[2] : '') })]))));
   if (a.k) k.push(el('section', { class: 'karte' }, el('div', { class: 'titel', text: 'Ansprechpartner und Beteiligte' }),
