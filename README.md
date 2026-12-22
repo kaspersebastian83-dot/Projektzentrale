@@ -2,7 +2,13 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.70.0** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.71.0** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.71.0 · 22.12.2026 – Foto-App aus „Spektron unterwegs“ öffnen
+
+- Handy-Seite, Projekt: Karte „Fotos vor Ort“ (`#fotoKarte`) mit **„📷 Fotos zu 99.9001 aufnehmen“** (`#fotoApp`) → `../../Bildumbenenner/vorort.html?nr=<Projekt-Nr.>`. FotoKit Vor Ort öffnet das Projekt oder fängt es an, andere Fotolisten bleiben liegen. Ohne gültige Projekt-Nr. (`JJ.NNNN`) fehlt die Karte.
+- iPhone: Der Link öffnet Safari. Das Symbol auf dem Home-Bildschirm hat eigenen Speicher, darum Hinweis und **„Nummer fürs Symbol kopieren“** (`#nrKopieren`).
+- Test: `tests/handy-browser.cjs` (Link, iPhone-Hinweis, Kopieren, ungültige Nummer). `unterwegs/sw.js` Cache v3, sw.js Cache v76.
 
 ## Neu in 1.70.0 · 21.12.2026 – weitere Mitteilungen leichter finden
 
