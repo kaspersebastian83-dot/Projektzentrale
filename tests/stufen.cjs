@@ -249,7 +249,8 @@ console.log('OK stufen: Brandbericht in „Mitteilungen“ wie der Asbestbericht
 }
 
 // 1.63.2 (Entscheidung Basti 04.12.2026, Frage 3 aus 1.63.1): Liegt als Neuestes nur ein Entwurf („…_ENTWURF.docx“) in „Mitteilungen“,
-// zählt er nicht als Mitteilung – Bericht ohne Haken, „Nur ein Entwurf gespeichert – in BerichtKit fertig machen“, Knopf „BerichtKit öffnen“.
+// zählt er nicht als Mitteilung – Bericht ohne Haken, „Nur ein Entwurf gespeichert – …“.
+// 1.72.0: Den Entwurf aus BerichtKit schließt „Entwurf ist fertig“ ab; andere (Vorlage, Vorbereitung, eigene Namen) führen wie bisher zu BerichtKit.
 {
   const W = require('../word-wahl.js'), M = require('../mitteilungen.js');
   assert.equal(String(S.NEBEN), String(W.NEBEN), 'NEBEN wie word-wahl.js'); assert.equal(String(M.NEBEN), String(W.NEBEN), 'NEBEN wie mitteilungen.js');
@@ -267,26 +268,32 @@ console.log('OK stufen: Brandbericht in „Mitteilungen“ wie der Asbestbericht
   // nur ein Entwurf
   const ew = { datei: '1._Mitteilung_26.0622_ENTWURF.docx', datum: '2026-12-03' };
   let r = S.berechnen({ ...lab, entwurf: ew });
-  assert.deepEqual(r.stufen[3], { key: 'gutachten', name: 'Gutachten', app: 'PlanKit · BerichtKit · Anlage', zustand: 'dran', text: 'Nur ein Entwurf gespeichert – in BerichtKit fertig machen', aktion: 'berichtkit', knopf: 'BerichtKit öffnen', entwurf: true });
+  assert.deepEqual(r.stufen[3], { key: 'gutachten', name: 'Gutachten', app: 'PlanKit · BerichtKit · Anlage', zustand: 'dran', text: 'Nur ein Entwurf gespeichert – in Word fertig schreiben, dann „Entwurf ist fertig“ klicken', aktion: 'entwurf', entwurf: true });
   assert.equal(r.aktuell, 'gutachten');
-  assert.deepEqual(r.jetzt, { titel: 'Gutachten schreiben', text: 'Nur ein Entwurf gespeichert – in BerichtKit fertig machen', aktion: 'berichtkit', knopf: 'BerichtKit öffnen' });
+  assert.deepEqual(r.jetzt, { titel: 'Gutachten schreiben', text: 'Nur ein Entwurf gespeichert – in Word fertig schreiben, dann „Entwurf ist fertig“ klicken', aktion: 'entwurf', knopf: 'Entwurf ist fertig' });
   assert.equal(r.kurz, 'Nur Entwurf – fertig machen'); assert.equal(r.gruppe, 'dich');
   let k = S.kacheln({ ...lab, entwurf: ew, berichtDa: false }, r).find(x => x.key === 'bericht');
-  assert.deepEqual([k.fertig, k.text, k.jetzt], [false, 'Nur ein Entwurf gespeichert – in BerichtKit fertig machen', true], 'Kachel ohne Haken');
+  assert.deepEqual([k.fertig, k.text, k.jetzt], [false, 'Nur ein Entwurf gespeichert – in Word fertig schreiben, dann „Entwurf ist fertig“ klicken', true], 'Kachel ohne Haken');
   k = S.kacheln({ ...lab, entwurf: ew }).find(x => x.key === 'bericht');
   assert.equal(k.fertig, false, 'ohne berichtDa: Haken nur mit Mitteilung');
+  // 1.72.0: Dieselbe Regel für „Entwurf aus BerichtKit“ wie entwurf-fertig.js; andere Namen wie bis 1.71.0
+  const EF = require('../entwurf-fertig.js');
+  for (const n of ['1._Mitteilung_26.0622_ENTWURF.docx', '1._Mitteilung_26.0622_ENTWURF (2).docx', '1._Mitteilung_Vorlage.docx', '1._Mitteilung Entwurf Ste.docx', '1._Mitteilung_ENTWURF_alt.docx']){
+    const g = S.berechnen({ ...lab, entwurf: { datei: n, datum: '2026-12-03' } }).stufen[3];
+    assert.deepEqual([g.text, g.aktion, g.knopf], EF.istEntwurf(n) ? ['Nur ein Entwurf gespeichert – in Word fertig schreiben, dann „Entwurf ist fertig“ klicken', 'entwurf', undefined] : ['Nur ein Entwurf gespeichert – in BerichtKit fertig machen', 'berichtkit', 'BerichtKit öffnen'], n);
+  }
   // 1. beim Büro, danach nur ein Entwurf der 2. → nicht „übersprungen“, Bericht ist dran (Büro wartet weiter)
   const ueb = { ...lab, mitteilung: { datei: '1._Mitteilung_26.0620.docx', datum: '2026-11-25' }, uebergabe: '2026-11-25', buero: { offen: true, woerter: ['Mitteilungen/1._Mitteilung_26.0620.docx'], zuletzt: '2026-11-25' } };
   r = S.berechnen({ ...ueb, entwurf: { datei: '2._Mitteilung_26.0620_ENTWURF.docx', datum: '2026-12-03' } });
-  assert.equal(r.stufen[3].zustand, 'dran'); assert.equal(r.stufen[3].text, 'Nur ein Entwurf gespeichert – in BerichtKit fertig machen'); assert.equal(r.stufen[4].zustand, 'wartet');
+  assert.equal(r.stufen[3].zustand, 'dran'); assert.equal(r.stufen[3].text, 'Nur ein Entwurf gespeichert – in Word fertig schreiben, dann „Entwurf ist fertig“ klicken'); assert.equal(r.stufen[4].zustand, 'wartet');
   // „Trotzdem übergeben“: der Entwurf steht in den übergebenen Dateien → wie bisher
   r = S.berechnen({ ...ueb, entwurf: { datei: '2._Mitteilung_26.0620_ENTWURF.docx', datum: '2026-12-03' }, buero: { ...ueb.buero, woerter: [...ueb.buero.woerter, 'Mitteilungen/2._Mitteilung_26.0620_ENTWURF.docx'] } });
-  assert.notEqual(r.stufen[3].text, 'Nur ein Entwurf gespeichert – in BerichtKit fertig machen');
+  assert.notEqual(r.stufen[3].text, 'Nur ein Entwurf gespeichert – in Word fertig schreiben, dann „Entwurf ist fertig“ klicken');
   // fertige Mitteilung noch nicht übergeben geht vor (Entwurf älter oder gleichzeitig zählt nicht)
   r = S.berechnen({ ...lab, mitteilung: { datei: '1._Mitteilung_26.0621.docx', datum: '2026-12-01' }, entwurf: ew });
   assert.equal(r.stufen[3].aktion, 'uebergeben');
   // Büro-Stand unklar: kein Entwurf-Satz (wie bei der Mitteilung)
-  assert.notEqual(S.berechnen({ ...lab, entwurf: ew, buero: { unklar: true } }).stufen[3].text, 'Nur ein Entwurf gespeichert – in BerichtKit fertig machen');
+  assert.notEqual(S.berechnen({ ...lab, entwurf: ew, buero: { unklar: true } }).stufen[3].text, 'Nur ein Entwurf gespeichert – in Word fertig schreiben, dann „Entwurf ist fertig“ klicken');
   // ohne entwurf (null, fehlt, kein Datum): genau wie ohne das Feld
   for (const e of [null, undefined, {}, { datei: 'x', datum: '' }]) for (const f of [lab, ueb, { ...lab, mitteilung: ew }]) {
     const a = S.berechnen({ ...f, entwurf: e }), b = S.berechnen(f);
@@ -308,8 +315,8 @@ console.log('OK stufen: Brandbericht in „Mitteilungen“ wie der Asbestbericht
   const wartet = { ...lab, berichte: 0, ergebnisse: null, laborauftrag: '2026-11-20' };
   r = S.berechnen({ ...wartet, entwurf: ew });
   assert.equal(r.aktuell, 'labor'); assert.equal(r.stufen[2].zustand, 'wartet'); assert.equal(r.gruppe, 'laeuft');
-  assert.equal(r.stufen[3].text, 'Nur ein Entwurf gespeichert – in BerichtKit fertig machen', 'die Stufe sagt es trotzdem');
-  assert.equal(S.kacheln({ ...wartet, entwurf: ew }, r).find(x => x.key === 'bericht').text, 'Nur ein Entwurf gespeichert – in BerichtKit fertig machen');
+  assert.equal(r.stufen[3].text, 'Nur ein Entwurf gespeichert – in Word fertig schreiben, dann „Entwurf ist fertig“ klicken', 'die Stufe sagt es trotzdem');
+  assert.equal(S.kacheln({ ...wartet, entwurf: ew }, r).find(x => x.key === 'bericht').text, 'Nur ein Entwurf gespeichert – in Word fertig schreiben, dann „Entwurf ist fertig“ klicken');
   // gleiche Zeit: kein Entwurf; ohne Zeit: nicht gezählt
   assert.equal(S.neuesterEntwurf([d('1._Mitteilung_X.docx', '2026-12-03T10:00'), d('1._Mitteilung_X_ENTWURF.docx', '2026-12-03T10:00')]), null);
   assert.equal(S.neuesterEntwurf([{ name: '1._Mitteilung_X_ENTWURF.docx' }]), null);
@@ -318,5 +325,5 @@ console.log('OK stufen: Brandbericht in „Mitteilungen“ wie der Asbestbericht
   const l = M.liste({}, [w('1._Mitteilung_26.0620.docx', '2026-11-20T10:00'), w('2._Mitteilung_26.0620_ENTWURF.docx', '2026-12-03T10:00'), w('3._Mitteilung_26.0620.docx', '2026-12-04T09:00'), w('3._Mitteilung_26.0620_Vorlage.docx', '2026-12-04T10:00')], []);
   assert.deepEqual(l.mitteilungen.map(M.zustandText), ['noch nicht übergeben', 'nur Entwurf (nicht versenden)', 'noch nicht übergeben']);
   assert.deepEqual(l.mitteilungen.map(M.nurEntwurf), [false, true, false]);
-  console.log('OK stufen 1.63.2: nur ein Entwurf → Bericht ohne Haken, „in BerichtKit fertig machen“; übergebener Entwurf und fertige Mitteilung wie bisher; Zeile „noch nicht übergeben“ / „nur Entwurf“');
+  console.log('OK stufen 1.63.2: nur ein Entwurf → Bericht ohne Haken, „Entwurf ist fertig“ (Vorlage und eigene Namen: BerichtKit); übergebener Entwurf und fertige Mitteilung wie bisher; Zeile „noch nicht übergeben“ / „nur Entwurf“');
 }

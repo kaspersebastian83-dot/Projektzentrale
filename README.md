@@ -2,7 +2,15 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.71.0** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.72.0** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.72.0 · 23.12.2026 – „Entwurf ist fertig“ (Entscheidung Dr. S)
+
+- BerichtKit ab 1.38.0 speichert einen Bericht mit Lücken als `<n>._Mitteilung_<Nr>_ENTWURF.docx` (ohne rote Kopfzeile) und vermerkt ihn in `_BerichtKit.json` unter `entwuerfe` (Felder wie `berichte`, `datei` = fertiger Name, dazu `entwurf` = Dateiname). Wer in Word fertig ist, klickt hier **„Entwurf ist fertig“** („Jetzt dran“ oder im Formular „Ans Büro“).
+- Ablauf (`abEntwurfFertig`, Dateiregeln in `entwurf-fertig.js`): fertige Datei schon da → nichts, mit Satz; Word-Sperrdatei `~$…` → Rückfrage; rote Kopfzeile „ENTWURF – nicht versenden“ → wird nicht abgelegt, Weg zu BerichtKit; Lücken oder nicht prüfbar → Rückfrage, „Abbrechen“ vorn. Dann schreiben, zurücklesen, Entwurf löschen, Vermerk nach `berichte` (unter dem Web Lock von BerichtKit). Der Bericht ist danach im Formular gewählt.
+- Die Suche nach Vermerken (`EntwurfFertig.alle`) kennt Entwürfe auch unter dem fertigen Namen – wer von Hand umbenennt, behält die angehakten Anlagen.
+- `stufen.js`: Entwurf aus BerichtKit → Aktion `entwurf`; Vorlage, Vorbereitung und eigene Namen führen wie bisher zu BerichtKit. Wer einen Entwurf direkt übergibt, wird gefragt („Noch ein Entwurf“).
+- Tests: `tests/entwurf-fertig.cjs`, `tests/entwurf-fertig-browser.cjs`, `tests/stufen.cjs`, `tests/entwurf-browser.cjs`. sw.js Cache v77.
 
 ## Neu in 1.71.0 · 22.12.2026 – Foto-App aus „Spektron unterwegs“ öffnen
 

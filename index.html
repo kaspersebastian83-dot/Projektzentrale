@@ -332,6 +332,7 @@ table.vt button{padding:2px 8px;font-size:12px;margin-left:6px}
 #bueroPanel .ab-empf textarea{width:100%;min-height:58px;resize:vertical}
 #bueroPanel .ab-empf>div.aus textarea{opacity:.55}
 #bueroPanel .ab-zwei{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:12px}
+#bueroPanel .ab-entwurf{display:grid;gap:6px;justify-items:start;margin:6px 0;padding:8px 10px;border-radius:7px;border:1px solid #b0683c;overflow-wrap:anywhere}
 #bueroPanel .ab-los{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #bueroPanel .ab-anl{display:grid;gap:3px;margin:4px 0 6px}
 #bueroPanel .ab-anl label{display:flex;gap:7px;align-items:baseline;flex-direction:row;color:var(--text);font-size:13px}
@@ -599,6 +600,7 @@ summary.stufe-kopf::-webkit-details-marker{display:none}
 <script src="mitteilungen.js"></script>
 <script src="word-luecken.js"></script>
 <script src="word-wahl.js"></script>
+<script src="entwurf-fertig.js"></script>
 <script src="word-kennzeilen.js"></script>
 <script src="uebung.js"></script>
 <script src="unterwegs/unterwegs-daten.js"></script>
@@ -1107,9 +1109,10 @@ const ANLAGE = (() => {
    ===================================================================================================== */
 
 /* ---------- version ---------- */
-const APP_VERSION = '1.71.0';
-const APP_DATE = '2026-12-22';
+const APP_VERSION = '1.72.0';
+const APP_DATE = '2026-12-23';
 const CHANGELOG = [
+  ['1.72.0', '23.12.2026', 'Neuer Knopf „Entwurf ist fertig“: BerichtKit speichert einen Bericht mit Lücken jetzt als „…_ENTWURF“ (ab BerichtKit 1.38.0). Den Bericht in Word fertig schreiben, dann hier klicken – die Projektzentrale prüft auf offene Lücken und legt ihn unter dem fertigen Namen ab. Danach geht er wie gewohnt ans Büro, die Anlagen aus BerichtKit sind weiter angehakt. Eine schon vorhandene fertige Datei wird nie überschrieben.'],
   ['1.71.0', '22.12.2026', '„Spektron unterwegs“ (Projekt auf dem Handy): Neuer Knopf „📷 Fotos zu … aufnehmen“ öffnet die Foto-App gleich mit der richtigen Projekt-Nr. Andere Fotolisten auf dem Handy bleiben, wie sie sind. Am iPhone öffnet er Safari; wer die Foto-App als Symbol auf dem Home-Bildschirm hat, tippt auf „Nummer fürs Symbol kopieren“ und setzt sie dort ein.'],
   ['1.70.0', '21.12.2026', 'Weitere Mitteilungen leichter finden: Gibt es erst eine Mitteilung, steht sie über „Jetzt dran“ mit dem Knopf „+ 2. Mitteilung beginnen …“ (z. B. Nachbeprobung, Nachtrag, weitere Proben) – nicht mehr nur unter „Mehr zum Projekt …“. Wer einen weiteren Ortstermin einträgt, wird gleich darunter gefragt, ob daraus ein eigener Bericht wird. Ist nach der Übergabe etwas Neues da, ist „2. Mitteilung beginnen?“ der Hauptschritt in „Jetzt dran“; „Nein, keine 2. Mitteilung“ nimmt das Angebot weg, bis wieder etwas Neues kommt. Ab zwei Mitteilungen heißt das kleine „+“ jetzt „+ 3. Mitteilung beginnen …“.'],
   ['1.69.1', '15.12.2026', 'Vorbereitet für Asbestproben mit eigenen Nummern A1, A2 … (LabelKit 5.12.0): Laboraufträge und Mitteilungen lesen A-Nummern („P9–P10, A1–A3“). Ohne diese Wahl in LabelKit ändert sich nichts.'],
@@ -2455,7 +2458,7 @@ async function berichtArtGemerkt(p){
     const o = JSON.parse(await (await (await dir.getFileHandle('_BerichtKit.json')).getFile()).text());
     if (!o || o.format !== 'spektron-bericht') return null;
     const art = Stufen.artGemerkt(o), artVon = b => String(b.art || 'asbest').toLowerCase();
-    const berichte = (Array.isArray(o.berichte) ? o.berichte : []).filter(b => b && typeof b.datei === 'string');
+    const berichte = EntwurfFertig.alle(o).filter(b => !EntwurfFertig.istEntwurf(b.datei));   // 1.72.0: Entwürfe zählen nur unter ihrem fertigen Namen (Haken erst, wenn diese Datei da ist)
     // eigene: gespeicherte Berichte der gemerkten Art – nur sie geben der Bericht-Kachel den Haken (wie die Spektron-Leiste)
     return { art, andere: berichte.filter(b => art && artVon(b) !== art).map(b => abKey(b.datei)), eigene: berichte.filter(b => art && artVon(b) === art).map(b => abKey(b.datei)) };
   }catch(e){ return null; }
@@ -2465,8 +2468,8 @@ async function abBerichtKitLesen(p){
   let fh; try{ fh = await dir.getFileHandle('_BerichtKit.json'); }catch(e){ return []; }
   try{
     const o = JSON.parse(await (await fh.getFile()).text());
-    if (!o || o.format !== 'spektron-bericht' || o.version !== 1 || !Array.isArray(o.berichte)) return [];
-    return o.berichte.filter(b => b && typeof b.datei === 'string');
+    if (!o || o.format !== 'spektron-bericht' || o.version !== 1) return [];
+    return EntwurfFertig.alle(o);   // 1.72.0: auch die Vermerke der Entwürfe (Bericht mit Lücken)
   }catch(e){ return []; }
 }
 /** Dateien mit Zeile im „_Anlagen-Protokoll.txt“ (Projektzentrale und PlanKit schreiben dort jede erstellte Anlage hinein) –
@@ -2577,6 +2580,7 @@ function abGeruest(p, d){
       <div class="ab-felder">
         <div><label>Word-Datei (Ordner „Mitteilungen“)<select data-ab-word><option value="">– keine Word-Datei –</option></select></label>
           <div class="ab-klein" data-ab-word-hinweis hidden></div>
+          <div class="ab-entwurf" data-ab-entwurf hidden><div data-ab-entwurf-text></div><button type="button" class="primary" data-ab-fertig>Entwurf ist fertig</button><div class="ab-klein" data-ab-entwurf-ziel></div></div>
           <a class="ab-klein" data-ab-lektor href="${LEKTORKIT_URL}" target="lektorkit" rel="noopener" hidden title="Öffnet LektorKit in einem eigenen Fenster mit dieser Word-Datei – Werte, Proben, Daten und Namen gegen die Projektdaten gegenlesen. Liest nur, ändert nichts am Bericht">Vorher gegenlesen (LektorKit) ↗</a></div>
         <div><div class="ab-klein">Empfänger – anhaken, wer das Gutachten bekommt</div><div class="ab-empf">${rows}</div></div>
         <div><div data-ab-anl-block><div class="ab-klein">Anlagen – anhaken, was mit dem Gutachten mitgeht</div><div class="ab-klein warn" data-ab-anl-hinweis role="status" hidden></div><div class="ab-anl" data-ab-anl></div></div>
@@ -2600,6 +2604,7 @@ function abVerdrahten(p, panel, d){
   panel.querySelectorAll('[data-ab-an]').forEach(el => el.onchange = () => { d.rows[+el.dataset.abAn].an = el.checked; el.closest('[data-ab-row]').classList.toggle('aus', !el.checked); });
   panel.querySelectorAll('[data-ab-details]').forEach(el => el.oninput = () => { d.rows[+el.dataset.abDetails].details = el.value; });
   q('[data-ab-los]').onclick = () => abUebergeben(p);
+  q('[data-ab-fertig]').onclick = () => abEntwurfFertig(p);
   // 1.60: Gegenlesen – Archiv für LektorKit merken, dann im Fenster „lektorkit“ (auch wenn es schon offen ist)
   q('[data-ab-lektor]').addEventListener('click', async e => { const a = e.currentTarget; if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.hidden) return;
     e.preventDefault(); await SUITE.set('archiv', S.archive).catch(() => {}); projektNavigation(a.href, 'lektorkit'); });
@@ -2668,6 +2673,10 @@ function bueroZeigen(p){
     : st.word && !st.word.length ? 'Noch keine Word-Datei in „Mitteilungen“.' : '';
   const wh = q('[data-ab-word-hinweis]');
   if (wh.textContent !== whText){ wh.textContent = whText; wh.hidden = !whText; wh.classList.toggle('warn', wOffen); }
+  // 1.72.0: Entwurf aus BerichtKit (Bericht mit Lücken) – hier wird er fertig
+  const ewD = abEntwurfDatei(p), ewT = ewD ? `„${ewD.name}“ ist noch ein Entwurf. In Word fertig geschrieben und gespeichert?` : '';
+  q('[data-ab-entwurf]').hidden = !ewD; q('[data-ab-fertig]').disabled = ro || st.busy;
+  if (q('[data-ab-entwurf-text]').textContent !== ewT){ q('[data-ab-entwurf-text]').textContent = ewT; q('[data-ab-entwurf-ziel]').textContent = ewD ? `Prüft auf offene Lücken und legt den Bericht als „${EntwurfFertig.fertigName(ewD.name)}“ ab.` : ''; }
   // Schon ein Gutachten beim Büro: keine Rückfrage beim Klick, sondern hier sichtbar – das wird eine weitere Übergabe
   const wEl = q('[data-ab-weitere]'), offeneG = abOffeneGutachten(st.r);
   const wText = offeneG.length ? `Beim Büro ist schon ${offeneG.length === 1 ? 'ein Gutachten' : offeneG.length + ' Gutachten'} offen (${offeneG.map(a => (a.word ? String(a.word).split('/').pop() : 'ohne Word-Datei') + ', übergeben ' + abDatum(a.erstellt)).join('; ')}) – das wird eine weitere Übergabe (z. B. Nachtrag).` : '';
@@ -2766,16 +2775,80 @@ async function abWordOk(st, word){
     const ja = await abbrechenDialog(entwurf ? 'Entwurf – nicht versenden' : 'Übung – kein echtes Gutachten',
       teile.map(t => `<p>${t}</p>`).join('') + zusatz + '<p>Trotzdem ans Büro übergeben?</p>', 'Trotzdem übergeben');
     if (!ja) return { ok: false, vorlaeufig };
+  } else if (EntwurfFertig.istEntwurf(w.name)){   // 1.72.0: Bericht mit Lücken aus BerichtKit, noch nicht „fertig“ gemeldet
+    if (!await abbrechenDialog('Noch ein Entwurf', `<p>„${esc(w.name)}“ heißt noch „Entwurf“. Ist der Bericht fertig, erst „Entwurf ist fertig“ klicken – dann bekommt er seinen fertigen Namen.</p><p>Trotzdem ans Büro übergeben?</p>`, 'Trotzdem übergeben')) return { ok: false, vorlaeufig };
   }
   return { ok: await abLueckenOk(w, befund, fehler, entwurf || uebung ? '' : zusatz), vorlaeufig };   // der Satz steht nur in der ersten Rückfrage
 }
 async function abLueckenOk(w, befund, fehler, zusatz){
   if (befund && !befund.luecken.length) return true;
   if (!befund) return confirmDialog('Word-Datei nicht geprüft', `„${esc(w.name)}“ ließ sich nicht auf offene Lücken prüfen (${esc(fehler)}).<br>` + (zusatz ? zusatz + '<p>Trotzdem ans Büro übergeben?</p>' : 'Trotzdem ans Büro übergeben?'), 'Trotzdem übergeben');
-  const l = befund.luecken, n = l.length, zeigen = l.slice(0, 8);
-  return confirmDialog('Noch Lücken im Gutachten', `<p>„${esc(w.name)}“ enthält noch ${n === 1 ? 'eine gelb markierte Lücke' : n + ' gelb markierte Lücken'}:</p>`
-    + `<ul class="ab-luecken">${zeigen.map(x => `<li>${esc(x.text)}${x.anzahl > 1 ? ` <small>(${x.anzahl}×)</small>` : ''}</li>`).join('')}${n > zeigen.length ? `<li>… und ${n - zeigen.length} weitere</li>` : ''}</ul>`
+  return confirmDialog('Noch Lücken im Gutachten', abLueckenHtml(w, befund.luecken)
     + zusatz + '<p>Schon ausgefüllt? Dann in Word nur noch die gelbe Markierung entfernen und speichern.<br>Trotzdem ans Büro übergeben?</p>', 'Trotzdem übergeben');
+}
+function abLueckenHtml(w, l){
+  const n = l.length, zeigen = l.slice(0, 8);
+  return `<p>„${esc(w.name)}“ enthält noch ${n === 1 ? 'eine gelb markierte Lücke' : n + ' gelb markierte Lücken'}:</p>`
+    + `<ul class="ab-luecken">${zeigen.map(x => `<li>${esc(x.text)}${x.anzahl > 1 ? ` <small>(${x.anzahl}×)</small>` : ''}</li>`).join('')}${n > zeigen.length ? `<li>… und ${n - zeigen.length} weitere</li>` : ''}</ul>`;
+}
+/** 1.72.0: Entwurf aus BerichtKit, um den es gerade geht: der gewählte, sonst – solange keine Word-Datei gewählt ist – der neueste noch
+    nicht übergebene (bei mehreren Mitteilungen nur aus der gewählten). null: keiner. */
+function abEntwurfDatei(p){
+  const st = abStand(p), d = abEntwurf(p), ms = mtGewaehlt(p), mt = ms && ms.m, liste = (mt ? mt.dateien : st.word) || [];
+  if (mt && mt.fest) return null;
+  const wahl = mt ? abWordMt(d, mt) : abWordWahl(st, d);
+  if (wahl) return liste.find(w => w.rel === wahl && EntwurfFertig.istEntwurf(w.name)) || null;
+  const weg = abUebergebeneWorte(st);
+  return liste.filter(w => EntwurfFertig.istEntwurf(w.name) && Stufen.MITTEILUNG.test(w.name) && !weg.has(abKey(w.name))).sort((a, b) => b.t - a.t)[0] || null;
+}
+/** 1.72.0 „Entwurf ist fertig“ (Entscheidung Dr. S, 23.12.2026): Der in Word fertig geschriebene Entwurf bekommt seinen fertigen Namen.
+    Vorher dieselben Prüfungen wie beim Übergeben (rote Kopfzeile, Lücken); „Abbrechen“ ist immer die Vorgabe und ändert nichts.
+    Eine vorhandene fertige Datei wird nie überschrieben. Danach ist der Bericht gewählt und kann ans Büro. */
+async function abEntwurfFertig(p){
+  const st = abStand(p), d = abEntwurf(p);
+  if (st.busy || abRo()) return;
+  // Klick in „Jetzt dran“, bevor „Mitteilungen“ und die Büroaufgaben gelesen sind: erst lesen, dann weiter (Fund des Kettentests)
+  if (!st.word || !st.r){ st.busy = true; try{ await bueroLesen(p); }finally{ st.busy = false; } if (S.ab !== st) return; bueroZeigen(p); }
+  const w = abEntwurfDatei(p);
+  if (!w){ st.msg = 'Kein Entwurf aus BerichtKit gefunden – bitte unten die Word-Datei wählen.'; st.msgErr = true; bueroZeigen(p); return; }
+  const hier = () => S.sel && S.sel.name === p.name, zeigen = () => { if (hier()) bueroZeigen(p); }, ziel = EntwurfFertig.fertigName(w.name);
+  const ende = (text, err) => { st.busy = false; st.msg = text; st.msgErr = !!err; zeigen(); };
+  st.busy = true; st.msg = ''; st.msgErr = false; zeigen();
+  try{
+    const sub = p.st && p.st.subs && p.st.subs.mitteil, dir = sub && sub.handle ? sub.handle : await p.handle.getDirectoryHandle('Mitteilungen');
+    const daText = async () => await EntwurfFertig.istLeer(dir, ziel)
+      ? `Nicht abgelegt: Unter „${ziel}“ liegt in „Mitteilungen“ eine leere Datei (0 KB), wahrscheinlich von einem abgebrochenen Versuch. Bitte diese leere Datei löschen, dann noch einmal klicken. Der Entwurf ist unverändert.`
+      : `Nicht abgelegt: „${ziel}“ gibt es schon in „Mitteilungen“ und wird nicht überschrieben. Die alte Datei erst umbenennen oder löschen, dann noch einmal klicken.`;
+    if (await EntwurfFertig.gibtEs(dir, ziel)) return ende(await daText(), true);
+    if (await EntwurfFertig.inWordOffen(dir, w.name) && !await abbrechenDialog('Noch in Word offen?', `<p>„${esc(w.name)}“ scheint noch in Word offen zu sein. Bitte erst in Word speichern und schließen, dann noch einmal klicken – sonst fehlen die letzten Änderungen.</p>`, 'Trotzdem weiter')) return ende('');
+    const bytes = new Uint8Array(await (await w.h.getFile()).arrayBuffer());
+    const kz = await WordKennzeilen.wordKennzeilen(new Blob([bytes]));
+    if (kz && kz.includes('entwurf')){
+      const auf = await abbrechenDialog('Bericht ist noch gesperrt', `<p>In „${esc(w.name)}“ steht oben noch die rote Kopfzeile „ENTWURF – nicht versenden“. BerichtKit setzt sie, wenn etwas Wichtiges fehlt oder nicht stimmt.</p><p>In BerichtKit nachsehen, was noch fehlt, und den Bericht neu speichern. Ist es schon geklärt, die Kopfzeile in Word löschen, speichern und noch einmal klicken.</p>`, 'BerichtKit öffnen');
+      ende(''); if (auf && hier()) stufeAktion(p, 'berichtkit'); return;
+    }
+    let befund = null, fehler = ''; try{ befund = await WordLuecken.pruefen(bytes); }catch(e){ fehler = e.message || String(e); }
+    if (!befund && !await abbrechenDialog('Word-Datei nicht geprüft', `<p>„${esc(w.name)}“ ließ sich nicht auf offene Lücken prüfen (${esc(fehler)}).</p><p>Trotzdem als fertig ablegen?</p>`, 'Trotzdem fertig')) return ende('');
+    if (befund && befund.luecken.length && !await abbrechenDialog('Noch Lücken im Entwurf', abLueckenHtml(w, befund.luecken) + '<p>Schon ausgefüllt? Dann in Word nur noch die gelbe Markierung entfernen und speichern.<br>Trotzdem als fertig ablegen?</p>', 'Trotzdem fertig')) return ende('');
+    // Ablegen und Vermerk in einem Zug unter dem Lock von BerichtKit – zwei Fenster kommen sich nicht in die Quere (Review #122).
+    // Vermerk von BerichtKit mitnehmen (Anlagen, Berichtsart); scheitert das, findet die Übergabe ihn weiter unter „entwuerfe“ (EntwurfFertig.alle).
+    const lauf = async () => {
+      const r = await EntwurfFertig.abschliessen(dir, w.name, bytes);
+      try{ const bk = (await SO.ort(p.handle, 'berichtkit')).dir; if (bk) await EntwurfFertig.vermerken(bk, w.name, r.name, befund ? befund.luecken.length : null); }
+      catch(e){ console.warn('Vermerk in _BerichtKit.json nicht geschrieben: ' + (e.message || e)); }
+      return r;
+    };
+    let r; try{ r = await (navigator.locks ? navigator.locks.request('berichtkit:projekt:' + p.handle.name, lauf) : lauf()); }
+    catch(e){
+      const grund = e.name === 'NotReadableError' ? 'Die Datei ließ sich gerade nicht lesen.' : e.message || String(e);
+      if (e.rest) return ende(`Nicht abgelegt: ${grund} Der Entwurf ist unverändert. Unter „${ziel}“ liegt aber vielleicht noch eine leere Datei: Bitte in „Mitteilungen“ nachsehen und sie löschen, wenn sie 0 KB hat. Dann noch einmal klicken.`, true);
+      return ende(e.code === 'da' ? await daText() : e.code === 'geaendert' ? `Nicht abgelegt: „${w.name}“ wurde gerade in Word geändert – bitte noch einmal klicken.` : `Nicht abgelegt: ${grund} Der Entwurf ist unverändert – bitte noch einmal klicken.`, true);
+    }
+    d.word = w.rel.slice(0, -w.name.length) + r.name; d.offen = true;
+    st.busy = false; st.msg = `✓ Fertig: „${r.name}“ – jetzt ans Büro übergeben` + (r.entfernt ? '' : `. Der Entwurf „${w.name}“ ließ sich nicht löschen (vielleicht noch in Word offen) – bitte von Hand löschen.`); st.msgErr = false;
+    const neu = await scanProject(p); p.st = neu; updateRow(p);
+    if (hier()) await bueroLesen(p);
+  }catch(e){ ende('Nicht abgelegt: ' + (e.message || e), true); }
 }
 async function abUebergeben(p){
   const st = abStand(p), d = abEntwurf(p);
@@ -3771,7 +3844,7 @@ const KACHELN = [
   ['abrechnung', 'goAufwand', 'Abrechnung', 'BelegKit', 'beleg', '#2f7d6d', 'BelegKit: Zeiten, km, Spesen; Proben, Berichtsseiten und Fotos für die Rechnung – Ordner „Abrechnung“'],
 ];
 /** Farbe der App, zu der eine Aktion führt („Jetzt dran“) – sonst die Farbe der Projektzentrale */
-const AKTION_FARBE = { label: '#5469b8', fotos: '#2f87a6', ergebnis: '#7a5ca8', plan: '#4179b2', bericht: '#b0683c', brandbericht: '#b0683c', berichtkit: '#b0683c', beleg: '#2f7d6d' };
+const AKTION_FARBE = { label: '#5469b8', fotos: '#2f87a6', ergebnis: '#7a5ca8', plan: '#4179b2', bericht: '#b0683c', brandbericht: '#b0683c', berichtkit: '#b0683c', entwurf: '#b0683c', beleg: '#2f7d6d' };
 /** Symbole wie im Kopfband (nur Striche, 24er-Raster) */
 const KACHEL_SYMBOLE = {
   proben: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
@@ -3815,7 +3888,7 @@ function stufenZeichnen(p){
   $('detail').querySelectorAll('.sk').forEach(b => b.classList.toggle('passt', !!j.aktion && b.dataset.aktion === j.aktion && b.tagName === 'BUTTON'));
   // Formular „Ans Büro“: offen, wenn Übergeben gerade dran ist – sonst zu, außer selbst aufgeklappt
   const form = document.querySelector('#bueroPanel [data-ab-form]'), entwurf = abEntwurf(p);
-  if (form && entwurf.offen === null){ const auf = j.aktion === 'uebergeben'; if (form.open !== auf) form.open = auf; }
+  if (form && entwurf.offen === null){ const auf = j.aktion === 'uebergeben' || j.aktion === 'entwurf'; if (form.open !== auf) form.open = auf; }
   // „Ans Büro übergeben“ in der Stufe nur, solange nichts beim Büro ist (für eine zweite Übergabe bleibt das Formular darunter)
   const ueb = $('goUebergabe'), f = fM, beimBuero = !!(f.buero && (f.buero.offen || f.buero.frage));
   if (ueb) ueb.hidden = beimBuero;
@@ -3896,6 +3969,8 @@ function stufeAktion(p, aktion){
     case 'handy': handyDialog(p); return;   // 1.68: Projekt per QR-Code aufs Handy (Spektron unterwegs)
     case 'uebergeben': { const panel = $('bueroPanel'), form = panel && panel.querySelector('[data-ab-form]'); if (!form) return;
       abEntwurf(p).offen = true; form.open = true; zeige(form); const w = form.querySelector('[data-ab-word]'); if (w && !w.disabled) w.focus({ preventScroll: true }); return; }
+    case 'entwurf': { const form = document.querySelector('#bueroPanel [data-ab-form]'); if (!form) return;   // 1.72.0: direkt ausführen, Meldung steht am Formular
+      abEntwurf(p).offen = true; form.open = true; zeige(form); abEntwurfFertig(p); return; }
     case 'frage': { const ta = document.querySelector('#bueroAttention [data-ab-antwort]'); if (ta){ zeige(ta); ta.focus({ preventScroll: true }); } return; }
   }
 }

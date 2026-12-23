@@ -76,6 +76,9 @@
     const ew = f.entwurf && ISO.test(f.entwurf.datum || '') ? f.entwurf : null, nrVon = d => (/^\d+/.exec(name(d)) || [''])[0];
     const ewOffen = !!ew && !mtOffen && !b.unklar && !mitteilungUebergeben(ew, f) && !(b.woerter || []).some(w => nrVon(w) === nrVon(ew.datei));
     s.gutachten = mtOffen ? { zustand: 'offen', text: `Mitteilung vom ${de(mt.datum)} erstellt – ans Büro übergeben`, aktion: 'uebergeben' }
+      // 1.72.0: Bericht mit Lücken aus BerichtKit („…_ENTWURF.docx“) – in Word fertig schreiben, die Projektzentrale legt ihn unter dem
+      // fertigen Namen ab. Vorlage, Vorbereitung und eigene Namen wie bisher.
+      : ewOffen && ENTWURF_BK.test(ew.datei) ? { zustand: 'offen', text: 'Nur ein Entwurf gespeichert – in Word fertig schreiben, dann „Entwurf ist fertig“ klicken', aktion: 'entwurf', entwurf: true }
       : ewOffen ? { zustand: 'offen', text: 'Nur ein Entwurf gespeichert – in BerichtKit fertig machen', aktion: 'berichtkit', knopf: 'BerichtKit öffnen', entwurf: true }
       : uebergeben ? { zustand: 'fertig', text: `Gutachten übergeben${f.uebergabe ? ` ${de(f.uebergabe)}` : ''}` }
       : f.plan ? { zustand: 'offen', text: `Probenplan angelegt · ${BERICHT[f.berichtsart] || 'Gutachten'} schreiben, Anlage erstellen`, aktion: BERICHT_AKTION[f.berichtsart] || 'berichtkit' }
@@ -164,7 +167,7 @@
       (Laboraufträge in LabelKit, Plan projektzentrale-auftraege-plan.md P7) – sonst wie bisher der Text des Projekts. */
   const JE_KACHELN = ['proben', 'fotos', 'labor', 'plan', 'bericht'];
   /** Aktion von „Jetzt dran“ → Kachel (Projektdaten, Übergabe, Rückfrage, BüroKit haben keine Kachel) */
-  const KACHEL_ZU = { label: 'proben', fotos: 'fotos', ergebnis: 'labor', plan: 'plan', bericht: 'bericht', brandbericht: 'bericht', berichtkit: 'bericht', beleg: 'abrechnung' };
+  const KACHEL_ZU = { label: 'proben', fotos: 'fotos', ergebnis: 'labor', plan: 'plan', bericht: 'bericht', brandbericht: 'bericht', berichtkit: 'bericht', entwurf: 'bericht', beleg: 'abrechnung' };
 
   const name = s => String(s || '').split('/').pop().normalize('NFC').toLowerCase();
   /** Mitteilung beim Büro? Ja, wenn eine Büroaufgabe genau diese Datei nennt – oder (Übergaben ohne Dateinamen, vor BüroKit,
@@ -179,6 +182,8 @@
   const MITTEILUNG = /^\d+[._\s]*Mitteilung(?![a-zäöüß]).*\.docx$/i;
   /** 1.63.2: Entwurf, Vorlage, Vorbereitung im Namen – wörtlich wie WordWahl.NEBEN und BüroKit anschreiben.js (Test vergleicht). */
   const NEBEN = /entwurf|vorlage|vorbereitung/i;
+  /** 1.72.0: Entwurf aus BerichtKit (wie entwurf-fertig.js, Test vergleicht) */
+  const ENTWURF_BK = /_ENTWURF(?: \(\d+\))?\.docx$/i;
   const mitteilungen = (liste, entwuerfe) => (liste || []).filter(x => x && MITTEILUNG.test(x.name) && Number.isFinite(x.t) && x.t > 0 && NEBEN.test(name(x.name)) === entwuerfe)
     .sort((a, b) => b.t - a.t || b.name.localeCompare(a.name, 'de', { numeric: true }));
   const alsFakt = m => { if (!m) return null; const d = new Date(m.t), pad = n => String(n).padStart(2, '0');
@@ -224,7 +229,7 @@
   const b0 = f => f.buero || {};
   const AKTIONEN = {
     az: 'Arbeitszettel einlesen', daten: 'Angaben ergänzen', label: 'Proben erfassen', ergebnis: 'Ergebnisse prüfen',
-    plan: 'Probenplan zeichnen', bericht: 'Asbestbericht schreiben', brandbericht: 'Brandbericht schreiben', berichtkit: 'Bericht schreiben', uebergeben: 'Ans Büro übergeben', frage: 'Antworten', buerokit: 'BüroKit öffnen', beleg: 'Zeiten erfassen',
+    plan: 'Probenplan zeichnen', bericht: 'Asbestbericht schreiben', brandbericht: 'Brandbericht schreiben', berichtkit: 'Bericht schreiben', entwurf: 'Entwurf ist fertig', uebergeben: 'Ans Büro übergeben', frage: 'Antworten', buerokit: 'BüroKit öffnen', beleg: 'Zeiten erfassen',
   };
 
   function jetztDran(s, aktuell, f){

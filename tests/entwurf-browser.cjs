@@ -161,8 +161,8 @@ let altRoot = '';
 
     // ---- A: 2. Mitteilung nur als Entwurf, 1. beim Büro ----
     await waehlen(page, P.A);
-    // 1.63.2 (Entscheidung Frage 3): Zeile „nur Entwurf (nicht versenden)“, „Jetzt dran“ führt zu BerichtKit (die 1. ist fertig → Haken bleibt)
-    assert.deepEqual(await kachel(page), { bericht: 'Bericht ✓ · 2. Mitteilung · nur Entwurf (nicht versenden)', jetzt: 'JETZT DRAN Gutachten schreiben Nur ein Entwurf gespeichert – in BerichtKit fertig machen BerichtKit öffnen →',
+    // 1.63.2 (Entscheidung Frage 3): Zeile „nur Entwurf (nicht versenden)“, „Jetzt dran“ führt zu „Entwurf ist fertig“ (die 1. ist fertig → Haken bleibt)
+    assert.deepEqual(await kachel(page), { bericht: 'Bericht ✓ · 2. Mitteilung · nur Entwurf (nicht versenden)', jetzt: 'JETZT DRAN Gutachten schreiben Nur ein Entwurf gespeichert – in Word fertig schreiben, dann „Entwurf ist fertig“ klicken Entwurf ist fertig →',
       zeile: '1. Mitteilung beim Büro 2. Mitteilung nur Entwurf (nicht versenden) + 3. Mitteilung beginnen … Bezug der 2. Mitteilung: nicht zugeordnet · zuordnen …' }, 'A: Kachel, Jetzt dran, Zeile');
     {const f = await formular(page);
       assert.equal(f.wert, '?', 'A: der Entwurf ist nicht vorgewählt');
@@ -213,9 +213,9 @@ let altRoot = '';
 
     // ---- C: nur ein Entwurf ----
     await waehlen(page, P.C);
-    // 1.63.2: nur ein Entwurf → Kachel ohne Haken, „Jetzt dran“ führt zu BerichtKit statt zum Übergeben
-    assert.deepEqual(await kachel(page), { bericht: 'Bericht · Nur ein Entwurf gespeichert – in BerichtKit fertig machen', jetzt: 'JETZT DRAN Gutachten schreiben Nur ein Entwurf gespeichert – in BerichtKit fertig machen BerichtKit öffnen →', zeile: '' }, 'C: Kachel, Jetzt dran');
-    assert.equal(await page.locator('#jetztGo').getAttribute('data-aktion'), 'berichtkit', 'C: Knopf öffnet BerichtKit');
+    // 1.63.2: nur ein Entwurf → Kachel ohne Haken, „Jetzt dran“ führt zu „Entwurf ist fertig“ statt zum Übergeben
+    assert.deepEqual(await kachel(page), { bericht: 'Bericht · Nur ein Entwurf gespeichert – in Word fertig schreiben, dann „Entwurf ist fertig“ klicken', jetzt: 'JETZT DRAN Gutachten schreiben Nur ein Entwurf gespeichert – in Word fertig schreiben, dann „Entwurf ist fertig“ klicken Entwurf ist fertig →', zeile: '' }, 'C: Kachel, Jetzt dran');
+    assert.equal(await page.locator('#jetztGo').getAttribute('data-aktion'), 'entwurf', 'C: Knopf „Entwurf ist fertig“ (1.72.0, tests/entwurf-fertig-browser.cjs)');
     {const f = await formular(page);
       assert.equal(f.wert, '?', 'C: nichts vorgewählt');
       assert.equal(f.hinweis, 'Bitte die Mitteilung auswählen – in „Mitteilungen“ ist keine fertige, noch nicht übergebene Mitteilung erkennbar (Entwürfe und Anlagen werden nie vorgewählt).');}

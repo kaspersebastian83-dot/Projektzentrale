@@ -78,6 +78,7 @@ jobs:
         env:
           LABELKIT_PFLICHT: '1'
       - run: node tests/word-luecken.cjs
+      - run: node tests/entwurf-fertig.cjs
       - run: node tests/word-wahl.cjs
         env:
           BUEROKIT_PFLICHT: '1'
@@ -129,6 +130,8 @@ jobs:
         run: node tests/entwurf-browser.cjs ${{ matrix.browser }}
         env:
           GIT_HISTORIE_PFLICHT: '1'
+      - name: „Entwurf ist fertig“ (1.72.0) – final name, gaps, red header, nothing overwritten, note of BerichtKit
+        run: node tests/entwurf-fertig-browser.cjs ${{ matrix.browser }}
       - name: Project list in groups, „Heute für dich“, „Jetzt dran“ and the „Mehr“ menu
         if: matrix.browser == 'chromium'
         run: node tests/heute-browser.cjs
