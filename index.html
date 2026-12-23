@@ -2828,11 +2828,16 @@ async function abEntwurfFertig(p){
     let befund = null, fehler = ''; try{ befund = await WordLuecken.pruefen(bytes); }catch(e){ fehler = e.message || String(e); }
     if (!befund && !await abbrechenDialog('Word-Datei nicht geprüft', `<p>„${esc(w.name)}“ ließ sich nicht auf offene Lücken prüfen (${esc(fehler)}).</p><p>Trotzdem als fertig ablegen?</p>`, 'Trotzdem fertig')) return ende('');
     if (befund && befund.luecken.length && !await abbrechenDialog('Noch Lücken im Entwurf', abLueckenHtml(w, befund.luecken) + '<p>Schon ausgefüllt? Dann in Word nur noch die gelbe Markierung entfernen und speichern.<br>Trotzdem als fertig ablegen?</p>', 'Trotzdem fertig')) return ende('');
-    let r; try{ r = await EntwurfFertig.abschliessen(dir, w.name, bytes); }
+    // Ablegen und Vermerk in einem Zug unter dem Lock von BerichtKit – zwei Fenster kommen sich nicht in die Quere (Review #122).
+    // Vermerk von BerichtKit mitnehmen (Anlagen, Berichtsart); scheitert das, findet die Übergabe ihn weiter unter „entwuerfe“ (EntwurfFertig.alle).
+    const lauf = async () => {
+      const r = await EntwurfFertig.abschliessen(dir, w.name, bytes);
+      try{ const bk = (await SO.ort(p.handle, 'berichtkit')).dir; if (bk) await EntwurfFertig.vermerken(bk, w.name, r.name, befund ? befund.luecken.length : null); }
+      catch(e){ console.warn('Vermerk in _BerichtKit.json nicht geschrieben: ' + (e.message || e)); }
+      return r;
+    };
+    let r; try{ r = await (navigator.locks ? navigator.locks.request('berichtkit:projekt:' + p.handle.name, lauf) : lauf()); }
     catch(e){ return ende(e.code === 'da' ? daText : e.code === 'geaendert' ? `Nicht abgelegt: „${w.name}“ wurde gerade in Word geändert – bitte noch einmal klicken.` : 'Nicht abgelegt: ' + (e.message || e) + ' Der Entwurf ist unverändert.', true); }
-    // Vermerk von BerichtKit mitnehmen (Anlagen, Berichtsart). Scheitert das, findet die Übergabe ihn weiter unter „entwuerfe“ (EntwurfFertig.alle).
-    const lauf = async () => { const bk = (await SO.ort(p.handle, 'berichtkit')).dir; if (bk) await EntwurfFertig.vermerken(bk, w.name, r.name, befund ? befund.luecken.length : null); };
-    try{ await (navigator.locks ? navigator.locks.request('berichtkit:projekt:' + p.handle.name, lauf) : lauf()); }catch(e){ console.warn('Vermerk in _BerichtKit.json nicht geschrieben: ' + (e.message || e)); }
     d.word = w.rel.slice(0, -w.name.length) + r.name; d.offen = true;
     st.busy = false; st.msg = `✓ Fertig: „${r.name}“ – jetzt ans Büro übergeben` + (r.entfernt ? '' : `. Der Entwurf „${w.name}“ ließ sich nicht löschen (vielleicht noch in Word offen) – bitte von Hand löschen.`); st.msgErr = false;
     const neu = await scanProject(p); p.st = neu; updateRow(p);

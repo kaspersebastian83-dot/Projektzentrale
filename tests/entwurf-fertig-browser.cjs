@@ -6,17 +6,17 @@
 //  C  rote Kopfzeile „ENTWURF – nicht versenden“ → wird nicht fertig, Hinweis auf BerichtKit.   D  fertige Datei da → nichts überschrieben.
 //  E  Datei noch in Word offen → Rückfrage, „Abbrechen“ vorn.   F  2. Mitteilung als Entwurf neben der übergebenen 1.
 //  G  Entwurf direkt übergeben → Rückfrage „heißt noch Entwurf“.   H  von Hand umbenannt → Anlage trotzdem angehakt.
-//  I  nicht lesbar → Rückfrage.   J  Entwurf mit eigenem Namen → kein Knopf.
+//  I  nicht lesbar → Rückfrage.   J  Entwurf mit eigenem Namen → kein Knopf.   K  anderes Fenster schreibt gerade → wartet, überschreibt nichts.
 const assert = require('node:assert/strict'), fs = require('node:fs'), http = require('node:http'), path = require('node:path');
 const playwright = require('playwright');
 const name = process.argv[2] || 'chromium', root = path.join(__dirname, '..'), fix = n => fs.readFileSync(path.join(__dirname, 'fixtures', 'kennzeilen', n)).toString('base64');
 const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
-const P = Object.fromEntries(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'].map((k, i) => [k, `99.90${10 + i} Entwurfprobe${k} Teststadt Ste`])), nr = k => P[k].slice(0, 7);
+const P = Object.fromEntries(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'].map((k, i) => [k, `99.90${10 + i} Entwurfprobe${k} Teststadt Ste`])), nr = k => P[k].slice(0, 7);
 const ew = (k, n = 1) => `${n}._Mitteilung_${nr(k)}_ENTWURF.docx`, fe = (k, n = 1) => `${n}._Mitteilung_${nr(k)}.docx`;
 const DATEIEN = {
   A: [[ew('A'), 'fertig.docx']], B: [[ew('B'), 'ohne.docx']], C: [[ew('C'), 'entwurf.docx']], D: [[fe('D'), 'fertig.docx'], [ew('D'), 'ohne.docx']],
   E: [[ew('E'), 'fertig.docx'], ['~$' + ew('E').slice(2), null]], F: [[fe('F'), 'fertig.docx'], [ew('F', 2), 'fertig.docx']], G: [[ew('G'), 'fertig.docx']],
-  H: [[fe('H'), 'fertig.docx']], I: [[ew('I'), null]], J: [['1._Mitteilung Entwurf Ste.docx', 'fertig.docx']],
+  H: [[fe('H'), 'fertig.docx']], I: [[ew('I'), null]], J: [['1._Mitteilung Entwurf Ste.docx', 'fertig.docx']], K: [[ew('K'), 'fertig.docx']],
 };
 const B64 = {}; for (const l of Object.values(DATEIEN)) for (const [, f] of l) if (f) B64[f] = fix(f);
 const vermerk = (k, n = 1) => ({ datei: fe(k, n), entwurf: ew(k, n), am: '2026-12-02T09:00:00.000Z', von: 'Ste', art: 'brand', mitteilung: n, anlagen: [`Pläne/Probenplan-${k}.pdf`], luecken: 4 });
@@ -132,6 +132,15 @@ let teile = 0; const ok = t => { teile++; console.log('ok –', t); };
     await page.waitForFunction(() => document.getElementById('jetztGo')?.dataset.aktion === 'entwurf' && /Wird gelesen/.test(document.querySelector('#bueroPanel [data-ab-stand]')?.textContent || ''), null, { polling: 10 });
     await page.locator('#jetztGo').click(); await page.locator('#bueroPanel [data-ab-msg]').filter({ hasText: '✓ Fertig: ' }).waitFor(); assert.deepEqual(Object.keys((await lies('G')).dateien), [fe('G')]); ok('Klick, bevor alles gelesen ist: wird trotzdem ausgeführt');
     await page.evaluate(() => { delete sessionStorage.langsam; }); await page.reload(); await page.locator('.proj').first().waitFor();
+
+    // Ein anderes Fenster (BerichtKit oder Projektzentrale) schreibt gerade in dieses Projekt und legt dabei den fertigen Bericht an (Review #122)
+    await waehlen('K');
+    { await page.evaluate(n => new Promise(da => { navigator.locks.request('berichtkit:projekt:' + n, () => { da(); return new Promise(r => { window.sperreFrei = r; }); }); }), P.K);
+      await page.locator('#jetztGo').click(); await page.waitForTimeout(700); assert.deepEqual(Object.keys((await lies('K')).dateien), [ew('K')], 'wartet auf das andere Fenster');
+      await page.evaluate(async ([n, f]) => { const a = await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner'), m = await (await a.getDirectoryHandle(n)).getDirectoryHandle('Mitteilungen');
+        const w = await (await m.getFileHandle(f, { create: true })).createWritable(); await w.write('aus dem anderen Fenster'); await w.close(); }, [P.K, fe('K')]);
+      const vor = await lies('K'); await page.evaluate(() => window.sperreFrei());
+      await page.locator('#bueroPanel [data-ab-msg]').filter({ hasText: 'gibt es schon' }).waitFor(); assert.deepEqual(await lies('K'), vor); ok('Anderes Fenster schreibt gerade: wartet, danach nichts überschrieben'); }
 
     await waehlen('J');
     { const s = await stand(); assert.equal(s.aktion, 'berichtkit'); assert.equal(s.block, ''); ok('Entwurf mit eigenem Namen: kein Knopf, wie bisher'); }

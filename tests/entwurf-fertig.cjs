@@ -1,14 +1,15 @@
 // „Entwurf ist fertig“ (1.72.0): Datei- und Vermerkregeln ohne Browser – node tests/entwurf-fertig.cjs
 const assert = require('node:assert/strict');
 const E = require('../entwurf-fertig.js');
-/** Ordner im Speicher mit der File-System-Access-Schnittstelle; o.sperre = Namen, die sich nicht löschen lassen; o.kaputt = Namen, die beim Schreiben abbrechen */
+/** Ordner im Speicher mit der File-System-Access-Schnittstelle; o.sperre = Namen, die sich nicht löschen lassen; o.kaputt = Namen, die beim Schreiben abbrechen;
+    o.beimLesen/beimAnlegen/nachSchreiben(name, m) = ein anderes Fenster kommt genau dann dazwischen */
 function ordner(dateien, o = {}){
   const m = new Map(Object.entries(dateien).map(([n, t]) => [n, new TextEncoder().encode(t)]));
   const nf = () => Object.assign(new Error('nicht da'), { name: 'NotFoundError' });
   const h = n => ({ kind: 'file', name: n, async getFile(){ const b = m.get(n); if (!b) throw nf(); if (o.beimLesen) o.beimLesen(n, m); return { async arrayBuffer(){ return b.slice().buffer; }, async text(){ return new TextDecoder().decode(b); } }; },
-    async createWritable(){ let neu = new Uint8Array(); return { async write(x){ neu = typeof x === 'string' ? new TextEncoder().encode(x) : new Uint8Array(x); }, async close(){ if ((o.kaputt || []).includes(n)) throw new Error('Platte voll'); m.set(n, neu); }, async abort(){} }; } });
+    async createWritable(){ let neu = new Uint8Array(); return { async write(x){ neu = typeof x === 'string' ? new TextEncoder().encode(x) : new Uint8Array(x); }, async close(){ if ((o.kaputt || []).includes(n)) throw new Error('Platte voll'); m.set(n, neu); if (o.nachSchreiben) o.nachSchreiben(n, m); }, async abort(){} }; } });
   return { m, texte: () => Object.fromEntries([...m].map(([n, b]) => [n, new TextDecoder().decode(b)])), async *values(){ for (const n of [...m.keys()]) yield h(n); },
-    async getFileHandle(n, x){ if (!m.has(n)){ if (!x || !x.create) throw nf(); m.set(n, new Uint8Array()); } return h(n); },
+    async getFileHandle(n, x){ if (x && x.create && o.beimAnlegen) o.beimAnlegen(n, m); if (!m.has(n)){ if (!x || !x.create) throw nf(); m.set(n, new Uint8Array()); } return h(n); },
     async removeEntry(n){ if ((o.sperre || []).includes(n)) throw new Error('in Benutzung'); if (!m.delete(n)) throw nf(); } };
 }
 const EW = '1._Mitteilung_99.9002_ENTWURF.docx', FE = '1._Mitteilung_99.9002.docx', enc = t => new TextEncoder().encode(t);
@@ -32,6 +33,15 @@ let n = 0; const fall = async (name, fn) => { await fn(); n++; console.log('ok �
     let d = ordner({ [EW]: 'neuer' }); await assert.rejects(E.abschliessen(d, EW, enc('geprüft')), e => e.code === 'geaendert'); assert.deepEqual(d.texte(), { [EW]: 'neuer' });
     d = ordner({ [EW]: 'geprüft' }, { beimLesen: (name, m) => { if (name === FE) m.set(EW, enc('neuer')); } });
     await assert.rejects(E.abschliessen(d, EW, enc('geprüft')), e => e.code === 'geaendert'); assert.deepEqual(d.texte(), { [EW]: 'neuer' });
+  });
+  await fall('Fertige Datei kommt währenddessen aus einem anderen Fenster dazu: nie überschrieben, nie gelöscht (Review #122)', async () => {
+    const fremd = (name, m) => m.set(FE, enc('aus dem anderen Fenster')), soll = { [EW]: 'x', [FE]: 'aus dem anderen Fenster' };
+    let d = ordner({ [EW]: 'x' }, { beimLesen: (name, m) => { if (name === EW) fremd(name, m); } });
+    await assert.rejects(E.abschliessen(d, EW, enc('x')), e => e.code === 'da'); assert.deepEqual(d.texte(), soll, 'beim Lesen des Entwurfs');
+    d = ordner({ [EW]: 'x' }, { beimAnlegen: fremd });
+    await assert.rejects(E.abschliessen(d, EW, enc('x')), e => e.code === 'da'); assert.deepEqual(d.texte(), soll, 'direkt vor dem Anlegen');
+    d = ordner({ [EW]: 'x' }, { nachSchreiben: fremd });
+    await assert.rejects(E.abschliessen(d, EW, enc('x')), e => e.code === 'schreiben'); assert.deepEqual(d.texte(), soll, 'direkt nach dem Schreiben');
   });
   await fall('Schreiben schlägt fehl: Entwurf bleibt, keine leere fertige Datei', async () => {
     const d = ordner({ [EW]: 'x' }, { kaputt: [FE] }); await assert.rejects(E.abschliessen(d, EW, enc('x')), /Platte voll/); assert.deepEqual(d.texte(), { [EW]: 'x' });

@@ -23,19 +23,26 @@
 
   /** Entwurf unter dem fertigen Namen ablegen: schreiben, zurücklesen, erst dann den Entwurf löschen. `geprueft` = die Bytes, die auf
       Lücken geprüft wurden. Eine vorhandene fertige Datei wird nie überschrieben (code 'da'); hat sich der Entwurf seitdem geändert,
-      passiert nichts (code 'geaendert'). → { name, entfernt } – entfernt: false, wenn der Entwurf sich nicht löschen ließ. */
+      passiert nichts (code 'geaendert'). Unter dem Web Lock von BerichtKit aufrufen; für Schreiber ohne diesen Lock (anderer Rechner,
+      BerichtKit beim Speichern der Word-Datei) wird direkt vor dem Anlegen und am angelegten Handle noch einmal nachgesehen. → { name, entfernt } – entfernt: false, wenn der Entwurf sich nicht löschen ließ. */
   async function abschliessen(dir, name, geprueft){
     const ziel = fertigName(name);
     if (!istEntwurf(name)) throw fehler('name', `„${base(name)}“ ist kein Entwurf.`);
-    if (await gibtEs(dir, ziel)) throw fehler('da', `„${ziel}“ gibt es schon.`);
+    const frei = async () => { if (await gibtEs(dir, ziel)) throw fehler('da', `„${ziel}“ gibt es schon.`); };
+    await frei();
     const quelle = await dir.getFileHandle(name), unveraendert = async () => { if (!gleich(await lesen(quelle), geprueft)) throw fehler('geaendert', `„${name}“ wurde gerade geändert.`); };
-    await unveraendert();
+    await unveraendert(); await frei();
+    const h = await dir.getFileHandle(ziel, { create: true });
+    if ((await lesen(h)).length) throw fehler('da', `„${ziel}“ gibt es schon.`);   // eben angelegt = leer; sonst war jemand schneller
     try{
-      const h = await dir.getFileHandle(ziel, { create: true }), w = await h.createWritable();
+      const w = await h.createWritable();
       try{ await w.write(geprueft); await w.close(); }catch(e){ try{ await w.abort(); }catch(x){} throw e; }
       if (!gleich(await lesen(await dir.getFileHandle(ziel)), geprueft)) throw fehler('schreiben', `„${ziel}“ ließ sich nicht richtig schreiben.`);
       await unveraendert();
-    }catch(e){ try{ await dir.removeEntry(ziel); }catch(x){} throw e; }   // eben erst angelegt – der Entwurf ist noch da
+    }catch(e){   // der Entwurf ist noch da; aufräumen nur, was von hier ist (leer oder der eigene Inhalt)
+      try{ const jetzt = await lesen(await dir.getFileHandle(ziel)); if (!jetzt.length || gleich(jetzt, geprueft)) await dir.removeEntry(ziel); }catch(x){}
+      throw e;
+    }
     try{ await dir.removeEntry(name); return { name: ziel, entfernt: true }; }catch(e){ return { name: ziel, entfernt: false }; }
   }
 
