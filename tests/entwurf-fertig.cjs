@@ -2,11 +2,12 @@
 const assert = require('node:assert/strict');
 const E = require('../entwurf-fertig.js');
 /** Ordner im Speicher mit der File-System-Access-Schnittstelle; o.sperre = Namen, die sich nicht löschen lassen; o.kaputt = Namen, die beim Schreiben abbrechen;
-    o.beimLesen/beimAnlegen/nachSchreiben(name, m) = ein anderes Fenster kommt genau dann dazwischen */
+    o.beimLesen/beimAnlegen/nachSchreiben(name, m) = ein anderes Fenster kommt genau dann dazwischen; o.leseFehler(name, wievieltes Lesen, m) → true = Lesen schlägt fehl */
 function ordner(dateien, o = {}){
   const m = new Map(Object.entries(dateien).map(([n, t]) => [n, new TextEncoder().encode(t)]));
   const nf = () => Object.assign(new Error('nicht da'), { name: 'NotFoundError' });
-  const h = n => ({ kind: 'file', name: n, async getFile(){ const b = m.get(n); if (!b) throw nf(); if (o.beimLesen) o.beimLesen(n, m); return { async arrayBuffer(){ return b.slice().buffer; }, async text(){ return new TextDecoder().decode(b); } }; },
+  const gelesen = {};
+  const h = n => ({ kind: 'file', name: n, async getFile(){ const b = m.get(n); if (!b) throw nf(); gelesen[n] = (gelesen[n] || 0) + 1; if (o.leseFehler && o.leseFehler(n, gelesen[n], m)) throw Object.assign(new Error('gerade nicht lesbar'), { name: 'NotReadableError' }); if (o.beimLesen) o.beimLesen(n, m); return { async arrayBuffer(){ return b.slice().buffer; }, async text(){ return new TextDecoder().decode(b); } }; },
     async createWritable(){ let neu = new Uint8Array(); return { async write(x){ neu = typeof x === 'string' ? new TextEncoder().encode(x) : new Uint8Array(x); }, async close(){ if ((o.kaputt || []).includes(n)) throw new Error('Platte voll'); m.set(n, neu); if (o.nachSchreiben) o.nachSchreiben(n, m); }, async abort(){} }; } });
   return { m, texte: () => Object.fromEntries([...m].map(([n, b]) => [n, new TextDecoder().decode(b)])), async *values(){ for (const n of [...m.keys()]) yield h(n); },
     async getFileHandle(n, x){ if (x && x.create && o.beimAnlegen) o.beimAnlegen(n, m); if (!m.has(n)){ if (!x || !x.create) throw nf(); m.set(n, new Uint8Array()); } return h(n); },
@@ -42,6 +43,27 @@ let n = 0; const fall = async (name, fn) => { await fn(); n++; console.log('ok �
     await assert.rejects(E.abschliessen(d, EW, enc('x')), e => e.code === 'da'); assert.deepEqual(d.texte(), soll, 'direkt vor dem Anlegen');
     d = ordner({ [EW]: 'x' }, { nachSchreiben: fremd });
     await assert.rejects(E.abschliessen(d, EW, enc('x')), e => e.code === 'schreiben'); assert.deepEqual(d.texte(), soll, 'direkt nach dem Schreiben');
+  });
+  await fall('Kurzer Lesefehler (Fund Dr. S, #122): keine leere oder halbe fertige Datei bleibt liegen, der nächste Versuch klappt', async () => {
+    for (const [wann, was] of [[[1], 'direkt nach dem Anlegen'], [[1, 2], 'auch beim ersten Aufräumen'], [[2], 'beim Zurücklesen'], [[2, 3], 'beim Zurücklesen und ersten Aufräumen']]){
+      const o = { leseFehler: (name, n) => name === FE && wann.includes(n) }, d = ordner({ [EW]: 'x' }, o);
+      await assert.rejects(E.abschliessen(d, EW, enc('x')), e => /gerade nicht lesbar/.test(e.message) && !e.rest, was); assert.deepEqual(d.texte(), { [EW]: 'x' }, was);
+      o.leseFehler = null; assert.deepEqual(await E.abschliessen(d, EW, enc('x')), { name: FE, entfernt: true }, was); assert.deepEqual(d.texte(), { [FE]: 'x' }, was);
+    }
+  });
+  await fall('Lesefehler bleibt oder die Datei lässt sich nicht löschen: nichts ungeprüft gelöscht, Fehler sagt es (rest)', async () => {
+    let d = ordner({ [EW]: 'x' }, { leseFehler: name => name === FE });
+    await assert.rejects(E.abschliessen(d, EW, enc('x')), e => e.rest === true && /gerade nicht lesbar/.test(e.message)); assert.deepEqual(d.texte(), { [EW]: 'x', [FE]: '' });
+    assert.equal(await E.istLeer(d, FE), false, 'nicht lesbar ist nicht „leer“');
+    d = ordner({ [EW]: 'x' }, { leseFehler: (name, n) => name === FE && n === 1, sperre: [FE] });
+    await assert.rejects(E.abschliessen(d, EW, enc('x')), e => e.rest === true); assert.deepEqual(d.texte(), { [EW]: 'x', [FE]: '' });
+    assert.equal(await E.istLeer(d, FE.toUpperCase()), true); assert.equal(await E.istLeer(d, EW), false); assert.equal(await E.istLeer(d, 'fehlt.docx'), false);
+  });
+  await fall('Lesefehler, und die fertige Datei ist von einem anderen Fenster: bleibt, auch mit gleichem Inhalt', async () => {
+    for (const inhalt of ['aus dem anderen Fenster', 'x']){
+      const d = ordner({ [EW]: 'x' }, { beimAnlegen: (name, m) => m.set(FE, enc(inhalt)), leseFehler: (name, n) => name === FE && n === 1 });
+      await assert.rejects(E.abschliessen(d, EW, enc('x')), e => e.code === 'da' && !e.rest); assert.deepEqual(d.texte(), { [EW]: 'x', [FE]: inhalt });
+    }
   });
   await fall('Schreiben schlägt fehl: Entwurf bleibt, keine leere fertige Datei', async () => {
     const d = ordner({ [EW]: 'x' }, { kaputt: [FE] }); await assert.rejects(E.abschliessen(d, EW, enc('x')), /Platte voll/); assert.deepEqual(d.texte(), { [EW]: 'x' });

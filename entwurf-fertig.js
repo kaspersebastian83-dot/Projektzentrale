@@ -21,10 +21,29 @@
   /** Hat Word die Datei noch offen? Word legt daneben eine Sperrdatei an: „~$“ statt der ersten zwei Zeichen. */
   const inWordOffen = (dir, name) => gibtEs(dir, '~$' + base(name).slice(2));
 
+  /** Liegt unter dem Namen eine leere Datei (0 Byte, Rest eines abgebrochenen Versuchs)? Nicht lesbar zählt nicht als leer. */
+  async function istLeer(dir, name){ const k = key(name); for await (const f of dir.values()) if (key(f.name) === k) try{ return !(await lesen(f)).length; }catch(e){ return false; } return false; }
+
+  /** Nach einem Fehler: die eben angelegte Datei wegräumen, aber nur, wenn sie nachweislich von hier ist – leer oder (nach dem Schreiben)
+      der eigene Inhalt. Kurze Lesefehler (Netzlaufwerk, Virenscanner) werden abgewartet. → 'weg' | 'fremd' (bleibt) | 'rest' (ungeklärt, bleibt) */
+  async function aufraeumen(dir, ziel, eigen){
+    for (const ms of [0, 150, 500]){
+      if (ms) await new Promise(r => setTimeout(r, ms));
+      try{
+        const jetzt = await lesen(await dir.getFileHandle(ziel));
+        if (jetzt.length && !(eigen && gleich(jetzt, eigen))) return 'fremd';
+        await dir.removeEntry(ziel); return 'weg';
+      }catch(e){ if (e && e.name === 'NotFoundError') return 'weg'; }
+    }
+    return 'rest';
+  }
+
   /** Entwurf unter dem fertigen Namen ablegen: schreiben, zurücklesen, erst dann den Entwurf löschen. `geprueft` = die Bytes, die auf
       Lücken geprüft wurden. Eine vorhandene fertige Datei wird nie überschrieben (code 'da'); hat sich der Entwurf seitdem geändert,
       passiert nichts (code 'geaendert'). Unter dem Web Lock von BerichtKit aufrufen; für Schreiber ohne diesen Lock (anderer Rechner,
-      BerichtKit beim Speichern der Word-Datei) wird direkt vor dem Anlegen und am angelegten Handle noch einmal nachgesehen. → { name, entfernt } – entfernt: false, wenn der Entwurf sich nicht löschen ließ. */
+      BerichtKit beim Speichern der Word-Datei) wird direkt vor dem Anlegen und am angelegten Handle noch einmal nachgesehen.
+      Fehler mit `rest: true` = die eben angelegte Datei ließ sich nicht prüfen oder löschen und liegt vielleicht noch da.
+      → { name, entfernt } – entfernt: false, wenn der Entwurf sich nicht löschen ließ. */
   async function abschliessen(dir, name, geprueft){
     const ziel = fertigName(name);
     if (!istEntwurf(name)) throw fehler('name', `„${base(name)}“ ist kein Entwurf.`);
@@ -32,15 +51,18 @@
     await frei();
     const quelle = await dir.getFileHandle(name), unveraendert = async () => { if (!gleich(await lesen(quelle), geprueft)) throw fehler('geaendert', `„${name}“ wurde gerade geändert.`); };
     await unveraendert(); await frei();
-    const h = await dir.getFileHandle(ziel, { create: true });
-    if ((await lesen(h)).length) throw fehler('da', `„${ziel}“ gibt es schon.`);   // eben angelegt = leer; sonst war jemand schneller
+    const h = await dir.getFileHandle(ziel, { create: true }); let geschrieben = false;
     try{
+      if ((await lesen(h)).length) throw fehler('da', `„${ziel}“ gibt es schon.`);   // eben angelegt = leer; sonst war jemand schneller
       const w = await h.createWritable();
-      try{ await w.write(geprueft); await w.close(); }catch(e){ try{ await w.abort(); }catch(x){} throw e; }
+      try{ await w.write(geprueft); geschrieben = true; await w.close(); }catch(e){ try{ await w.abort(); }catch(x){} throw e; }
       if (!gleich(await lesen(await dir.getFileHandle(ziel)), geprueft)) throw fehler('schreiben', `„${ziel}“ ließ sich nicht richtig schreiben.`);
       await unveraendert();
-    }catch(e){   // der Entwurf ist noch da; aufräumen nur, was von hier ist (leer oder der eigene Inhalt)
-      try{ const jetzt = await lesen(await dir.getFileHandle(ziel)); if (!jetzt.length || gleich(jetzt, geprueft)) await dir.removeEntry(ziel); }catch(x){}
+    }catch(e){   // der Entwurf ist noch da
+      if (e.code === 'da') throw e;
+      const r = await aufraeumen(dir, ziel, geschrieben ? geprueft : null);
+      if (r === 'fremd' && !geschrieben) throw fehler('da', `„${ziel}“ gibt es schon.`);
+      if (r === 'rest') throw Object.assign(new Error(e.message || String(e)), { name: e.name, code: e.code, rest: true });
       throw e;
     }
     try{ await dir.removeEntry(name); return { name: ziel, entfernt: true }; }catch(e){ return { name: ziel, entfernt: false }; }
@@ -68,7 +90,7 @@
     return [...b, ...e.filter(x => !da.has(key(x.datei))), ...e.filter(x => typeof x.entwurf === 'string').map(x => ({ ...x, datei: x.entwurf }))];
   }
 
-  const api = Object.freeze({ istEntwurf, fertigName, gibtEs, inWordOffen, abschliessen, vermerken, alle });
+  const api = Object.freeze({ istEntwurf, fertigName, gibtEs, istLeer, inWordOffen, abschliessen, vermerken, alle });
   root.EntwurfFertig = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

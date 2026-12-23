@@ -2816,8 +2816,10 @@ async function abEntwurfFertig(p){
   st.busy = true; st.msg = ''; st.msgErr = false; zeigen();
   try{
     const sub = p.st && p.st.subs && p.st.subs.mitteil, dir = sub && sub.handle ? sub.handle : await p.handle.getDirectoryHandle('Mitteilungen');
-    const daText = `Nicht abgelegt: „${ziel}“ gibt es schon in „Mitteilungen“ und wird nicht überschrieben. Die alte Datei erst umbenennen oder löschen, dann noch einmal klicken.`;
-    if (await EntwurfFertig.gibtEs(dir, ziel)) return ende(daText, true);
+    const daText = async () => await EntwurfFertig.istLeer(dir, ziel)
+      ? `Nicht abgelegt: Unter „${ziel}“ liegt in „Mitteilungen“ eine leere Datei (0 KB), wahrscheinlich von einem abgebrochenen Versuch. Bitte diese leere Datei löschen, dann noch einmal klicken. Der Entwurf ist unverändert.`
+      : `Nicht abgelegt: „${ziel}“ gibt es schon in „Mitteilungen“ und wird nicht überschrieben. Die alte Datei erst umbenennen oder löschen, dann noch einmal klicken.`;
+    if (await EntwurfFertig.gibtEs(dir, ziel)) return ende(await daText(), true);
     if (await EntwurfFertig.inWordOffen(dir, w.name) && !await abbrechenDialog('Noch in Word offen?', `<p>„${esc(w.name)}“ scheint noch in Word offen zu sein. Bitte erst in Word speichern und schließen, dann noch einmal klicken – sonst fehlen die letzten Änderungen.</p>`, 'Trotzdem weiter')) return ende('');
     const bytes = new Uint8Array(await (await w.h.getFile()).arrayBuffer());
     const kz = await WordKennzeilen.wordKennzeilen(new Blob([bytes]));
@@ -2837,7 +2839,11 @@ async function abEntwurfFertig(p){
       return r;
     };
     let r; try{ r = await (navigator.locks ? navigator.locks.request('berichtkit:projekt:' + p.handle.name, lauf) : lauf()); }
-    catch(e){ return ende(e.code === 'da' ? daText : e.code === 'geaendert' ? `Nicht abgelegt: „${w.name}“ wurde gerade in Word geändert – bitte noch einmal klicken.` : 'Nicht abgelegt: ' + (e.message || e) + ' Der Entwurf ist unverändert.', true); }
+    catch(e){
+      const grund = e.name === 'NotReadableError' ? 'Die Datei ließ sich gerade nicht lesen.' : e.message || String(e);
+      if (e.rest) return ende(`Nicht abgelegt: ${grund} Der Entwurf ist unverändert. Unter „${ziel}“ liegt aber vielleicht noch eine leere Datei: Bitte in „Mitteilungen“ nachsehen und sie löschen, wenn sie 0 KB hat. Dann noch einmal klicken.`, true);
+      return ende(e.code === 'da' ? await daText() : e.code === 'geaendert' ? `Nicht abgelegt: „${w.name}“ wurde gerade in Word geändert – bitte noch einmal klicken.` : `Nicht abgelegt: ${grund} Der Entwurf ist unverändert – bitte noch einmal klicken.`, true);
+    }
     d.word = w.rel.slice(0, -w.name.length) + r.name; d.offen = true;
     st.busy = false; st.msg = `✓ Fertig: „${r.name}“ – jetzt ans Büro übergeben` + (r.entfernt ? '' : `. Der Entwurf „${w.name}“ ließ sich nicht löschen (vielleicht noch in Word offen) – bitte von Hand löschen.`); st.msgErr = false;
     const neu = await scanProject(p); p.st = neu; updateRow(p);

@@ -7,16 +7,17 @@
 //  E  Datei noch in Word offen → Rückfrage, „Abbrechen“ vorn.   F  2. Mitteilung als Entwurf neben der übergebenen 1.
 //  G  Entwurf direkt übergeben → Rückfrage „heißt noch Entwurf“.   H  von Hand umbenannt → Anlage trotzdem angehakt.
 //  I  nicht lesbar → Rückfrage.   J  Entwurf mit eigenem Namen → kein Knopf.   K  anderes Fenster schreibt gerade → wartet, überschreibt nichts.
+//  L  kurzer Lesefehler → nichts bleibt liegen, zweiter Klick klappt.   M  Lesefehler bleibt → Hinweis auf die leere Datei, sie wird nicht von selbst gelöscht.
 const assert = require('node:assert/strict'), fs = require('node:fs'), http = require('node:http'), path = require('node:path');
 const playwright = require('playwright');
 const name = process.argv[2] || 'chromium', root = path.join(__dirname, '..'), fix = n => fs.readFileSync(path.join(__dirname, 'fixtures', 'kennzeilen', n)).toString('base64');
 const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
-const P = Object.fromEntries(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'].map((k, i) => [k, `99.90${10 + i} Entwurfprobe${k} Teststadt Ste`])), nr = k => P[k].slice(0, 7);
+const P = Object.fromEntries(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'].map((k, i) => [k, `99.90${10 + i} Entwurfprobe${k} Teststadt Ste`])), nr = k => P[k].slice(0, 7);
 const ew = (k, n = 1) => `${n}._Mitteilung_${nr(k)}_ENTWURF.docx`, fe = (k, n = 1) => `${n}._Mitteilung_${nr(k)}.docx`;
 const DATEIEN = {
   A: [[ew('A'), 'fertig.docx']], B: [[ew('B'), 'ohne.docx']], C: [[ew('C'), 'entwurf.docx']], D: [[fe('D'), 'fertig.docx'], [ew('D'), 'ohne.docx']],
   E: [[ew('E'), 'fertig.docx'], ['~$' + ew('E').slice(2), null]], F: [[fe('F'), 'fertig.docx'], [ew('F', 2), 'fertig.docx']], G: [[ew('G'), 'fertig.docx']],
-  H: [[fe('H'), 'fertig.docx']], I: [[ew('I'), null]], J: [['1._Mitteilung Entwurf Ste.docx', 'fertig.docx']], K: [[ew('K'), 'fertig.docx']],
+  H: [[fe('H'), 'fertig.docx']], I: [[ew('I'), null]], J: [['1._Mitteilung Entwurf Ste.docx', 'fertig.docx']], K: [[ew('K'), 'fertig.docx']], L: [[ew('L'), 'fertig.docx']], M: [[ew('M'), 'fertig.docx']],
 };
 const B64 = {}; for (const l of Object.values(DATEIEN)) for (const [, f] of l) if (f) B64[f] = fix(f);
 const vermerk = (k, n = 1) => ({ datei: fe(k, n), entwurf: ew(k, n), am: '2026-12-02T09:00:00.000Z', von: 'Ste', art: 'brand', mitteilung: n, anlagen: [`Pläne/Probenplan-${k}.pdf`], luecken: 4 });
@@ -141,6 +142,21 @@ let teile = 0; const ok = t => { teile++; console.log('ok –', t); };
         const w = await (await m.getFileHandle(f, { create: true })).createWritable(); await w.write('aus dem anderen Fenster'); await w.close(); }, [P.K, fe('K')]);
       const vor = await lies('K'); await page.evaluate(() => window.sperreFrei());
       await page.locator('#bueroPanel [data-ab-msg]').filter({ hasText: 'gibt es schon' }).waitFor(); assert.deepEqual(await lies('K'), vor); ok('Anderes Fenster schreibt gerade: wartet, danach nichts überschrieben'); }
+
+    // Die eben angelegte Datei lässt sich nicht lesen (Netzlaufwerk, Virenscanner; Fund Dr. S, #122)
+    await page.evaluate(() => { const g = FileSystemFileHandle.prototype.getFile; window.leseFehler = { name: '', n: 0 };
+      FileSystemFileHandle.prototype.getFile = async function(){ if (this.name === leseFehler.name && leseFehler.n-- > 0) throw new DOMException('could not be read', 'NotReadableError'); return g.call(this); }; });
+    const stoeren = (k, n) => page.evaluate(x => { [leseFehler.name, leseFehler.n] = x; }, [fe(k), n]);
+    await waehlen('L');
+    { const vor = await lies('L'); await stoeren('L', 1); assert.deepEqual(await klick('#jetztGo'), []); const s = await stand();
+      assert.equal(s.err, true); assert.equal(s.msg, 'Nicht abgelegt: Die Datei ließ sich gerade nicht lesen. Der Entwurf ist unverändert – bitte noch einmal klicken.'); assert.deepEqual(await lies('L'), vor, 'keine leere fertige Datei');
+      await klick('#jetztGo'); assert.deepEqual((await lies('L')).dateien, { [fe('L')]: vor.dateien[ew('L')] }); ok('Kurzer Lesefehler: nichts bleibt liegen, zweiter Klick legt ab'); }
+    await waehlen('M');
+    { const vor = await lies('M'); await stoeren('M', 1e6); await klick('#bueroPanel ' + FERTIG); let s = await stand(); await stoeren('M', 0);
+      assert.equal(s.err, true); assert.equal(s.msg, `Nicht abgelegt: Die Datei ließ sich gerade nicht lesen. Der Entwurf ist unverändert. Unter „${fe('M')}“ liegt aber vielleicht noch eine leere Datei: Bitte in „Mitteilungen“ nachsehen und sie löschen, wenn sie 0 KB hat. Dann noch einmal klicken.`);
+      const mitte = await lies('M'); assert.deepEqual(Object.keys(mitte.dateien).sort(), [ew('M'), fe('M')].sort()); assert.equal(mitte.dateien[ew('M')], vor.dateien[ew('M')]);
+      await klick('#bueroPanel ' + FERTIG); s = await stand(); assert.equal(s.msg, `Nicht abgelegt: Unter „${fe('M')}“ liegt in „Mitteilungen“ eine leere Datei (0 KB), wahrscheinlich von einem abgebrochenen Versuch. Bitte diese leere Datei löschen, dann noch einmal klicken. Der Entwurf ist unverändert.`);
+      assert.deepEqual(await lies('M'), mitte, 'nicht von selbst gelöscht'); ok('Lesefehler bleibt: Hinweis nennt die leere Datei, nichts ungeprüft gelöscht'); }
 
     await waehlen('J');
     { const s = await stand(); assert.equal(s.aktion, 'berichtkit'); assert.equal(s.block, ''); ok('Entwurf mit eigenem Namen: kein Knopf, wie bisher'); }
