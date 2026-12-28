@@ -110,8 +110,8 @@ const EINST_TEXT = '\uFEFF' + JSON.stringify(EINST, null, 2) + '\r\n';   // mit 
     // ---- 0. Ohne Übung wie 1.61.0 (1.62: Vergleich mit dem Stand vor diesem Zweig; bis 1.61 mit 1.60.0) ----
     const stand = async (basis) => {
       await page.goto(url(basis)); await listeFertig();
-      const r = { liste: await page.locator('#list').innerHTML() };
-      await page.evaluate(() => localStorage.setItem('spektron-ich', 'Ric')); await page.reload(); await listeFertig();
+      const r = { liste: (await page.locator('#list .proj').evaluateAll(l => l.map(e => e.dataset.name))).sort().join('\n') };   // 1.73: neue Ansichten – gleich bleiben muss, welche Projekte „Alle“ zeigt
+      await page.evaluate(() => { localStorage.setItem('spektron-ich', 'Ric'); localStorage.setItem('spektron-liste-ansicht', 'alle'); }); await page.reload(); await listeFertig();
       if (await page.locator('#heuteLink').count()) await page.locator('#heuteLink').click();
       await page.locator('.fortschritt').waitFor(); r.fortschritt = await page.locator('.fortschritt').innerHTML();
       await page.locator('#btnMehr').click(); await page.locator('#goDurch').click();
@@ -129,7 +129,7 @@ const EINST_TEXT = '\uFEFF' + JSON.stringify(EINST, null, 2) + '\r\n';   // mit 
       // zurück auf den Anfangsstand der Datei (für die zweite Fassung und das Abbild)
       await page.evaluate(async ([R1, t]) => { const d = await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner')).getDirectoryHandle(R1)).getDirectoryHandle('_Spektron');
         const w = await (await d.getFileHandle('_Projekt.json')).createWritable(); await w.write(t); await w.close(); try{ await d.removeEntry('_Projekt_Sicherungen', { recursive: true }); }catch(e){} }, [R1, pjVor]);
-      await page.evaluate(() => localStorage.removeItem('spektron-ich'));
+      await page.evaluate(() => { localStorage.removeItem('spektron-ich'); localStorage.removeItem('spektron-liste-ansicht'); });
       r.band = await page.locator('#uebungBand').count();
       return r;
     };
@@ -139,9 +139,6 @@ const EINST_TEXT = '\uFEFF' + JSON.stringify(EINST, null, 2) + '\r\n';   // mit 
     assert.match(neu.fortschritt, /2 Projekte im Büro/);
     if (altRoot){
       const alt = await stand('/alt/');
-      // 1.66.0: die Gruppe „Zuletzt geöffnet“ oben ist neu (Zeilen .zrow) – sonst muss die Liste gleich bleiben
-      const ohneZuletzt = h => h.replace(/<div class="group" data-gruppe="zuletzt">[^<]*<\/div>/, '').replace(/<button type="button" class="zrow[^"]*"[\s\S]*?<\/button>/g, '');
-      neu.liste = ohneZuletzt(neu.liste);   // die alte Fassung kennt die Gruppe nicht
       for (const k of ['liste', 'fortschritt', 'durchlauf', 'auslastung', 'offenUnveraendert', 'pjNachher']) assert.equal(neu[k], alt[k], `ohne Übung wie vor diesem Zweig: ${k}`);
     }
     // „Heute für dich“ (mit Kürzel und ohne): kleiner Link zur Übung
@@ -359,6 +356,8 @@ const EINST_TEXT = '\uFEFF' + JSON.stringify(EINST, null, 2) + '\r\n';   // mit 
     await page.locator('#uebEnde').click();
     await page.waitForFunction(() => !document.getElementById('uebungBand'), null, { timeout: 15000 }); await listeFertig();
     assert.equal(await page.locator('#archiveName').textContent(), 'Mosaik Archivordner');
+    assert.equal(await page.locator('.ansichten [data-ansicht=tisch]').getAttribute('aria-pressed'), 'true', 'nach der Übung wieder der eigene Tisch');
+    await page.locator('.ansichten [data-ansicht=alle]').click();
     assert.deepEqual((await page.locator('.proj').evaluateAll(es => es.map(e => e.dataset.name))).sort(), [R1, R2]);
     assert.equal(await kv('archiv'), 'Mosaik Archivordner'); assert.equal(await kv('archiv-echt'), null, 'archiv-echt gelöscht');
     assert.deepEqual(await kv('zuletzt'), [R1], '„zuletzt“ ohne Übungsnamen, Format: Liste von Namen');

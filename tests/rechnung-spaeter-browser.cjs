@@ -75,8 +75,8 @@ let altRoot = '';
         && !/Wird gelesen/.test(document.querySelector('#bueroPanel [data-ab-stand]')?.textContent || 'Wird gelesen'), n);
       await pg.waitForTimeout(300);
     };
-    const gruppeVon = (pg, n) => pg.evaluate(n => { let e = document.querySelector(`.proj[data-name="${n}"]`); while (e && !(e.classList && e.classList.contains('group'))) e = e.previousElementSibling; return e ? e.dataset.gruppe : ''; }, n);
-    const bild = async (pg, n) => { await oeffne(pg, n); return { zeile: (await pg.locator(`.proj[data-name="${n}"]`).innerText()).replace(/\s+/g, ' '), gruppe: await gruppeVon(pg, n),
+    const gruppeVon = (pg, n) => pg.locator(`.proj[data-name="${n}"]`).first().getAttribute('data-gruppe');   // 1.73: die Liste hat keine Überschrift je Stand mehr, der Stand steht an der Zeile
+    const bild = async (pg, n) => { await oeffne(pg, n); return { zeile: (await pg.locator(`.proj[data-name="${n}"]`).locator('.nr, .ort, .stand').allInnerTexts()).join(' ').replace(/\s+/g, ' '), gruppe: await gruppeVon(pg, n),
       kacheln: await pg.locator('#kacheln .kachel').evaluateAll(k => k.map(e => [e.dataset.kachel, [...e.classList].sort().join('.'), e.querySelector('[data-ktext]').textContent])),
       buero: (await pg.locator('#bueroPanel [data-ab-stand]').innerText()).replace(/\s+/g, ' '), jetzt: (await pg.locator('#jetzt').innerText().catch(() => '')).replace(/\s+/g, ' ') }; };
     await start(page);

@@ -79,12 +79,10 @@ const [A, B, D, E, F, G, H, C] = ORDNER;   // C steht in der Nummernfolge ganz u
     assert.deepEqual(await gruppe(), [A, B, C]);
     assert.match(await page.locator('#detail').textContent(), /26\.0918/);
 
-    // 4. „Nach Nummer“: Gruppe bleibt oben, die Nummernreihe darunter vollständig
-    await page.click('#btnNachNr');
+    // 4. Gruppe bleibt oben, die Nummernreihe darunter vollständig
     assert.equal(await ersteGruppe(), 'zuletzt');
     assert.deepEqual(await gruppe(), [A, B, C]);
     assert.deepEqual(await ohneZul(), ORDNER);
-    await page.click('#btnNachNr');
 
     // 5. Suche: keine Gruppe, jeder Treffer einmal
     await page.fill('#q', '26.0917'); await page.waitForTimeout(200);
