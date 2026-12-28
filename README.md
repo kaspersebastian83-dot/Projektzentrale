@@ -2,7 +2,11 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.73.0** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.73.1** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.73.1 · 28.12.2026 – zwei Bilddokumentationen
+
+- Hat FotoKit (ab 2.20.0) normale Fotos und Asbest-Fotos in je einer PDF erstellt, zählen beide als Anlage „Bilddokumentation“ (`anlagen.js` `bilddokuFinden`, byte-gleich mit BerichtKit 1.39.0). sw.js Cache v79.
 
 ## Neu in 1.73.0 · 28.12.2026 – „Mein Tisch“, „Mappe abgegeben“, Kalender (Entscheidung Dr. S)
 

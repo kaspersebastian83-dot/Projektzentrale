@@ -1145,9 +1145,10 @@ const ANLAGE = (() => {
    ===================================================================================================== */
 
 /* ---------- version ---------- */
-const APP_VERSION = '1.73.0';
+const APP_VERSION = '1.73.1';
 const APP_DATE = '2026-12-28';
 const CHANGELOG = [
+  ['1.73.1', '28.12.2026', 'Zwei Bilddokumentationen: Wurden in FotoKit (ab 2.20.0) die normalen Fotos und die Asbest-Fotos getrennt erstellt, zählt die Projektzentrale beide PDFs als Anlagen des Berichts.'],
   ['1.73.0', '28.12.2026', 'Die Projektliste richtet sich nach den Mappen auf dem Tisch. Oben steht „Mein Tisch | Kalender | Alle“ statt „Meine“, „Nach Nummer“ und der Jahre. „Mein Tisch“ zeigt nur deine Projekte, deren Mappe bei dir liegt, nach Nummer. Neue Projekte erscheinen von selbst; wo noch niemand zuständig ist, steht es zugeklappt darunter. „Mappe abgegeben“ im Projekt nimmt es herunter, auch ohne BüroKit; bei einer Rückfrage vom Büro, einem neuen Prüfbericht oder einem neuen Ortstermin liegt es von selbst wieder da. Beim ersten Mal hilft „Einmal aufräumen“: anhaken, was da liegt, der Rest zählt als abgegeben. „Kalender“ zeigt die Projekte nach Ortstermin. Die Suche geht immer über alle Projekte, Enter öffnet den ersten Treffer. Behoben: Im Formular „Ans Büro“ stand der Knopf „Entwurf ist fertig“ auch bei Berichten, die kein Entwurf sind.'],
   ['1.72.0', '23.12.2026', 'Neuer Knopf „Entwurf ist fertig“: BerichtKit speichert einen Bericht mit Lücken jetzt als „…_ENTWURF“ (ab BerichtKit 1.38.0). Den Bericht in Word fertig schreiben, dann hier klicken – die Projektzentrale prüft auf offene Lücken und legt ihn unter dem fertigen Namen ab. Danach geht er wie gewohnt ans Büro, die Anlagen aus BerichtKit sind weiter angehakt. Eine schon vorhandene fertige Datei wird nie überschrieben.'],
   ['1.71.0', '22.12.2026', '„Spektron unterwegs“ (Projekt auf dem Handy): Neuer Knopf „📷 Fotos zu … aufnehmen“ öffnet die Foto-App gleich mit der richtigen Projekt-Nr. Andere Fotolisten auf dem Handy bleiben, wie sie sind. Am iPhone öffnet er Safari; wer die Foto-App als Symbol auf dem Home-Bildschirm hat, tippt auf „Nummer fürs Symbol kopieren“ und setzt sie dort ein.'],
