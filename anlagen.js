@@ -91,13 +91,19 @@ function bilddokuFinden(fotos, fk, projektNr, fremd, bilder, projekt) {
   const dateienVon = g => [...g.teile.entries()].sort((a, b) => a[0] - b[0]).map(x => 'Fotos/' + x[1]);
   const vermerkt = fk && fk.bilddoku && Array.isArray(fk.bilddoku.dateien) ? fk.bilddoku.dateien.map(nfc) : [];
   const vorhanden = new Set((fotos || []).map(f => nfc(f.name).toLowerCase()));
-  let g = null, aufgezeichnet = false;
+  let g = null, aufgezeichnet = false, mehrere = [];
   if (vermerkt.length && vermerkt.every(n => vorhanden.has(n.toLowerCase()))) {
-    g = gruppen.get(vermerkt[0].replace(TEIL, '').toLowerCase()) || null; aufgezeichnet = !!g;
+    /* Seit FotoKit 2.20.0 können normale Fotos und Asbest-Fotos je eine eigene PDF haben (…_<Datum>.pdf und …_<Datum>_Asbest.pdf);
+       bilddoku.dateien nennt dann beide – zusammen eine Anlage, Reihenfolge wie vermerkt. */
+    mehrere = [...new Set(vermerkt.map(n => n.replace(TEIL, '').toLowerCase()))].map(key => gruppen.get(key)).filter(Boolean);
+    g = mehrere[0] || null; aufgezeichnet = !!g;
   }
   if (!g) g = [...gruppen.values()].sort((a, b) => b.t - a.t)[0];
-  const dateien = dateienVon(g), k = { art: 'bilddoku', dateien, t: g.t, key: schluessel(dateien, g.t), veraltet: null, grund: '', unvollstaendig: false, nrImDokument: null, nrQuelle: '', details: g.n > 1 ? `${g.n} Teile` : '' };
-  if (!vollstaendig(g)) { k.unvollstaendig = true; k.grund = `Teil fehlt – gefunden ${g.teile.size} von ${g.n}`; }
+  if (mehrere.length < 2) mehrere = [g];
+  const dateien = mehrere.flatMap(dateienVon), t = Math.max(...mehrere.map(x => x.t)), luecke = mehrere.find(x => !vollstaendig(x));
+  const details = mehrere.length > 1 ? `${mehrere.length} PDFs${dateien.length > mehrere.length ? `, ${dateien.length} Dateien` : ''}` : g.n > 1 ? `${g.n} Teile` : '';
+  const k = { art: 'bilddoku', dateien, t, key: schluessel(dateien, t), veraltet: null, grund: '', unvollstaendig: false, nrImDokument: null, nrQuelle: '', details };
+  if (luecke) { k.unvollstaendig = true; k.grund = `Teil fehlt – gefunden ${luecke.teile.size} von ${luecke.n}`; }
   else if (g.ohneNr && !aufgezeichnet) { k.ohneNr = true; k.grund = 'ohne Projektnummer im Namen – nicht prüfbar, ob sie zu diesem Projekt gehört'; }
   // Stand: FotoKit (ab 1.29) vermerkt die erzeugte PDF (bilddoku.erstellt) und wann sich die Inhalte der Doku zuletzt geändert haben (dokuGeaendert)
   const geaendert = zeit(fk && fk.dokuGeaendert);
