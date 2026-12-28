@@ -1,5 +1,5 @@
 
-// Projektzentrale 1.29/1.30: Liste in Gruppen mit Stand, „Heute für dich“, „Jetzt dran“ führt zur Aktion, Menü „⋯ Mehr“;
+// Projektzentrale 1.29/1.30: Liste mit Stand, „Heute für dich“, „Jetzt dran“ führt zur Aktion, Menü „⋯ Mehr“;
 // Spektron-Start (hier 26.0100): ältere Projekte zugeklappt unter „Vor Spektron“, mit Spuren oder übernommen wieder oben, Fortschritt.
 // Synthetische Projekte im Testarchiv (gemeinsamer Dateizugriff wie projektansicht-browser.cjs, ohne OPFS).
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),http=require('node:http'),pw=require('playwright');
@@ -79,10 +79,15 @@ await page.evaluate(async()=>{const r=new SharedDirectoryHandle('');
   const b=await r.getDirectoryHandle('26.0104 Kontrollort SK');const a=await BueroAufgaben.aufgabeAnlegen(b,{art:'gutachten',von:'SK',empfaenger:[{gruppe:'versicherung',label:'Auftraggeber',details:'Beispiel AG'}]});await BueroAufgaben.vermerken(b,{aufgabe:a.id,schritt:'frage',text:'Fehlt die Anlage 3?',von:'Nad'});
   const c=await r.getDirectoryHandle('26.0103 Haus Nord SK');const a2=await BueroAufgaben.aufgabeAnlegen(c,{art:'gutachten',von:'SK',empfaenger:[{gruppe:'versicherung',label:'Auftraggeber',details:'Beispiel AG'}]});await BueroAufgaben.vermerken(c,{aufgabe:a2.id,schritt:'gegenlesen',von:'Nad'});});
 await page.locator('#btnRescan').click();
+// 1.73: Vorgabe mit „Ich bin …“ ist „Mein Tisch“ (nur meine Mappen, Abgegebenes zugeklappt); der Rest dieser Prüfung läuft in „Alle“
+await page.waitForFunction(()=>document.querySelector('#abToggle')&&!document.querySelector('#list [data-gruppe=lesen]'),null,{timeout:15000});await page.waitForTimeout(400);
+assert.deepEqual(await page.locator('#list .group').evaluateAll(g=>g.map(x=>x.dataset.gruppe)),['tisch','ab']);
+assert.deepEqual(await page.locator('#list .proj .nr').allTextContents(),['26.0107','26.0106','26.0105','26.0104','26.0102']);
+await page.locator('.ansichten [data-ansicht=alle]').click();
 const gruppe=n=>page.locator(`.proj[data-name="${n}"]`).getAttribute('data-gruppe');
 await page.waitForFunction(()=>document.querySelectorAll('.proj[data-gruppe=lesen]').length===0&&document.querySelector('.proj[data-name="26.0103 Haus Nord SK"]')?.dataset.gruppe==='laeuft',null,{timeout:15000});
-// Liste: Gruppen in fester Reihenfolge, je mit kurzem Stand
-assert.deepEqual(await page.locator('#list .group').evaluateAll(g=>g.map(x=>x.dataset.gruppe)),['dich','laeuft','fertig','vor']);
+// Liste: alle Projekte nach Nummer (auch die der Kollegen), je mit kurzem Stand
+assert.deepEqual(await page.locator('#list .group').evaluateAll(g=>g.map(x=>x.dataset.gruppe)),['nr','vor']);assert.deepEqual(await page.locator('#list .proj .nr').allTextContents(),['26.0107','26.0106','26.0105','26.0104','26.0103','26.0102','26.0101','26.0099','26.0090']);
 // „Vor Spektron“ zugeklappt ganz unten: keine Zeilen sichtbar, bis man aufklappt
 assert.equal(await page.locator('#vorToggle').getAttribute('aria-expanded'),'false');assert.match(await page.locator('#vorToggle').innerText(),/Vor Spektron · 2/i);
 assert.equal(await page.locator('.proj[data-gruppe=vor]').count(),0);
@@ -152,6 +157,6 @@ await page.fill('#q','');await page.locator('#q').dispatchEvent('input');
 // ohne Kürzel: Hinweis statt „Heute für dich“
 await page.evaluate(()=>localStorage.removeItem('spektron-ich'));await page.selectOption('#ich','');await page.locator('#heuteLink').waitFor({state:'detached'});
 assert.deepEqual(errors,[]);
-console.log('OK Projektzentrale 1.30: Spektron-Start („Vor Spektron“ zugeklappt, Spuren und Übernehmen holen zurück, Fortschritt) · Liste in Gruppen mit Stand, Heute für dich (nur meine), Jetzt dran mit einem Knopf, Rückfrage oben, Beim Büro wartet, übersprungene Stufe, Menü „⋯ Mehr“, Archiv-Status');
+console.log('OK Projektzentrale 1.30: Spektron-Start („Vor Spektron“ zugeklappt, Spuren und Übernehmen holen zurück, Fortschritt) · Mein Tisch und Alle mit Stand, Heute für dich (nur meine), Jetzt dran mit einem Knopf, Rückfrage oben, Beim Büro wartet, übersprungene Stufe, Menü „⋯ Mehr“, Archiv-Status');
 }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);console.log(`::error title=Browsertest Heute::${String(e&&e.message||e).replace(/\n/g,'%0A')}`);process.exit(1);});

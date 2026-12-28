@@ -59,6 +59,7 @@ jobs:
       - run: node tests/rueckmeldung-link.cjs
       - run: node tests/stufen.cjs
       - run: node tests/ortstermine.cjs
+      - run: node tests/tisch.cjs
       - run: node tests/unterwegs.cjs
       - name: BerichtKit daneben holen (Anlagen-Baustein byte-gleich prüfen)
         env:
@@ -165,6 +166,8 @@ jobs:
         run: node tests/zustaendig-browser.cjs ${{ matrix.browser }}
       - name: Project list shows every project (grouped and by number)
         run: node tests/liste-vollstaendig-browser.cjs ${{ matrix.browser }}
+      - name: „Mein Tisch“, „Mappe abgegeben“, tidy up once, calendar by site visit (1.73)
+        run: node tests/tisch-browser.cjs ${{ matrix.browser }}
       - name: Project list shows recently opened projects on top
         run: node tests/zuletzt-gruppe-browser.cjs ${{ matrix.browser }}
       - name: LabelKit daneben holen (öffnet die Übungsvorlage)

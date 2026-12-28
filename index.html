@@ -62,9 +62,6 @@ button.hbadge:hover{background:rgba(255,255,255,.26);color:#fff;border-color:rgb
 @media (max-width:680px){ #wasserzeichen img{width:84vmin} }
 .spacer{flex:1}
 #q{width:240px}
-.years{display:flex;gap:4px;flex-wrap:wrap}
-.years button{padding:3px 9px;font-size:12.5px;border-radius:12px}
-.years button.on{background:var(--primary);border-color:var(--primary);color:var(--on-accent)}
 
 #banner{display:none;padding:8px 16px;font-size:13px;border-bottom:1px solid var(--line);align-items:center;gap:10px;flex-wrap:wrap}
 #banner.show{display:flex}
@@ -92,7 +89,6 @@ main{flex:1;display:flex;min-height:0}
 .zust{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:-2px 0 8px;font-size:13.5px}
 .zust select{max-width:min(360px,100%)}
 .zust .m{font-size:12.5px}
-#btnMeine.on{background:var(--focus);border-color:var(--accent)}
 .ma-tab{width:100%;border-collapse:collapse}
 .ma-tab th{font-size:12px;color:var(--muted);text-align:left;font-weight:600;padding:4px 6px}
 .ma-tab td{padding:3px 6px}
@@ -332,6 +328,7 @@ table.vt button{padding:2px 8px;font-size:12px;margin-left:6px}
 #bueroPanel .ab-empf textarea{width:100%;min-height:58px;resize:vertical}
 #bueroPanel .ab-empf>div.aus textarea{opacity:.55}
 #bueroPanel .ab-zwei{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:12px}
+#bueroPanel .ab-entwurf[hidden]{display:none}   /* 1.73: der Kasten stand sonst leer auch bei fertigen Berichten */
 #bueroPanel .ab-entwurf{display:grid;gap:6px;justify-items:start;margin:6px 0;padding:8px 10px;border-radius:7px;border:1px solid #b0683c;overflow-wrap:anywhere}
 #bueroPanel .ab-los{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #bueroPanel .ab-anl{display:grid;gap:3px;margin:4px 0 6px}
@@ -374,9 +371,47 @@ table.vt button{padding:2px 8px;font-size:12px;margin-left:6px}
 .listbar .lb1{display:flex;gap:6px}
 .listbar .lb1 #q{flex:1;width:auto;min-width:0}
 .listbar .lb1 #ich{max-width:46%}
-.listbar .lb2{display:flex;gap:6px;align-items:center;margin-top:7px;flex-wrap:wrap}
-.listbar #btnMeine,.listbar #btnNachNr{border-radius:12px;padding:3px 11px;font-size:12.5px}
-#btnNachNr.on{background:var(--focus);border-color:var(--accent)}
+/* 1.73: Umschalter Mein Tisch | Kalender | Alle */
+.ansichten{display:flex;margin-top:8px;border:1px solid var(--line2);border-radius:9px;overflow:hidden}
+.ansichten button{flex:1;min-width:0;border:0;border-radius:0;box-shadow:none;background:var(--panel);color:var(--muted);font-weight:600;font-size:13.5px;padding:7px 4px;white-space:nowrap}
+.ansichten button + button{border-left:1px solid var(--line2)}
+.ansichten button:hover{color:var(--accent)}
+.ansichten button.on{background:var(--primary);color:var(--on-accent)}
+.ansichten button:focus-visible{outline-offset:-3px}
+.group.kopf{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.group .heute-link{width:auto;margin:0;padding:0 2px;border:0;background:none;box-shadow:none;gap:6px;color:var(--accent);font:600 12.5px var(--sans);text-transform:none;letter-spacing:0}
+.group .heute-link.active{background:none;text-decoration:underline;text-underline-offset:3px}
+:is(.proj,.zrow) .chips:has(> .otag){grid-column:auto;align-items:center;flex-wrap:nowrap}
+.otag{font-size:12px;color:var(--muted);white-space:nowrap;margin-right:4px}
+.dot.g-weg{background:#b9c4ce}
+.tisch-hinweis{margin:8px 0 10px;padding:12px 14px;border:1px solid var(--line2);border-left:4px solid var(--accent);border-radius:10px;background:var(--panel);font-size:13.5px}
+.tisch-hinweis b{display:block;margin-bottom:2px}
+.tisch-hinweis span{color:var(--muted)}
+.tisch-hinweis .btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.tisch-leer{margin:4px 6px 12px;color:var(--muted);font-size:13.5px}
+.tisch-fuss{margin:18px 6px 0;font-size:12.5px;color:var(--muted)}
+.zu-text{font-size:12.5px;color:var(--muted);margin:0 4px 8px}
+.kal-kopf{display:flex;align-items:center;gap:6px;margin:12px 2px 6px}
+.kal-kopf b{flex:1;text-align:center;font-size:14.5px}
+.kal-kopf button{padding:3px 11px;line-height:1.3}
+.kal{display:grid;gap:5px;margin:0 2px 4px}
+.kal i{font-style:normal;text-align:center;font-size:11.5px;font-weight:600;color:var(--muted)}
+.kal-tag{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:0;min-width:0;min-height:54px;padding:4px 5px;border:1px solid var(--line);border-radius:7px;background:var(--panel);box-shadow:none;text-align:left;font:400 12px var(--sans);color:var(--muted);overflow:hidden}
+.kal-tag.fremd{opacity:.45}
+.kal-tag b{display:block;margin-top:2px;font:600 11px/1.35 var(--mono);color:var(--accent)}
+.kal-tag b.weg{color:var(--muted);font-weight:400}
+.kal-tag.jetzt-tag{outline:2px solid var(--accent);outline-offset:-1px}
+.kal-tag.an{background:var(--focus);border-color:var(--accent)}
+button.kal-tag:hover{border-color:var(--accent)}
+.ta-suche{width:100%;margin:10px 0 8px}
+.ta-liste{max-height:min(46vh,420px);overflow:auto;border:1px solid var(--line);border-radius:8px}
+.ta-liste label{display:grid;grid-template-columns:22px 74px 1fr auto;gap:8px;align-items:center;padding:7px 10px;border-bottom:1px solid var(--line);cursor:pointer;color:var(--text)}
+.ta-liste label:last-child{border-bottom:0}
+.ta-liste label:hover{background:var(--focus)}
+.ta-liste label[hidden]{display:none}
+.ta-liste .nr{font:600 13px var(--mono)}
+.ta-liste small{display:block;color:var(--muted)}
+.ta-info{min-height:1.4em;margin:8px 0 0;font-size:13px}
 .group[data-gruppe]:not(.group-vor){position:sticky;top:var(--listbar-h,0px);z-index:2;background:var(--bg);margin:0 -4px;padding:12px 8px 6px}
 :is(.proj,.zrow){grid-template-columns:76px 1fr auto}
 :is(.proj,.zrow) .mitte{min-width:0}
@@ -595,6 +630,7 @@ summary.stufe-kopf::-webkit-details-marker{display:none}
 <script src="buero-aufgaben.js"></script>
 <script src="stufen.js"></script>
 <script src="ortstermine.js"></script>
+<script src="tisch.js"></script>
 <script src="anlagen.js"></script>
 <script src="laborauftraege.js"></script>
 <script src="mitteilungen.js"></script>
@@ -642,8 +678,8 @@ summary.stufe-kopf::-webkit-details-marker{display:none}
   <div id="listWrap">
     <div class="listbar">
       <div class="lb1"><select id="ich" disabled title="Wer arbeitet an diesem Rechner? Wird je Windows-Profil gemerkt."><option value="">Ich bin …</option></select>
-        <input type="search" id="q" placeholder="Suchen: Nummer oder Ort …" disabled></div>
-      <div class="lb2"><button id="btnMeine" disabled aria-pressed="false" title="Nur Projekte zeigen, für die ich zuständig bin">Meine</button><button id="btnNachNr" aria-pressed="false" title="Alle Projekte in einer Reihe nach Projektnummer statt nach Stand gruppiert">Nach Nummer</button><div class="years" id="years"></div></div>
+        <input type="search" id="q" placeholder="Suchen: Nummer oder Ort …" title="Sucht in allen Projekten – Enter öffnet den ersten Treffer" disabled></div>
+      <div class="lb2 ansichten" role="group" aria-label="Ansicht der Projektliste"><button type="button" data-ansicht="tisch" aria-pressed="false" title="Nur meine Projekte, deren Mappe bei mir liegt">Mein Tisch</button><button type="button" data-ansicht="kalender" aria-pressed="false" title="Projekte nach Ortstermin finden">Kalender</button><button type="button" data-ansicht="alle" aria-pressed="false" title="Alle Projekte im Büro, nach Projektnummer">Alle</button></div>
     </div>
     <div id="list"></div>
   </div>
@@ -1109,9 +1145,10 @@ const ANLAGE = (() => {
    ===================================================================================================== */
 
 /* ---------- version ---------- */
-const APP_VERSION = '1.72.0';
-const APP_DATE = '2026-12-23';
+const APP_VERSION = '1.73.0';
+const APP_DATE = '2026-12-28';
 const CHANGELOG = [
+  ['1.73.0', '28.12.2026', 'Die Projektliste richtet sich nach den Mappen auf dem Tisch. Oben steht „Mein Tisch | Kalender | Alle“ statt „Meine“, „Nach Nummer“ und der Jahre. „Mein Tisch“ zeigt nur deine Projekte, deren Mappe bei dir liegt, nach Nummer. Neue Projekte erscheinen von selbst; wo noch niemand zuständig ist, steht es zugeklappt darunter. „Mappe abgegeben“ im Projekt nimmt es herunter, auch ohne BüroKit; bei einer Rückfrage vom Büro, einem neuen Prüfbericht oder einem neuen Ortstermin liegt es von selbst wieder da. Beim ersten Mal hilft „Einmal aufräumen“: anhaken, was da liegt, der Rest zählt als abgegeben. „Kalender“ zeigt die Projekte nach Ortstermin. Die Suche geht immer über alle Projekte, Enter öffnet den ersten Treffer. Behoben: Im Formular „Ans Büro“ stand der Knopf „Entwurf ist fertig“ auch bei Berichten, die kein Entwurf sind.'],
   ['1.72.0', '23.12.2026', 'Neuer Knopf „Entwurf ist fertig“: BerichtKit speichert einen Bericht mit Lücken jetzt als „…_ENTWURF“ (ab BerichtKit 1.38.0). Den Bericht in Word fertig schreiben, dann hier klicken – die Projektzentrale prüft auf offene Lücken und legt ihn unter dem fertigen Namen ab. Danach geht er wie gewohnt ans Büro, die Anlagen aus BerichtKit sind weiter angehakt. Eine schon vorhandene fertige Datei wird nie überschrieben.'],
   ['1.71.0', '22.12.2026', '„Spektron unterwegs“ (Projekt auf dem Handy): Neuer Knopf „📷 Fotos zu … aufnehmen“ öffnet die Foto-App gleich mit der richtigen Projekt-Nr. Andere Fotolisten auf dem Handy bleiben, wie sie sind. Am iPhone öffnet er Safari; wer die Foto-App als Symbol auf dem Home-Bildschirm hat, tippt auf „Nummer fürs Symbol kopieren“ und setzt sie dort ein.'],
   ['1.70.0', '21.12.2026', 'Weitere Mitteilungen leichter finden: Gibt es erst eine Mitteilung, steht sie über „Jetzt dran“ mit dem Knopf „+ 2. Mitteilung beginnen …“ (z. B. Nachbeprobung, Nachtrag, weitere Proben) – nicht mehr nur unter „Mehr zum Projekt …“. Wer einen weiteren Ortstermin einträgt, wird gleich darunter gefragt, ob daraus ein eigener Bericht wird. Ist nach der Übergabe etwas Neues da, ist „2. Mitteilung beginnen?“ der Hauptschritt in „Jetzt dran“; „Nein, keine 2. Mitteilung“ nimmt das Angebot weg, bis wieder etwas Neues kommt. Ab zwei Mitteilungen heißt das kleine „+“ jetzt „+ 3. Mitteilung beginnen …“.'],
@@ -1338,8 +1375,7 @@ const maPerson = k => k ? ((S.ma && S.ma.personen) || []).find(p => maNorm(p.ord
 const maName = k => { const p = maPerson(k); return p ? p.name : k; };
 const lsGet = k => { try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } };
 const lsSet = (k, v) => { try{ if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); }catch(e){} };
-const ICH_KEY = 'spektron-ich', MEINE_KEY = 'spektron-meine', NACH_NR_KEY = 'spektron-liste-nach-nummer';   // 1.64.1
-const nachNummer = () => lsGet(NACH_NR_KEY) === '1';
+const ICH_KEY = 'spektron-ich';
 /** Zuständig = manuelle Auswahl in _Projekt.json („zustaendig“), sonst Kürzel aus dem Ordnernamen. d = frische Projektdaten, falls vorhanden. */
 function zustaendigVon(p, d){
   const z = d ? d.zustaendig : p.st && p.st.zust;
@@ -1347,7 +1383,16 @@ function zustaendigVon(p, d){
   return { kuerzel: p.kuerzel || '', manuell: false };
 }
 const zustFuer = p => zustaendigVon(p, S.sel === p && S.pj && !S.pj.error ? S.pj.data : undefined);
-const meineAktiv = () => lsGet(MEINE_KEY) === '1' && !!maPerson(lsGet(ICH_KEY));
+/* 1.73: Ansicht der Liste – „Mein Tisch“ | „Kalender“ | „Alle“, je Windows-Profil gemerkt. Vorgabe: mit „Ich bin …“ der eigene
+   Tisch, sonst alle. In der Übung stehen nur wenige Projekte: dort „Alle“, die Wahl gilt nur für das Fenster. */
+const ANSICHT_KEY = 'spektron-liste-ansicht', ANSICHTEN = ['tisch', 'kalender', 'alle'];
+const ichDa = () => !!maPerson(lsGet(ICH_KEY));
+const ohnePerson = p => !maPerson(zustFuer(p).kuerzel);
+const meins = p => ichDa() && maNorm(zustFuer(p).kuerzel) === maNorm(lsGet(ICH_KEY));
+function ansicht(){
+  if (S.uebung) return S.ansichtUebung || 'alle';
+  const v = lsGet(ANSICHT_KEY); return ANSICHTEN.includes(v) ? v : ichDa() ? 'tisch' : 'alle';
+}
 const norm = s => String(s).normalize('NFC').toLowerCase();
 const SUBS = [
   // key, folder name, label
@@ -1463,7 +1508,7 @@ function pjBauen(name, data, patch){
 
 
 /* ---------- state ---------- */
-const S = { pjUnterwegs: [], otEntwuerfe: new Map(), archive: null, ma: null, projects: [], others: [], sel: null, year: '', q: '', scanToken: 0, pj: null, pjDirty: {}, pjTimer: null, pjWriting: Promise.resolve(),
+const S = { pjUnterwegs: [], otEntwuerfe: new Map(), archive: null, ma: null, projects: [], others: [], sel: null, q: '', scanToken: 0, pj: null, pjDirty: {}, pjTimer: null, pjWriting: Promise.resolve(),
   azMeldung: new Map(), azKand: new Map(), azZu: new Set(), azLaeuft: new Set(), azGeprueft: new Map(), pjInline: new Set() };   // 1.48: Arbeitszettel aus dem Projektordner (Meldung je Projekt, Fund, geschlossene Meldungen)
 /* ---------- Sprung aus einer App ----------
    #projekt=<Ordnername> öffnet das Projekt; &uebergabe=<Pfad der Word-Datei> (BerichtKit „Ans Büro übergeben →“) klappt
@@ -1583,8 +1628,6 @@ function maUi(){
   $('ich').innerHTML = '<option value="">Ich bin …</option>' + pers.filter(p => p.aktiv !== false || maNorm(p.ordnerKuerzel) === maNorm(ich))
     .map(p => `<option value="${esc(p.ordnerKuerzel)}"${maNorm(p.ordnerKuerzel) === maNorm(ich) ? ' selected' : ''}>${esc(p.name)} (${esc(p.ordnerKuerzel)})</option>`).join('');
   $('ich').disabled = !pers.length;
-  const kann = !!maPerson(ich), an = kann && meineAktiv();
-  $('btnMeine').disabled = !kann; $('btnMeine').classList.toggle('on', an); $('btnMeine').setAttribute('aria-pressed', String(an));
 }
 /* ---------- Auslastung ----------
    Offene Projekte je zuständiger Person, aus vorhandenen Daten (keine neue Datei, kein Schreiben):
@@ -1980,7 +2023,7 @@ async function listProjects(){
   hideBanner();
   await zuletztLesen();   // 1.66.0: Gruppe „Zuletzt geöffnet“
   if (token !== S.scanToken) return;
-  renderYears(); renderList();
+  renderList();
   const sprung = S.sprung; S.sprung = null;
   if (sprung && token === S.scanToken && await sprungOeffnen(sprung)){ /* Projekt aus dem Link */ }
   else if (S.sel){ const again = projects.find(p => p.name === S.sel.name); if (again) selectProject(again); }
@@ -2048,11 +2091,13 @@ function bueroFakten(aufgaben, fehler = []){
   const tag = z => z ? Durchlauf.tag(z) : '';
   const abgerechnet = g.filter(a => a.rechnung).sort((a, b) => String(a.rechnung.zeit).localeCompare(String(b.rechnung.zeit))).pop();
   const spaeter = g.filter(a => a.erledigt && a.rechnungNoetig && !a.rechnung && a.rechnungSpaeter).sort((a, b) => String(a.rechnungSpaeter.zeit).localeCompare(String(b.rechnungSpaeter.zeit))).pop();
+  const neueste = l => l.filter(z => typeof z === 'string').sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1) || '';
   return { offen: offen.length > 0, frage: aufgaben.some(a => a.frage && !a.geloescht), erledigt: g.some(a => a.erledigt),
     offenText: offen.length ? BueroAufgaben.offenText(offen[0]) : '', uebergabe: tag(g.map(a => a.erstellt).sort()[0]),
     woerter: g.map(a => a.word).filter(Boolean), zuletzt: tag(g.map(a => a.erstellt).sort().at(-1)),   // Stufe 4: ist die neueste Mitteilung schon beim Büro?
     versand: tag(g.filter(a => a.erledigt).map(a => a.erledigtAm).sort().at(-1)),   // neuester Versand (z. B. Nachtrag) – die Abrechnung muss danach liegen
     rechnungOffen: g.some(a => a.erledigt && a.rechnungNoetig && !a.rechnung && !a.rechnungSpaeter),   // BüroKit 1.1: versandt, Rechnung noch nicht abgehakt (1.59: ohne „später“)
+    frageZeit: neueste(aufgaben.filter(a => a.frage && !a.geloescht).map(a => a.frage.zeit)), uebergabeZeit: neueste(g.map(a => a.erstellt)),   // 1.73: „Mein Tisch“ (tisch.js) braucht die Uhrzeit
     rechnung: abgerechnet ? tag(abgerechnet.rechnung.zeit) : '', rechnungVon: abgerechnet ? abgerechnet.rechnung.von : '',
     ...(spaeter ? { rechnungSpaeter: tag(spaeter.rechnungSpaeter.zeit), rechnungSpaeterVon: spaeter.rechnungSpaeter.von } : {}) };   // 1.59: BüroKit 1.12.0, nur wenn es eine gibt
 }
@@ -2075,9 +2120,11 @@ function stufenAusScan(p){
   const f = faktenAusScan(p);
   return f ? Stufen.berechnen(f) : null;
 }
+/** 1.73: Vermerk „Mappe abgegeben“ und Ortstermine aus den Projektdaten in den Stand für die Liste. */
+function tischAusPJ(st, o){ if (st && !st.err){ st.mappe = o && o.mappe; st.termine = Tisch.termine(o); } }
 /** _Projekt.json im Scan (nur Liste und „Meine Projekte“): manuelle Zuständigkeit, Pflichtangaben, Merkmal „spektron“. */
 async function pjAusScan(st, h){
-  try{ const o = JSON.parse(await (await h.getFile()).text()); if (o && o.zustaendig && typeof o.zustaendig === 'object') st.zust = o.zustaendig; if (o){ st.pjFakten = pjFakten(o); st.spektron = o.spektron === true; } }catch(e){}
+  try{ const o = JSON.parse(await (await h.getFile()).text()); if (o && o.zustaendig && typeof o.zustaendig === 'object') st.zust = o.zustaendig; if (o){ st.pjFakten = pjFakten(o); st.spektron = o.spektron === true; tischAusPJ(st, o); } }catch(e){}
 }
 /** Projekt mit „_Spektron“-Ordner: was laut SpektronOrdner.ort() am neuen Ort liegt, von dort lesen und den Scan des
     früheren Orts dafür ersetzen. Ohne „_Spektron“ wird diese Funktion nicht aufgerufen (dann gilt überall der frühere Ort). */
@@ -2086,7 +2133,7 @@ async function spektronUeberlagern(p, st){
   const leer = key => ({ handle: null, ohneOrdner: true, name: (SUBS.find(s => s[0] === key) || [key, key])[1], files: 0, images: 0, pdfDoc: [], probenplan: 0, sicherungen: 0, daten: [], bu: false, berichte: 0, ergebnisse: null });
   const dateien = async (dir, re) => { const n = []; for await (const f of dir.values()) if (f.kind === 'file' && re.test(f.name)) n.push(f.name); return n; };
   let r;
-  if ((r = await neu('projekt'))){ st.pj = false; delete st.zust; delete st.pjFakten; delete st.spektron;
+  if ((r = await neu('projekt'))){ st.pj = false; delete st.zust; delete st.pjFakten; delete st.spektron; delete st.mappe; delete st.termine;
     for await (const h of r.dir.values()) if (h.kind === 'file' && h.name === PJ_FILE){ st.pj = true; await pjAusScan(st, h); } }
   if ((r = await neu('fotokit')) && st.subs.fotos) st.subs.fotos.bu = (await dateien(r.dir, /^_Bildumbenenner\.json$/)).length > 0;
   if ((r = await neu('labelkit'))){ const la = st.subs.labauf || (st.subs.labauf = leer('labauf')); la.daten = await dateien(r.dir, /_Daten\.json$/i); la.datenDir = r.dir; la.datenPfad = r.pfad; }
@@ -2152,7 +2199,6 @@ async function scanAll(token){
       if (token !== S.scanToken) return;
       updateRow(p);
       auNeuZeichnen();
-      if (meineAktiv() && p.st.zust){ clearTimeout(S.listTimer); S.listTimer = setTimeout(renderList, 250); }   // manuelle Zuständigkeit kann die Auswahl ändern
       if (S.sel === p) renderDetail();
     }
   };
@@ -2160,36 +2206,49 @@ async function scanAll(token){
 }
 
 /* ---------- list ---------- */
+/** Projekte der Ansicht: bei einer Suche alle Treffer im ganzen Archiv, sonst „Mein Tisch“/„Kalender“ = meine, „Alle“ = alle. */
 function visibleProjects(){
-  const q = norm(S.q).trim(), ich = meineAktiv() ? maNorm(lsGet(ICH_KEY)) : '';
-  return S.projects.filter(p => (!S.year || p.yy === S.year) && (!q || norm(p.name).includes(q)) && (!ich || maNorm(zustFuer(p).kuerzel) === ich));
+  const q = norm(S.q).trim();
+  if (q) return S.projects.filter(p => norm(p.name).includes(q));
+  return ansicht() !== 'alle' && ichDa() ? S.projects.filter(meins) : S.projects;
 }
-function renderYears(){
-  const ys = [...new Set(S.projects.map(p => p.yy))].sort((a, b) => b - a);
-  $('years').innerHTML = ys.length > 1 ? ['', ...ys].map(y => `<button data-y="${y}" class="${S.year === y ? 'on' : ''}">${y ? '20' + y : 'Alle'}</button>`).join('') : '';
-  $('years').querySelectorAll('button').forEach(b => b.onclick = () => { S.year = b.dataset.y; renderYears(); renderList(); });
+/** 1.73: Liegt die Mappe auf dem Tisch? (tisch.js) – null, solange das Projekt nicht gelesen ist oder vor Spektron liegt. */
+function mappeLage(p){
+  const st = p.st; if (!st || vorSpektron(p)) return null;
+  if (st.err) return { auf: true, art: 'tisch', grund: '', seit: '', von: '' };
+  const r = stufenAusScan(p), bf = st.bueroFakten || {};
+  return Tisch.lage({ mappe: st.mappe, gruppe: r && r.gruppe, aktuell: r && r.aktuell, unklar: !!bf.unklar, frage: !!bf.frage, frageZeit: bf.frageZeit, uebergabeZeit: bf.uebergabeZeit,
+    berichte: st.subs.laberg ? st.subs.laberg.berichte : 0, termine: st.termine });
 }
 function chipsHtml(p){
   if (!p.st) return '<span class="chip wait">Bestand wird geprüft</span>';
   if (p.st.err) return `<span class="chip" title="${esc(p.st.err)}">Bestand nicht lesbar</span>`;
-  const r = stufenAusScan(p);
-  return r ? `<span class="dot g-${r.gruppe}" aria-hidden="true"></span>` : '';
+  const g = listGruppe(p), t = Tisch.terminFuer(p.st.termine);
+  return (t ? `<span class="otag" title="Ortstermin ${esc(deDatum(t))}">${esc(deDatum(t).slice(0, t.slice(0, 4) === Tisch.tagVon(new Date()).slice(0, 4) ? 6 : 10))}</span>` : '')
+    + (g === 'vor' || g === 'lesen' ? '' : `<span class="dot g-${g}" aria-hidden="true"></span>`);
 }
-/* Liste in Gruppen: was mich braucht, was bei Labor oder Büro liegt, was fertig ist; ältere Projekte ohne Stand. */
-const LISTE_GRUPPEN = [['dich', 'Braucht dich'], ['laeuft', 'Läuft – Labor oder Büro sind dran'], ['lesen', 'Wird gelesen …'], ['fertig', 'Abgeschlossen'], ['vor', 'Vor Spektron']];
+/* Punkt und Text einer Zeile: 'dich' (orange), 'laeuft' (Labor oder Büro), 'fertig', 'weg' (Mappe abgegeben, grau), 'lesen', 'vor'. */
 function listGruppe(p){
   if (vorSpektron(p)) return 'vor';
   if (!p.st) return 'lesen';
   if (p.st.err) return 'dich';
-  const r = stufenAusScan(p); return r ? r.gruppe : 'lesen';
+  const r = stufenAusScan(p); if (!r) return 'lesen';
+  const l = mappeLage(p);
+  if (l.grund) return 'dich';   // wieder da
+  return !l.auf && r.gruppe !== 'fertig' && !(r.gruppe === 'laeuft' && r.aktuell === 'buero') && (l.art === 'weg' || r.gruppe === 'dich') ? 'weg' : r.gruppe;
 }
 function standKurz(p){
   if (!p.st || p.st.err || vorSpektron(p)) return '';
-  const r = stufenAusScan(p); return r ? r.kurz : '';
+  const r = stufenAusScan(p); if (!r) return '';
+  const l = mappeLage(p);
+  if (l.grund) return 'Wieder da: ' + l.grund;
+  if (l.art === 'weg' && listGruppe(p) === 'weg') return 'Mappe abgegeben' + (l.seit ? ' ' + abTag(l.seit) : '');
+  if (l.auf && r.jetzt.aktion === 'uebergeben' && meins(p)) return 'Bericht fertig – Mappe abgeben';
+  return r.kurz;
 }
 function ortHtml(p){
-  const k = zustFuer(p).kuerzel;
-  return `${esc(p.ort || '–')}${k ? ` <small class="wer" title="Zuständig: ${esc(maName(k))}">${esc(k)}</small>` : ''}`;
+  const k = zustFuer(p).kuerzel, zeigen = k && !(ansicht() !== 'alle' && !S.q.trim() && meins(p));   // auf dem eigenen Tisch steht das Kürzel nicht in jeder Zeile
+  return `${esc(p.ort || '–')}${zeigen ? ` <small class="wer" title="Zuständig: ${esc(maName(k))}">${esc(k)}</small>` : ''}`;
 }
 function rowHtml(p, zul){
   return `<button type="button" class="${zul ? 'zrow' : 'proj'}${S.sel === p ? ' active' : ''}" data-name="${esc(p.name)}" data-gruppe="${listGruppe(p)}" aria-pressed="${S.sel === p}">
@@ -2242,59 +2301,117 @@ function zuletztProjekte(vis){
   const sicht = new Map(vis.map(p => [p.name.normalize('NFC'), p]));
   return S.zuletzt.map(n => sicht.get(n)).filter(Boolean).slice(0, ZULETZT_MAX);
 }
+/* ---------- Ansichten der Liste (1.73) ----------
+   Mein Tisch  meine Projekte, deren Mappe bei mir liegt, nach Nummer; darunter zugeklappt „Abgegeben“
+   Kalender    Monatsblatt nach Ortstermin (meine Projekte; ohne „Ich bin …“ alle)
+   Alle        alle Projekte im Büro nach Nummer, „Zuletzt geöffnet“ obenauf, „Vor Spektron“ unten zugeklappt
+   Die Suche geht immer über alle Projekte. */
+function ansichtSetzen(a){
+  if (S.uebung) S.ansichtUebung = a; else lsSet(ANSICHT_KEY, a);
+  if (S.q){ S.q = ''; $('q').value = ''; }
+  S.kalTag = ''; renderList(); $('listWrap').scrollTop = 0;
+}
+function ansichtUi(anzahl){
+  const a = ansicht();
+  document.querySelectorAll('.ansichten button').forEach(b => { const an = b.dataset.ansicht === a; b.classList.toggle('on', an); b.setAttribute('aria-pressed', String(an));
+    if (b.dataset.ansicht === 'tisch') b.textContent = 'Mein Tisch' + (anzahl ? ` · ${anzahl}` : ''); });
+}
+/** Meine Projekte, geteilt in: auf dem Tisch, abgegeben (auch beim Büro, versandt, fertig), noch nicht gelesen. */
+function tischProjekte(){
+  const r = { auf: [], ab: [], lesen: [], niemand: [] };   // niemand: kein Kürzel aus der Mitarbeiterliste – fehlt sonst auf jedem Tisch, ohne dass es auffällt
+  if (ichDa()) for (const p of S.projects){
+    if (vorSpektron(p)) continue;
+    const l = mappeLage(p);
+    if (meins(p)) (!l ? r.lesen : l.auf ? r.auf : r.ab).push(p); else if (l && l.auf && ohnePerson(p)) r.niemand.push(p);
+  }
+  return r;
+}
+const heuteLinkHtml = () => { const n = heuteProjekte().dich.length; return `<button type="button" class="heute-link${S.sel ? '' : ' active'}" id="heuteLink"><span>☀ Heute für dich</span>${n ? `<b>${n}</b>` : ''}</button>`; };
+/** Überschrift einer Gruppe; in der ersten steht rechts „Heute für dich“ (nur mit „Ich bin …“). */
+const gruppeHtml = (key, titel, heute) => `<div class="group${heute ? ' kopf' : ''}" data-gruppe="${key}"><span>${esc(titel)}</span>${heute && ichDa() ? heuteLinkHtml() : ''}</div>`;
+const zuHtml = (id, key, titel, auf, inhalt, text = '') => `<button type="button" class="group group-vor" data-gruppe="${key}" id="${id}" aria-expanded="${auf}">${esc(titel)}</button>${text ? `<div class="zu-text">${esc(text)}</div>` : ''}${auf ? inhalt() : ''}`;
+const TISCH_FERTIG_KEY = () => 'spektron-tisch-aufgeraeumt:' + maNorm(lsGet(ICH_KEY));
+function tischHtml(t){
+  if (!ichDa()) return `<div class="tisch-hinweis"><b>Wer bist du?</b><span>Oben bei „Ich bin …“ dein Kürzel wählen – dann stehen hier die Projekte, deren Mappe bei dir liegt.</span></div>`;
+  let h = gruppeHtml('tisch', `Auf meinem Tisch · ${t.auf.length}`, true);
+  const anfang = !S.uebung && t.auf.length && !lsGet(TISCH_FERTIG_KEY());   // einmal je Person und Browser
+  if (anfang)
+    h += `<div class="tisch-hinweis" id="tischAnfang"><b>Einmal aufräumen</b><span>Hake die Mappen an, die wirklich bei dir liegen. Alles andere zählt als abgegeben und verschwindet von hier.</span>
+      <div class="btns"><button type="button" class="primary" id="tischAuf"${t.lesen.length ? ' disabled' : ''}>${t.lesen.length ? `Wird gelesen … (noch ${t.lesen.length})` : 'Jetzt aufräumen …'}</button><button type="button" id="tischPasst" title="Hinweis ausblenden – unten in der Liste geht es jederzeit">Passt schon</button></div></div>`;
+  if (!t.auf.length && !t.lesen.length) h += `<div class="tisch-leer">Hier liegt gerade keine Mappe. Neue Projekte mit deinem Kürzel erscheinen von selbst.</div>`;
+  h += t.auf.map(p => rowHtml(p)).join('');
+  if (t.lesen.length) h += gruppeHtml('lesen', `Wird gelesen … · ${t.lesen.length}`) + t.lesen.map(p => rowHtml(p)).join('');
+  if (t.ab.length) h += zuHtml('abToggle', 'ab', `Abgegeben · ${t.ab.length}`, !!S.abOffen, () => t.ab.map(p => rowHtml(p)).join(''), 'Bei einer Rückfrage vom Büro oder einem neuen Prüfbericht liegt das Projekt von selbst wieder oben.');
+  if (t.niemand.length) h += zuHtml('niemandToggle', 'niemand', `Niemand zuständig · ${t.niemand.length}`, !!S.niemandOffen, () => t.niemand.map(p => rowHtml(p)).join(''), 'Ist eins davon deins? Öffnen und oben bei „Zuständig“ dein Kürzel wählen, dann liegt es auf deinem Tisch.');
+  if (t.auf.length && !t.lesen.length && !anfang) h += `<p class="tisch-fuss"><button type="button" class="linkbtn" id="tischNeu">Tisch aufräumen …</button> – mehrere Mappen auf einmal abgeben</p>`;
+  return h;
+}
+function kalenderHtml(vis){
+  const heute = Tisch.tagVon(new Date()), monat = S.kalMonat || Tisch.alsMonat(heute);
+  const eintraege = vis.flatMap(p => (p.st && p.st.termine || []).map(t => ({ datum: t.datum, p }))).sort((a, b) => a.datum.localeCompare(b.datum) || b.p.key - a.p.key);
+  const imMonat = eintraege.filter(e => e.datum.startsWith(monat)), m = Tisch.monat(monat, eintraege), lesen = vis.filter(p => !p.st).length;
+  const kurz = p => p.nr.split('.').slice(1).join('.') || p.nr, weg = p => { const l = mappeLage(p); return !l || !l.auf; };
+  const tag = d => { const k = `kal-tag${d.drin ? '' : ' fremd'}${d.datum === heute ? ' jetzt-tag' : ''}${d.datum === S.kalTag ? ' an' : ''}`, n = d.eintraege;
+    if (!n.length) return `<div class="${k}">${d.tag}.</div>`;
+    return `<button type="button" class="${k}" id="kal-${d.datum}" data-tag="${d.datum}" aria-pressed="${d.datum === S.kalTag}" aria-label="${esc(`${Tisch.wochentag(d.datum)} ${deDatum(d.datum)}: ${n.length} Ortstermin${n.length === 1 ? '' : 'e'}`)}" title="${esc(n.map(e => `${e.p.nr} ${e.p.ort}`).join('\n'))}">${d.tag}.${(n.length > 3 ? n.slice(0, 2) : n).map(e => `<b${weg(e.p) ? ' class="weg"' : ''}>${esc(kurz(e.p))}</b>`).join('')}${n.length > 3 ? `<b>+${n.length - 2}</b>` : ''}</button>`; };
+  let h = `<div class="kal-kopf"><button type="button" id="kalZurueck" aria-label="Voriger Monat">‹</button><b id="kalMonat" aria-live="polite">${esc(Tisch.monatName(monat))}</b><button type="button" id="kalHeute"${monat === Tisch.alsMonat(heute) && !S.kalTag ? ' disabled' : ''}>Heute</button><button type="button" id="kalVor" aria-label="Nächster Monat">›</button></div>`
+    + `<div class="kal" style="grid-template-columns:repeat(${m.spalten},minmax(0,1fr))">${m.tage.map(t => `<i>${t}</i>`).join('')}${m.wochen.flat().map(tag).join('')}</div>`;
+  const tage = S.kalTag ? [S.kalTag] : [...new Set(imMonat.map(e => e.datum))];
+  for (const d of tage){ const es = eintraege.filter(e => e.datum === d); h += gruppeHtml('tag', `Ortstermin am ${Tisch.wochentag(d)} ${deDatum(d).slice(0, 6)} · ${es.length}`) + es.map(e => rowHtml(e.p)).join(''); }
+  if (!tage.length) h += `<div class="tisch-leer">${lesen ? 'Projekte werden noch gelesen …' : `Im ${esc(Tisch.monatName(monat))} steht kein Ortstermin in den Projektdaten.`}</div>`;
+  // Ohne Datum: nur, was noch läuft (bei mir: auf dem Tisch) – abgegebene Projekte brauchen keins mehr
+  const ohne = vis.filter(p => { const l = mappeLage(p); return l && l.auf && !p.st.err && !(p.st.termine || []).length; });
+  if (ohne.length) h += zuHtml('ohneToggle', 'ohne', `Ohne Ortstermin · ${ohne.length}`, !!S.ohneOffen, () => ohne.map(p => rowHtml(p)).join(''), 'Noch kein Datum in den Projektdaten. Beim Öffnen liest die Projektzentrale es aus dem Arbeitszettel, wenn einer im Projektordner liegt.');
+  return h;
+}
+function vorHtml(ps, offen){   // zugeklappt; bei Suche oder gewähltem alten Projekt offen
+  const auf = !!(S.vorOffen || offen || (S.sel && ps.includes(S.sel)));
+  return `<button type="button" class="group group-vor" data-gruppe="vor" id="vorToggle" aria-expanded="${auf}" title="Projekte vor dem Spektron-Start (bis ${esc(vorherNr())}) – ${auf ? 'zuklappen' : 'aufklappen'}">Vor Spektron · ${ps.length}</button>`
+    + (auf ? `<div class="vor-hinweis">Angelegt vor ${esc(SPEKTRON_START)} – ohne „Jetzt dran“. Arbeitet eine Spektron-App darin, rückt das Projekt nach oben.</div>` + ps.map(p => rowHtml(p)).join('') : '');
+}
+function alleHtml(vis){
+  const suche = !!S.q.trim(), zul = zuletztProjekte(vis), vor = vis.filter(p => listGruppe(p) === 'vor'), neu = vis.filter(p => listGruppe(p) !== 'vor');
+  let h = `<div class="count">${suche ? `${vis.length} Treffer in allen ${S.projects.length} Projekten` : `${S.projects.length} Projekt${S.projects.length === 1 ? '' : 'e'}`}</div>`, heute = true;
+  // 1.66.0: „Zuletzt geöffnet“ steht zusätzlich obenauf; bei einer Suche entfällt die Gruppe (dort zählt jeder Treffer einmal)
+  if (zul.length){ h += gruppeHtml('zuletzt', `Zuletzt geöffnet · ${zul.length}`, heute) + zul.map(p => rowHtml(p, true)).join(''); heute = false; }
+  if (neu.length || heute) h += gruppeHtml('nr', `${suche ? 'Gefunden' : 'Nach Projektnummer'} · ${neu.length}`, heute) + neu.map(p => rowHtml(p)).join('');
+  if (vor.length) h += vorHtml(vor, suche);
+  if (!S.projects.length) h += `<div class="empty"><p>In „${esc(S.archive.name)}“ wurden keine Projektordner gefunden. Erwartet werden Ordnernamen wie <code>26.0123 Köln</code>.</p></div>`;
+  const andere = S.others.filter(o => o.name.normalize('NFC') !== Uebung.ORDNER);   // 1.61: der Übungsordner wird nicht genannt (nur Anzeige)
+  if (andere.length && !suche) h += `<div class="group">Andere Ordner (kein Projektnummer-Schema)</div><div class="count">${andere.map(o => esc(o.name)).join(' · ')}</div>`;
+  return h;
+}
 function renderList(){
   if (!S.archive) return;
-  const vis = visibleProjects();
-  let html = `<div class="count">${vis.length} von ${S.projects.length} Projekt${S.projects.length === 1 ? '' : 'en'}${meineAktiv() ? ` · nur meine (${esc(maName(lsGet(ICH_KEY)))})` : ''}</div>`;
-  const ich = maPerson(lsGet(ICH_KEY));
-  if (ich && S.projects.length){ const n = heuteProjekte().dich.length;
-    html += `<button type="button" class="heute-link${S.sel ? '' : ' active'}" id="heuteLink"><span>☀ Heute für dich</span>${n ? `<b>${n}</b>` : ''}</button>`; }
-  // 1.66.0: „Zuletzt geöffnet“ – die letzten Projekte aus der Liste „zuletzt“ (Apps und Projektzentrale), neuestes oben.
-  // Sie stehen zusätzlich in ihrer Gruppe; bei einer Suche entfällt die Gruppe (dort zählt jeder Treffer einmal).
-  const zul = zuletztProjekte(vis);
-  if (zul.length) html += `<div class="group" data-gruppe="zuletzt">Zuletzt geöffnet · ${zul.length}</div>` + zul.map(p => rowHtml(p, true)).join('');
-  // 1.64.1: „Nach Nummer“ – alle Spektron-Projekte in einer Reihe, höchste Nummer oben (ältere bleiben unten zugeklappt)
-  const flach = nachNummer();
-  if (flach){ const ps = vis.filter(p => listGruppe(p) !== 'vor'); if (ps.length) html += `<div class="group" data-gruppe="nr">Nach Projektnummer · ${ps.length}</div>` + ps.map(p => rowHtml(p)).join(''); }
-  for (const [g, titel] of LISTE_GRUPPEN){
-    if (flach && g !== 'vor') continue;
-    const ps = vis.filter(p => listGruppe(p) === g);
-    if (!ps.length) continue;
-    if (g === 'vor'){   // zugeklappt; bei Suche, Jahresfilter oder gewähltem alten Projekt offen
-      const auf = !!(S.vorOffen || S.q.trim() || S.year || (S.sel && ps.includes(S.sel)));
-      html += `<button type="button" class="group group-vor" data-gruppe="vor" id="vorToggle" aria-expanded="${auf}" title="Projekte vor dem Spektron-Start (bis ${esc(vorherNr())}) – ${auf ? 'zuklappen' : 'aufklappen'}">${esc(titel)} · ${ps.length}</button>`
-        + (auf ? `<div class="vor-hinweis">Angelegt vor ${esc(SPEKTRON_START)} – ohne „Jetzt dran“. Arbeitet eine Spektron-App darin, rückt das Projekt nach oben.</div>` + ps.map(p => rowHtml(p)).join('') : '');
-      continue;
-    }
-    html += `<div class="group" data-gruppe="${g}">${esc(titel)} · ${ps.length}</div>` + ps.map(p => rowHtml(p)).join('');
-  }
-  if (!S.projects.length) html += `<div class="empty"><p>In „${esc(S.archive.name)}“ wurden keine Projektordner gefunden. Erwartet werden Ordnernamen wie <code>26.0123 Köln</code>.</p></div>`;
-  const andere = S.others.filter(o => o.name.normalize('NFC') !== Uebung.ORDNER);   // 1.61: der Übungsordner wird nicht genannt (nur Anzeige)
-  if (andere.length && !S.q && !S.year){
-    html += `<div class="group">Andere Ordner (kein Projektnummer-Schema)</div><div class="count">${andere.map(o => esc(o.name)).join(' · ')}</div>`;
-  }
+  clearTimeout(S.listTimer); S.listTimer = null;
+  const vis = visibleProjects(), t = tischProjekte(), a = S.q.trim() || !S.projects.length ? 'alle' : ansicht();
+  ansichtUi(t.auf.length);
+  const html = a === 'tisch' ? tischHtml(t) : a === 'kalender' ? kalenderHtml(vis) : alleHtml(vis);
   // E5 (Audit Lauf 5): Der Hintergrund-Scan zeichnet die Liste neu, wenn ein Projekt die Gruppe wechselt. Wer mit der Tastatur in
   // der Liste steht, behält seine Stelle – sonst läge der Fokus danach auf der Seite und Enter ginge ins Leere.
   const f = document.activeElement, fokus = f && f !== $('list') && $('list').contains(f) ? (f.dataset.name != null ? `.${f.classList.contains('zrow') ? 'zrow' : 'proj'}[data-name="${CSS.escape(f.dataset.name)}"]` : f.id ? '#' + CSS.escape(f.id) : '') : '';
   $('list').innerHTML = html;
   if (fokus){ const neu = $('list').querySelector(fokus); if (neu) neu.focus({ preventScroll: true }); }
   $('list').querySelectorAll('.proj, .zrow').forEach(el => el.onclick = () => projektOeffnen(S.projects.find(p => p.name === el.dataset.name)));
-  if ($('heuteLink')) $('heuteLink').onclick = zeigeHeute;
-  if ($('vorToggle')) $('vorToggle').onclick = () => { S.vorOffen = $('vorToggle').getAttribute('aria-expanded') !== 'true'; renderList(); };
+  const klick = (id, fn) => { if ($(id)) $(id).onclick = fn; }, klappe = (id, feld) => klick(id, () => { S[feld] = $(id).getAttribute('aria-expanded') !== 'true'; renderList(); });
+  klick('heuteLink', zeigeHeute);
+  klappe('vorToggle', 'vorOffen'); klappe('abToggle', 'abOffen'); klappe('ohneToggle', 'ohneOffen'); klappe('niemandToggle', 'niemandOffen');
+  klick('tischAuf', tischAufraeumen); klick('tischNeu', tischAufraeumen);
+  klick('tischPasst', () => { lsSet(TISCH_FERTIG_KEY(), '1'); renderList(); });
+  const blaettern = n => () => { S.kalMonat = Tisch.monatPlus(S.kalMonat || Tisch.alsMonat(Tisch.tagVon(new Date())), n); S.kalTag = ''; renderList(); };
+  klick('kalZurueck', blaettern(-1)); klick('kalVor', blaettern(1)); klick('kalHeute', () => { S.kalMonat = ''; S.kalTag = ''; renderList(); });
+  $('list').querySelectorAll('button.kal-tag').forEach(el => el.onclick = () => { S.kalTag = S.kalTag === el.dataset.tag ? '' : el.dataset.tag; renderList(); });
 }
 /** Letzte Nummer vor dem Start, z. B. 26.0559. */
 function vorherNr(){ const [yy, n] = SPEKTRON_START.split('.'); return +n > 0 ? `${yy}.${String(+n - 1).padStart(n.length, '0')}` : SPEKTRON_START; }
-/** Zeile aktualisieren; wechselt das Projekt die Gruppe (z. B. Labor fertig), wird die Liste kurz danach neu sortiert. */
+/** Zeilen des Projekts aktualisieren; ändert sich sein Platz in der Ansicht, wird die Liste kurz danach neu gezeichnet. */
 function updateRow(p){
-  const el = [...$('list').querySelectorAll('.proj')].find(e => e.dataset.name === p.name);
-  if (el){ el.querySelector('.chips').innerHTML = chipsHtml(p); el.querySelector('.ort').innerHTML = ortHtml(p); el.querySelector('.stand').textContent = standKurz(p);
-    const neu = listGruppe(p), alt = el.dataset.gruppe;
-    // „Nach Nummer“: die Reihenfolge bleibt, neu gezeichnet wird nur, wenn ein älteres Projekt in die Reihe rückt oder sie verlässt
-    if (nachNummer() ? (alt === 'vor') !== (neu === 'vor') : alt !== neu){ clearTimeout(S.listTimer); S.listTimer = setTimeout(renderList, 300); }
-    else el.dataset.gruppe = neu; }
-  // 1.66.0: dieselbe Zeile oben in „Zuletzt geöffnet“ (bleibt dort, auch wenn die Gruppe wechselt)
-  const z = [...$('list').querySelectorAll('.zrow')].find(e => e.dataset.name === p.name);
-  if (z){ z.querySelector('.chips').innerHTML = chipsHtml(p); z.querySelector('.ort').innerHTML = ortHtml(p); z.querySelector('.stand').textContent = standKurz(p); z.dataset.gruppe = listGruppe(p); }
+  const zeilen = [...$('list').querySelectorAll('.proj, .zrow')].filter(e => e.dataset.name === p.name), g = listGruppe(p), alt = zeilen.map(e => e.dataset.gruppe).find(Boolean);
+  for (const el of zeilen){ el.querySelector('.chips').innerHTML = chipsHtml(p); el.querySelector('.ort').innerHTML = ortHtml(p); el.querySelector('.stand').textContent = standKurz(p); el.dataset.gruppe = g; }
+  // „Alle“ und Suche: die Reihenfolge bleibt, neu gezeichnet wird nur, wenn ein älteres Projekt in die Reihe rückt oder sie verlässt.
+  // Tisch und Kalender: meine Projekte ordnen sich beim Lesen ein. Nicht bei jedem Projekt von vorn warten – sonst käme die Liste erst am Ende.
+  const eigene = ansicht() !== 'alle' && !S.q.trim() && (meins(p) || !ichDa() || ohnePerson(p) || zeilen.length);
+  if (S.archive && !S.listTimer && (eigene || (alt ? (alt === 'vor') !== (g === 'vor') : p.key < SPEKTRON_START_KEY && g !== 'vor'))) S.listTimer = setTimeout(renderList, 250);
   if (!S.sel && S.archive){ clearTimeout(S.heuteTimer); S.heuteTimer = setTimeout(() => { if (!S.sel) renderDetail(); }, 400); }
 }
 /* ---------- Heute für dich ----------
@@ -2320,12 +2437,13 @@ function fortschrittHtml(){
     <span>${f.uebernommen ? `davon ${f.uebernommen} ältere übernommen · ` : ''}${f.lesen ? `${f.lesen} werden noch gelesen …` : 'Ältere Projekte links unten unter „Vor Spektron“.'}</span></div>`;
 }
 function heuteProjekte(){
-  const ich = maNorm(lsGet(ICH_KEY)), r = { dich: [], laeuft: [], fertig: 0, lesen: 0 };
+  const ich = maNorm(lsGet(ICH_KEY)), r = { dich: [], laeuft: [], fertig: 0, weg: 0, lesen: 0 };
   for (const p of S.projects){
     if (vorSpektron(p) || maNorm(zustFuer(p).kuerzel) !== ich) continue;
     if (!p.st){ r.lesen++; continue; }
     const st = stufenAusScan(p); if (!st) continue;
-    if (st.gruppe === 'dich') r.dich.push([p, st]); else if (st.gruppe === 'laeuft') r.laeuft.push([p, st]); else r.fertig++;
+    const g = listGruppe(p);   // 1.73: Mappe abgegeben – nichts mehr zu tun
+    if (g === 'weg') r.weg++; else if (g === 'dich') r.dich.push([p, st]); else if (st.gruppe === 'laeuft') r.laeuft.push([p, st]); else r.fertig++;
   }
   return r;
 }
@@ -2350,7 +2468,7 @@ function heuteHtml(){
     <p class="m">${h.dich.length ? `${h.dich.length} Projekt${h.dich.length === 1 ? ' braucht' : 'e brauchen'} einen Schritt von dir.` : 'Bei deinen Projekten liegt gerade nichts bei dir.'}${h.lesen ? ` (${h.lesen} werden noch gelesen …)` : ''}</p>
     ${h.dich.map(karte).join('')}
     ${h.laeuft.length ? `<h3>Läuft – Labor oder Büro sind dran</h3>${h.laeuft.map(karte).join('')}` : ''}
-    ${h.fertig ? `<p class="m">${h.fertig} abgeschlossene${h.fertig === 1 ? 's Projekt' : ' Projekte'} – links unter „Abgeschlossen“.</p>` : ''}
+    ${h.fertig + h.weg ? `<p class="m">${[h.weg ? `${h.weg} abgegeben` : '', h.fertig ? `${h.fertig} abgeschlossen` : ''].filter(Boolean).join(', ')} – links in „Mein Tisch“ unter „Abgegeben“.</p>` : ''}
     ${fortschrittHtml()}
     <p class="m heute-fuss">Alle Projekte links · Mitarbeiter, Auslastung, Durchlaufzeiten und weitere Apps oben unter <b>⋯ Büro &amp; Apps</b>.</p>
     ${uebungLinkHtml()}
@@ -2374,6 +2492,7 @@ async function selectProject(p, gewaehlt){
   const dirH = await pjDir(p), pj = await readPJ(dirH);   // Ordner der Projektdaten (für „Gespeicherte Fassungen“)
   if (S.sel !== p) return;   // inzwischen ein anderes Projekt gewählt: dessen Daten nicht überschreiben
   S.pjDirH = dirH; S.pj = pj;
+  if (!pj.error){ tischAusPJ(p.st, pj.data); updateRow(p); }   // 1.73: frisch gelesen (Mappe, Ortstermine)
   renderDetail();
   if (S.uebung) uebungBandZeigen();   // 1.63: Knopf „Fotos für Termin 2 anlegen“ hängt an der gewählten Runde
   meilensteineLaden(p);
@@ -2543,6 +2662,8 @@ async function bueroLesen(p){
   let fk = st.fk; try{ const x = await otFotoKitLesen(p); fk = x.data; }catch(e){ fk = fk || null; }   // 1.54: Bilddoku je Termin (FotoKit bilddokus)
   if (S.ab !== st || lauf !== st.lauf) return;
   if (r) st.r = r; st.fehler = fehler; st.word = word; st.anl = anl; st.abr = abr; st.bk = bk; st.prot = prot; st.fk = fk;   // Lesefehler: bekannter Stand bleibt sichtbar, mit Hinweis
+  // 1.73: Übergabe, Rückfrage und Antwort sofort auch in der Liste (bis 1.72 erst nach „Neu einlesen“)
+  if (r && p.st && !p.st.err && (p.st.bueroDa || r.aufgaben.length || r.fehler.length)){ p.st.bueroDa = true; p.st.buero = auBueroPhase({ records: BueroAufgaben.alsDurchlauf(r.aufgaben), errors: r.fehler }); p.st.bueroFakten = bueroFakten(r.aufgaben, r.fehler); updateRow(p); }
   const d = abEntwurf(p), sprung = abWunschAnwenden(st, d);
   bueroZeigen(p);
   if (sprung){ const form = document.querySelector('#bueroPanel [data-ab-form]'); if (form && form.scrollIntoView) form.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
@@ -3675,7 +3796,7 @@ function renderDetail(){
   $('detail').innerHTML = `<div class="pz">
     <h2><span class="nr">${esc(p.nr)}</span> ${esc(p.ort)}</h2>
     <p class="project-summary" id="pjSumme">${esc(kopfSumme(d))}</p>
-    <div class="kopfzeile">${zustHtml(p, zustaendigVon(p, pj.error ? undefined : d), ro)}<button type="button" class="pflichtFehlt" id="pflichtFehlt" hidden></button>${p.key < SPEKTRON_START_KEY && d.spektron === true && !ro ? `<span class="uebernommen-tag">In Spektron übernommen</span>` : ''}<button type="button" class="pj-aendern" id="pjAendern" data-aktion="daten-auf" title="Projektdaten aufklappen – Objekt, Auftraggeber, Termine, Beteiligte">${ro ? 'Projektdaten ansehen' : 'Projektdaten ändern'}</button>${pj.error ? '' : `<button type="button" class="pj-handy" id="aufsHandy" data-aktion="handy" title="QR-Code für das Handy: Adresse mit Route in Google Maps, Termin, Ansprechpartner, Schaden und Auftrag, Notizen – für die Fahrt zum Ortstermin">📱 Aufs Handy</button>`}</div>
+    <div class="kopfzeile">${zustHtml(p, zustaendigVon(p, pj.error ? undefined : d), ro)}<button type="button" class="pflichtFehlt" id="pflichtFehlt" hidden></button>${p.key < SPEKTRON_START_KEY && d.spektron === true && !ro ? `<span class="uebernommen-tag">In Spektron übernommen</span>` : ''}<button type="button" class="pj-aendern" id="pjAendern" data-aktion="daten-auf" title="Projektdaten aufklappen – Objekt, Auftraggeber, Termine, Beteiligte">${ro ? 'Projektdaten ansehen' : 'Projektdaten ändern'}</button>${pj.error ? '' : `<button type="button" class="pj-handy" id="aufsHandy" data-aktion="handy" title="QR-Code für das Handy: Adresse mit Route in Google Maps, Termin, Ansprechpartner, Schaden und Auftrag, Notizen – für die Fahrt zum Ortstermin">📱 Aufs Handy</button>`}<span id="mappe"></span></div>
     <div id="pjAttention" role="status"></div><div id="umzugAttention" role="status" style="display:none;margin:10px 0;padding:10px;border-left:3px solid var(--warn);background:var(--panel2)"></div><div id="bueroAttention" role="status"></div>
     <div class="az-meldung" id="azMeldung" role="status" aria-live="polite"></div>
     <div class="mt-start" id="mtStart" role="group" aria-label="Mitteilungen" hidden></div>
@@ -3904,12 +4025,16 @@ function stufenZeichnen(p){
     $('spektronAn').onclick = () => spektronSetzen(p, true);
     return;
   }
+  // 1.73: Mappe auf dem Tisch? Knopf im Kopf; ist der Bericht fertig oder die Mappe schon weg, sagt es „Jetzt dran“.
+  // In der Übung nicht: dort führt AidKit durch die Übergabe mit BüroKit.
+  const lg = !S.uebung && meins(p) && !abRo() && p.st && !p.st.err ? mappeLage(p) : null, abgeben = !!lg && lg.auf && j.aktion === 'uebergeben', weg = !!lg && lg.art === 'weg';
   // 1.54: Angebot „2. Mitteilung beginnen?“ (M5) – nur bei einer übergebenen Mitteilung und etwas Neuem danach.
   // 1.70 (B): das Angebot ist dann der Hauptschritt in „Jetzt dran“; der bisherige Schritt steht darunter („Sonst als Nächstes“).
   // „Nein, keine 2. Mitteilung“ merkt sich das Neue (mtNein) – erst etwas weiteres Neues fragt wieder.
   const ang = !mehr && ms && !abRo() ? mtAngebotOffen(p, Mitteilungen.angebot(ms.l, ms.e), ms.l) : null;
   const angNr = ang ? Mitteilungen.naechsteNr(ms.st.word, otStand()) : 0;
-  const key = JSON.stringify([j, !!frageOben, ang && ang.text, ang && ang.offen, angNr]);
+  mappeKnopf(p, !ang && !frageOben && (weg || abgeben) ? null : lg);   // dort steht der Knopf schon in „Jetzt dran“
+  const key = JSON.stringify([j, !!frageOben, ang && ang.text, ang && ang.offen, angNr, abgeben, weg && [lg.seit, lg.von]]);
   if (box.dataset.key === key) return;
   if (frageOben && !ang){ box.dataset.key = key; box.className = 'jetzt'; box.innerHTML = ''; return; }
   box.dataset.key = key;
@@ -3923,6 +4048,17 @@ function stufenZeichnen(p){
       + `<div class="mt-angebot" id="mtAngebot">Gehört alles noch zur ${angNr - 1}. Mitteilung? <button type="button" class="sk mt-nein" id="mtAngebotNein" title="Nicht mehr anbieten – erst wieder, wenn noch etwas Neues dazukommt (gemerkt in diesem Browser)">Nein, keine ${angNr}. Mitteilung</button>${sonst ? `<span class="mt-sonst">${sonst}</span>` : ''}</div>`;
     $('mtAngebotJa').onclick = () => stufeAktion(p, 'mitteilung-neu');
     $('mtAngebotNein').onclick = () => { mtNeinDazu(p, ang.offen); stufenZeichnen(p); };
+  } else if (weg || abgeben){
+    box.className = 'jetzt mit-angebot' + (weg ? ' wartet' : '');
+    box.style.setProperty('--ac', '');
+    box.innerHTML = weg
+      ? `<div class="t"><small>Stand</small><b>Mappe abgegeben</b><span>${lg.seit ? `Am ${esc(abDatum(lg.seit))}${lg.von ? ` (${esc(lg.von)})` : ''}. ` : ''}Bei einer Rückfrage vom Büro, einem neuen Prüfbericht oder einem neuen Ortstermin liegt sie von selbst wieder auf deinem Tisch.</span></div>`
+        + `<button type="button" id="mappeZurueck">Zurück auf meinen Tisch</button>`
+      : `<div class="t"><small>Jetzt dran</small><b>Bericht ist fertig – Mappe abgeben</b><span>Mappe ans Büro geben und hier einmal klicken. Das Projekt verschwindet dann von deinem Tisch.</span></div>`
+        + `<button type="button" class="primary" id="mappeAb">Mappe abgegeben ✓</button>`;
+    if (j.aktion && j.knopf) box.innerHTML += `<div class="mt-angebot"><span class="mt-sonst">${weg ? 'Laut Dateien offen' : 'Oder mit BüroKit'}: ${stufeKnopf('sk')}</span></div>`;
+    if ($('mappeZurueck')) $('mappeZurueck').onclick = () => mappeSetzen(p, false);
+    if ($('mappeAb')) $('mappeAb').onclick = () => mappeSetzen(p, true);
   } else {
     box.className = 'jetzt' + (j.wartet ? ' wartet' : '') + (!j.aktion ? ' fertig' : '');
     box.style.setProperty('--ac', AKTION_FARBE[j.aktion] || '');   // Farbe der App, in der es weitergeht
@@ -3930,6 +4066,100 @@ function stufenZeichnen(p){
       + stufeKnopf(j.wartet ? '' : 'primary');
   }
   const go = $('jetztGo'); if (go) go.onclick = e => { e.preventDefault(); stufeAktion(p, j.aktion); };
+}
+/* ---------- „Mappe abgegeben“ (1.73) ----------
+   Vermerk „mappe“ in _Projekt.json (Regeln in tisch.js): nimmt das Projekt vom Tisch und den orangen Punkt weg, ohne BüroKit.
+   Gemeinsam für alle Rechner; ändert an Dateien, Büroaufgaben und Abrechnung nichts. */
+function mappeKnopf(p, lg){
+  const el = $('mappe'); if (!el) return;
+  const text = !lg ? '' : lg.auf ? 'Mappe abgegeben' : 'Zurück auf meinen Tisch';
+  if (el.textContent !== text) el.innerHTML = text ? `<button type="button" id="mappeKnopf" title="${lg.auf ? 'Nimmt das Projekt von „Mein Tisch“ – bei Rückfrage, neuem Prüfbericht oder neuem Ortstermin kommt es von selbst zurück' : 'Zeigt das Projekt wieder in „Mein Tisch“'}">${esc(text)}</button>` : '';
+  if ($('mappeKnopf')) $('mappeKnopf').onclick = () => mappeSetzen(p, lg.auf);
+}
+/** Schreibt den Vermerk (null entfernt ihn). nurWenn prüft den frisch gelesenen alten Vermerk. → { alt } oder null (nicht geschrieben) */
+async function mappeSchreiben(p, wert, nurWenn){
+  const cur = await readPJ(await pjDir(p));
+  if (cur.error) throw new Error(cur.error);
+  const alt = cur.data.mappe === undefined ? null : cur.data.mappe;
+  if (nurWenn && !nurWenn(alt)) return null;
+  const o = await patchPJ(await pjDir(p, true), p.name, { mappe: wert }, cur.data);
+  if (p.st) p.st.pj = true;
+  tischAusPJ(p.st, o);
+  if (S.sel === p && S.pj) S.pj = { data: o, exists: true };
+  return { alt };
+}
+async function mappeSetzen(p, weg){
+  const b = [$('mappeKnopf'), $('mappeAb'), $('mappeZurueck')].filter(Boolean); b.forEach(x => x.disabled = true);
+  await flushPJ();
+  S.pjWriting = S.pjWriting.then(async () => {
+    try{
+      // Prüfberichte frisch zählen: was jetzt schon im Ordner liegt, soll die Mappe nicht gleich wieder auf den Tisch holen
+      if (weg){ const st = await scanProject(p); if (!st.err) p.st = st; }
+      const st = p.st || {}, lab = st.subs && st.subs.laberg;
+      await mappeSchreiben(p, Tisch.eintrag({ weg, von: lsGet(ICH_KEY), berichte: lab ? lab.berichte : 0, termine: st.termine }));
+      banner('ok', weg ? `${esc(p.nr)}: Mappe abgegeben. Das Projekt liegt nicht mehr auf deinem Tisch.` : `${esc(p.nr)} liegt wieder auf deinem Tisch.`);
+    }catch(e){ banner('err', `${esc(p.nr)}: nicht gespeichert – ${esc(e.message)}`); }
+    if (S.sel === p) renderDetail();
+    renderList();
+  });
+  return S.pjWriting;
+}
+/** Mehrere auf einmal: Häkchen = Mappe liegt da, der Rest wird „abgegeben“. Rückgängig über die Meldung. */
+function tischAufraeumen(){
+  const liste = tischProjekte().auf.filter(p => p.st && !p.st.err);
+  if (!liste.length) return;
+  showDialog(`<h3>Welche Mappen liegen bei dir?</h3>
+    <div class="m">Geh den Stapel durch und hake an, was auf dem Tisch liegt. Alles ohne Haken zählt als abgegeben. Rückgängig geht danach mit einem Klick.</div>
+    <input type="search" class="ta-suche" id="taSuche" placeholder="Nummer oder Ort tippen, Enter hakt an" autocomplete="off">
+    <div class="ta-liste" id="taListe">${liste.map((p, i) => { const t = Tisch.terminFuer(p.st.termine); return `<label data-i="${i}"><input type="checkbox"><span class="nr">${esc(p.nr)}</span><span>${esc(p.ort || '–')}<small>${esc(standKurz(p))}</small></span><small>${t ? esc(deDatum(t)) : ''}</small></label>`; }).join('')}</div>
+    <div class="ta-info" id="taInfo" role="status" aria-live="polite"></div>
+    <div class="btns"><button id="dNo">Abbrechen</button><button class="primary" id="taOk"></button></div>`);
+  const zeilen = [...$('taListe').children], an = () => zeilen.filter(z => z.querySelector('input').checked).length;
+  const zeigen = () => { const n = an(), rest = liste.length - n; $('taOk').textContent = !rest ? 'Alle liegen bei mir' : `${n} ${n === 1 ? 'bleibt' : 'bleiben'}, ${rest} abgegeben`; };
+  const filtern = () => { const q = norm($('taSuche').value).trim(); zeilen.forEach((z, i) => { z.hidden = !!q && !norm(liste[i].name).includes(q); }); };
+  zeilen.forEach(z => z.querySelector('input').onchange = zeigen);
+  $('taSuche').oninput = filtern;
+  $('taSuche').onkeydown = e => {
+    if (e.key !== 'Enter') return; e.preventDefault();
+    if (!$('taSuche').value.trim()) return;
+    const da = zeilen.filter(z => !z.hidden), info = $('taInfo');
+    if (da.length !== 1){ info.textContent = da.length ? `${da.length} Treffer – bitte genauer tippen oder unten anhaken.` : 'Nicht dabei. Vielleicht schon abgegeben oder nicht mit deinem Kürzel – dann oben im Suchfeld suchen.'; return; }
+    da[0].querySelector('input').checked = true; info.textContent = `Angehakt: ${liste[+da[0].dataset.i].name}`; $('taSuche').value = ''; filtern(); zeigen();
+  };
+  $('dNo').onclick = closeDialog;
+  $('taOk').onclick = async () => {
+    const weg = liste.filter((p, i) => !zeilen[i].querySelector('input').checked), ok = $('taOk'), key = TISCH_FERTIG_KEY();
+    $('dialog').querySelectorAll('button, input').forEach(x => x.disabled = true);
+    await flushPJ();
+    S.pjWriting = S.pjWriting.then(async () => {
+      const getan = [], fehler = [];
+      for (const p of weg){
+        if (ok.isConnected) ok.textContent = `Speichere ${getan.length + fehler.length + 1} von ${weg.length} …`;
+        const wert = Tisch.eintrag({ weg: true, von: lsGet(ICH_KEY), berichte: p.st.subs.laberg ? p.st.subs.laberg.berichte : 0, termine: p.st.termine });
+        try{ getan.push({ p, zeit: wert.zeit, ...await mappeSchreiben(p, wert) }); }catch(e){ fehler.push(`${p.nr} (${e.message})`); }
+      }
+      if (!fehler.length) lsSet(key, '1');
+      if (ok.isConnected) closeDialog();
+      const text = `${getan.length} Mappe${getan.length === 1 ? '' : 'n'} abgegeben, ${liste.length - getan.length} auf deinem Tisch.`;
+      if (!weg.length) hideBanner(); else banner(fehler.length ? 'err' : 'ok', `<span>${text}${fehler.length ? ` Nicht gespeichert: ${esc(fehler.join(', '))}. Bitte noch einmal aufräumen.` : ''}</span>${getan.length ? ' <button type="button" id="taZurueck">Rückgängig</button>' : ''}`);
+      if ($('taZurueck')) $('taZurueck').onclick = () => tischRueckgaengig(getan, key);
+      if (S.sel) renderDetail();
+      renderList();
+    });
+  };
+  zeigen(); $('taSuche').focus();
+}
+/** Nimmt genau dieses Aufräumen zurück; was danach jemand geändert hat, bleibt. */
+async function tischRueckgaengig(getan, key){
+  $('taZurueck').disabled = true; await flushPJ();
+  S.pjWriting = S.pjWriting.then(async () => {
+    const fehler = [];
+    for (const g of getan) try{ await mappeSchreiben(g.p, g.alt, jetzt => !!jetzt && jetzt.zeit === g.zeit); }catch(e){ fehler.push(`${g.p.nr} (${e.message})`); }
+    lsSet(key, '');
+    if (fehler.length) banner('err', `Nicht zurückgenommen: ${esc(fehler.join(', '))}`); else banner('ok', 'Zurückgenommen – alle Projekte liegen wieder wie vorher.');
+    if (S.sel) renderDetail();
+    renderList();
+  });
 }
 /** Eine Aktion aus Stufe oder „Jetzt dran“ ausführen. */
 function stufeAktion(p, aktion){
@@ -4009,6 +4239,7 @@ function flushPJ(){
         if ('weitereOrtstermine' in patch && S.uebung) uebungBandZeigen();   // 1.63: Knopf „Fotos für Termin 2 anlegen“
       }
       if (p.st) p.st.pj = true;
+      tischAusPJ(p.st, o); if ('ortstermin' in patch || 'weitereOrtstermine' in patch) updateRow(p);   // 1.73: Datum in Liste und Kalender
     }catch(e){
       // Neuere Eingaben gewinnen – auch die, die schon unterwegs sind (sie bauen auf diesem Patch auf). Für die Ortstermine heißt
       // das je Termin: die neuere Liste enthält jeden Termin dieses Patches in seiner neuesten Fassung (oder er wurde danach entfernt).
@@ -4564,7 +4795,7 @@ async function zustaendigSetzen(p, wahl){
       const o = await patchPJ(await pjDir(p, true), p.name, { zustaendig: wert }, cur.data);
       if (p.st){ if (o.zustaendig) p.st.zust = o.zustaendig; else delete p.st.zust; }
       if (S.sel === p){ S.pj = { data: o, exists: true }; renderDetail(); }
-      if (meineAktiv()) renderList(); else updateRow(p);
+      renderList();
     }catch(e){ banner('err', 'Zuständigkeit nicht gespeichert: ' + esc(e.message)); if (S.sel === p) renderDetail(); }
   });
   return S.pjWriting;
@@ -5035,7 +5266,7 @@ function helpHtml(){
   ${helpDiagram()}
   <div class="cap">Durchgezogene Pfeile: Die App speichert dort. Gestrichelt: PlanKit liest die Proben aus LabelKit und die in ResultKit übernommenen Messwerte.</div>
   <ol>
-    <li><b>Projektzentrale:</b> Links stehen die Projekte in Gruppen: <b>„Braucht dich“</b> (der nächste Schritt liegt bei dir), <b>„Läuft“</b> (Labor oder Büro sind dran), <b>„Abgeschlossen“</b>; ganz oben steht <b>„Zuletzt geöffnet“</b> mit den letzten sechs Projekten, die an diesem Rechner offen waren. Rechts im Projekt steht oben <b>„Jetzt dran“</b> mit einem Knopf in der Farbe der App, in der es weitergeht, darunter <b>sechs Kacheln</b> – dieselben wie oben in jeder App: Proben · Fotos · Labor · Plan · Bericht · Abrechnung. Jede Kachel zeigt ✓ (die Datei der App ist da) und ihren Stand; ein Klick öffnet die App. Die Kacheln sind eine Orientierung aus dem Dateibestand – jede App geht jederzeit. Darunter <b>„Ans Büro übergeben“</b> und die <b>Projektdaten</b> (oben „Projektdaten ändern“). Den <b>Arbeitszettel</b> aus dem Ordner „Arbeitszettel“ liest die Projektzentrale beim ersten Öffnen eines Projekts von selbst und trägt ihn in leere Felder ein; die Zeile über „Jetzt dran“ sagt, was passiert ist (mit „Ansehen“ und „Rückgängig“), oder warum nicht. Ein anderes PDF geht über „Andere Datei wählen …“ in den Projektdaten. Seltenes steht unter <b>„Mehr zum Projekt …“</b>: einen bestimmten Bericht öffnen, Anlage Probenahme, Ordner, frühere Versandangaben.</li>
+    <li><b>Projektzentrale:</b> Links oben <b>„Mein Tisch | Kalender | Alle“</b>. <b>„Mein Tisch“</b> zeigt deine Projekte, deren Mappe bei dir liegt, nach Nummer; neue erscheinen von selbst. Ist die Mappe beim Büro, im Projekt einmal <b>„Mappe abgegeben“</b> klicken: Das Projekt rückt nach unten zu „Abgegeben“. Bei einer Rückfrage vom Büro, einem neuen Prüfbericht oder einem neuen Ortstermin liegt es von selbst wieder oben. Mehrere auf einmal gehen über <b>„Tisch aufräumen …“</b>. <b>„Kalender“</b> zeigt die Projekte nach Ortstermin, <b>„Alle“</b> die Projekte des ganzen Büros und obenauf die zuletzt geöffneten. Das <b>Suchfeld</b> sucht immer in allen Projekten: Nummer tippen, Enter öffnet den ersten Treffer. Punkt in der Zeile: orange = du bist dran, blau = Labor oder Büro, grau = Mappe abgegeben, grün = abgeschlossen. Rechts im Projekt steht oben <b>„Jetzt dran“</b> mit einem Knopf in der Farbe der App, in der es weitergeht, darunter <b>sechs Kacheln</b> – dieselben wie oben in jeder App: Proben · Fotos · Labor · Plan · Bericht · Abrechnung. Jede Kachel zeigt ✓ (die Datei der App ist da) und ihren Stand; ein Klick öffnet die App. Die Kacheln sind eine Orientierung aus dem Dateibestand – jede App geht jederzeit. Darunter <b>„Ans Büro übergeben“</b> und die <b>Projektdaten</b> (oben „Projektdaten ändern“). Den <b>Arbeitszettel</b> aus dem Ordner „Arbeitszettel“ liest die Projektzentrale beim ersten Öffnen eines Projekts von selbst und trägt ihn in leere Felder ein; die Zeile über „Jetzt dran“ sagt, was passiert ist (mit „Ansehen“ und „Rückgängig“), oder warum nicht. Ein anderes PDF geht über „Andere Datei wählen …“ in den Projektdaten. Seltenes steht unter <b>„Mehr zum Projekt …“</b>: einen bestimmten Bericht öffnen, Anlage Probenahme, Ordner, frühere Versandangaben.</li>
     <li><b>Aufs Handy (für den Ortstermin):</b> Oben im Projekt <b>„📱 Aufs Handy“</b> zeigt einen QR-Code. Mit der Kamera des Handys scannen und den Link öffnen: „Spektron unterwegs“ speichert das Projekt auf dem Handy (Android oder iPhone) – Adresse mit <b>„Route in Google Maps“</b> (iPhone auch Apple Karten), Termin, Ansprechpartner zum Anrufen, Schaden, Auftrag, Notizen. <b>„📷 Fotos zu … aufnehmen“</b> öffnet dort die Foto-App mit der richtigen Projekt-Nr. Geht danach auch ohne Netz; 30 Tage nach dem letzten Termin wird es dort gelöscht. Nach einer Änderung im Büro neu scannen. Die Uhrzeit des Ortstermins (optional) steht in den Projektdaten rechts neben dem Datum.</li>
     <li><b>LabelKit – Kachel „Proben“:</b> Proben anlegen, Etiketten drucken, Laborübergabe erstellen, <b>Strg+S</b>. Alles landet in „Laboraufträge“.</li>
     <li><b>FotoKit – Kachel „Fotos“:</b> Fotos benennen und die Bilddokumentation als PDF erstellen (Ordner „Fotos“).</li>
@@ -5107,15 +5338,14 @@ document.addEventListener('click', e => { if (!$('mehr').hidden && !e.target.clo
 $('mehr').addEventListener('click', e => { if (e.target.closest('button,a')) setTimeout(mehrZu, 0); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('mehr').hidden) mehrZu(); });
 $('btnMa').onclick = async () => { await maLaden(); renderList(); if (S.sel) renderDetail(); maDialog(); };   // frisch lesen, damit Änderungen anderer Kollegen nicht überschrieben werden
-$('ich').onchange = () => { lsSet(ICH_KEY, $('ich').value); if (!$('ich').value) lsSet(MEINE_KEY, ''); maUi(); renderList(); if (S.sel) bueroZeigen(S.sel); else renderDetail(); };
-$('btnMeine').onclick = () => { lsSet(MEINE_KEY, meineAktiv() ? '' : '1'); maUi(); renderList(); };
-// 1.64.1: Liste nach Nummer statt nach Stand; je Windows-Profil gemerkt. Gruppenüberschriften bleiben unter der Suchleiste stehen.
-function nachNrUi(){ const an = nachNummer(); $('btnNachNr').classList.toggle('on', an); $('btnNachNr').setAttribute('aria-pressed', String(an)); }
-$('btnNachNr').onclick = () => { lsSet(NACH_NR_KEY, nachNummer() ? '' : '1'); nachNrUi(); renderList(); };
-nachNrUi();
+$('ich').onchange = () => { lsSet(ICH_KEY, $('ich').value); maUi(); renderList(); if (S.sel) bueroZeigen(S.sel); else renderDetail(); };
+document.querySelectorAll('.ansichten button').forEach(b => b.onclick = () => ansichtSetzen(b.dataset.ansicht));
+ansichtUi();
 { const lb = document.querySelector('.listbar'), setzen = () => $('list').style.setProperty('--listbar-h', getComputedStyle(lb).position === 'sticky' ? lb.offsetHeight + 'px' : '0px');
   setzen(); if (window.ResizeObserver) new ResizeObserver(setzen).observe(lb); }
 $('q').addEventListener('input', () => { S.q = $('q').value; renderList(); });
+// 1.73: Mappe in der Hand – Nummer tippen, Enter öffnet den ersten Treffer
+$('q').addEventListener('keydown', e => { if (e.key !== 'Enter' || !S.q.trim()) return; const el = $('list').querySelector('.proj'); if (el){ e.preventDefault(); projektOeffnen(S.projects.find(p => p.name === el.dataset.name)); } });
 $('dlgBack').addEventListener('click', e => { if (e.target === $('dlgBack')) closeDialog(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('dlgBack').classList.contains('show')) closeDialog(); });
 

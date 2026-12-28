@@ -2,7 +2,19 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.72.0** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.73.0** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.73.0 · 28.12.2026 – „Mein Tisch“, „Mappe abgegeben“, Kalender (Entscheidung Dr. S)
+
+- Anlass: Auf dem Tisch liegen Papier-Mappen, die Liste zeigte viel mehr. Fertige Berichte blieben orange, solange BüroKit und BelegKit im Büro nicht genutzt werden.
+- **Umschalter** `.ansichten` (`data-ansicht` `tisch` | `kalender` | `alle`, localStorage `spektron-liste-ansicht`) statt „Meine“, „Nach Nummer“ und Jahre. Vorgabe: mit „Ich bin …“ der eigene Tisch, sonst „Alle“; in der Übung „Alle“. Die Suche geht in jeder Ansicht über alle Projekte, Enter öffnet den ersten Treffer.
+- **Mein Tisch**: meine Projekte (zuständig, nicht vor Spektron), deren Mappe bei mir liegt, nach Nummer; darunter zugeklappt „Abgegeben“ und „Niemand zuständig“ (kein Kürzel aus der Mitarbeiterliste – sonst fehlte das Projekt auf jedem Tisch). Regeln in `tisch.js` (`Tisch.lage`): ohne Vermerk entscheidet der Stand (beim Büro, versandt, abgeschlossen = nicht auf dem Tisch); **„Mappe abgegeben“** (`#mappeKnopf`, bei fertigem Bericht `#mappeAb` in „Jetzt dran“) nimmt das Projekt herunter; zurück kommt es bei einer späteren Rückfrage in BüroKit, mehr Prüfberichten oder einem neuen weiteren Ortstermin – oder von Hand.
+- Vermerk in `_Projekt.json`: `mappe: { weg, zeit, von, berichte, termine }` (Zahlen = Stand beim Abgeben). Büroaufgaben, Abrechnung und Auslastung bleiben unberührt. Neuer Punkt `g-weg` (grau); „Versandt · Abrechnung offen“ zählt ebenso als abgegeben und steht nicht mehr in „Heute für dich“.
+- **Einmal aufräumen** (`#tischAuf`, später „Tisch aufräumen …“): anhaken, was da liegt (auch Nummer tippen + Enter), der Rest wird abgegeben; „Rückgängig“ nimmt genau das zurück. Der Hinweis kommt je Person und Browser einmal (`spektron-tisch-aufgeraeumt:<Kürzel>`).
+- **Kalender**: Monatsblatt nach Ortstermin (`ortstermin`, `weitereOrtstermine`), Samstag und Sonntag nur mit Termin; darunter die Projekte des Monats oder des gewählten Tags und „Ohne Ortstermin“.
+- Übergabe, Rückfrage und Antwort stehen nach dem Lesen der Büroaufgaben gleich in der Liste (bisher erst nach „Neu einlesen“).
+- Behoben (seit 1.72.0): Der Kasten „Entwurf ist fertig“ im Formular „Ans Büro“ war auch ohne Entwurf sichtbar.
+- Tests: `tests/tisch.cjs`, `tests/tisch-browser.cjs`. sw.js Cache v78.
 
 ## Neu in 1.72.0 · 23.12.2026 – „Entwurf ist fertig“ (Entscheidung Dr. S)
 

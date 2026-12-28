@@ -71,14 +71,15 @@ const MA = { format: 'spektron-mitarbeiter', version: 1, personen: [
       assert.equal(namen.length, ORDNER.length, `${wo}: keine Zeile zu viel`);
       return l;
     };
-    // 1) Gruppiert (Standard): alle 9 da, aber nach Stand getrennt – genau das Bild aus der Meldung
-    const l = await pruefeVollstaendig('Gruppiert');
-    assert.equal(await page.locator('#list .count').first().textContent(), '9 von 9 Projekten');
+    // 1) „Alle“ (Vorgabe ohne „Ich bin …“, seit 1.73): alle 9 in einer Reihe, höchste Nummer oben, ohne Lücken
+    const l = await pruefeVollstaendig('Alle');
+    assert.deepEqual(l.map(x => x.name), ORDNER);
+    assert.equal(await page.locator('#list .count').first().textContent(), '9 Projekte');
     const nrIn = g => l.filter(x => x.gruppe === g).map(x => x.name.slice(0, 7));
     assert.deepEqual(nrIn('dich'), ['26.0909', '26.0905', '26.0904', '26.0901']);
     assert.deepEqual(nrIn('laeuft'), BEIM_LABOR);
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#list .group')].map(g => g.textContent)),
-      ['Braucht dich · 4', 'Läuft – Labor oder Büro sind dran · 5']);
+      ['Nach Projektnummer · 9']);
     // Kürzel und Ort richtig gelesen („Dr. Te“ mit Punkt und Leerzeichen, „(Geb.)“ bleibt im Ort)
     const ortVon = n => page.locator(`.proj[data-name="${n}"] .ort`).textContent();
     assert.equal((await ortVon(ORDNER[1])).trim(), 'Testweg Beispielort Dr. Te');
@@ -86,26 +87,20 @@ const MA = { format: 'spektron-mitarbeiter', version: 1, personen: [
     assert.equal(await page.locator(`.proj[data-name="${ORDNER[2]}"] .wer`).textContent(), 'Xyz');
     assert.match(await ortVon(ORDNER[2]), /^Probenstr\. Testort \(Geb\.\) /);
     // Gruppenüberschriften bleiben beim Scrollen stehen
-    assert.equal(await page.locator('#list .group[data-gruppe="laeuft"]').evaluate(e => getComputedStyle(e).position), 'sticky');
+    assert.equal(await page.locator('#list .group[data-gruppe="nr"]').evaluate(e => getComputedStyle(e).position), 'sticky');
 
-    // 2) „Nach Nummer“: eine Reihe, höchste Nummer oben, ohne Lücken; bleibt nach Neuladen
-    assert.equal(await page.getAttribute('#btnNachNr', 'aria-pressed'), 'false');
-    await page.click('#btnNachNr');
-    assert.equal(await page.getAttribute('#btnNachNr', 'aria-pressed'), 'true');
-    let reihe = (await pruefeVollstaendig('Nach Nummer')).map(x => x.name);
-    assert.deepEqual(reihe, ORDNER);
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#list .group')].map(g => g.textContent)), ['Nach Projektnummer · 9']);
-    assert.equal(await page.locator('.proj .stand').first().textContent(), 'Proben erfassen');   // Stand steht weiter in jeder Zeile
-    await page.locator(`.proj[data-name="${ORDNER[1]}"] .stand`).textContent().then(t => assert.equal(t, 'Beim Labor'));
+    // 2) Stand steht in jeder Zeile; „Alle“ von Hand gewählt bleibt nach dem Neuladen
+    assert.equal(await page.locator('.proj .stand').first().textContent(), 'Proben erfassen');
+    assert.equal(await page.locator(`.proj[data-name="${ORDNER[1]}"] .stand`).textContent(), 'Beim Labor');
+    const alle = page.locator('.ansichten [data-ansicht=alle]');
+    assert.equal(await alle.getAttribute('aria-pressed'), 'true');
+    await alle.click();
     await page.reload(); await page.waitForSelector('#btnInfo');
-    assert.equal(await page.getAttribute('#btnNachNr', 'aria-pressed'), 'true');
+    assert.equal(await alle.getAttribute('aria-pressed'), 'true');
     await page.locator('#btnStart, #btnArchive').first().click();
     await page.locator('.proj').first().waitFor();
     await page.waitForFunction(() => !document.querySelector('#list .chip.wait'), null, { timeout: 20000 });
-    reihe = (await pruefeVollstaendig('Nach Nummer, neu geladen')).map(x => x.name);
-    assert.deepEqual(reihe, ORDNER);
-    await page.click('#btnNachNr');   // zurück zur Gruppierung
-    assert.deepEqual(nrIn('laeuft'), (await pruefeVollstaendig('wieder gruppiert')).filter(x => x.gruppe === 'laeuft').map(x => x.name.slice(0, 7)));
+    assert.deepEqual((await pruefeVollstaendig('Alle, neu geladen')).map(x => x.name), ORDNER);
 
     // Suche nach Nummer findet jedes Projekt
     for (const o of ORDNER){

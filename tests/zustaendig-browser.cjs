@@ -124,16 +124,16 @@ const MA = '_Spektron-Mitarbeiter.json';
     await page.waitForTimeout(400);
     assert.equal('zustaendig' in (await projektPj()), false);
 
-    // 5) Ich bin … und Meine Projekte
-    assert.equal(await page.locator('#btnMeine').isDisabled(), true);
+    // 5) Ich bin … und „Mein Tisch“ (1.73): nur meine Projekte
+    const ansicht = a => page.locator(`.ansichten [data-ansicht=${a}]`);
+    assert.equal(await ansicht('alle').getAttribute('aria-pressed'), 'true');
     await page.selectOption('#ich', 'Abc');
-    await page.click('#btnMeine');
-    assert.equal(await page.locator('#btnMeine').getAttribute('aria-pressed'), 'true');
+    assert.equal(await ansicht('tisch').getAttribute('aria-pressed'), 'true');
     assert.deepEqual(await page.locator('.proj').evaluateAll(es => es.map(e => e.dataset.name)), [A]);
-    assert.match(await page.locator('.count').first().textContent(), /nur meine \(Anna Beispiel\)/);
+    assert.match(await page.locator('#list .group').first().textContent(), /^Auf meinem Tisch · 1/);
     await zeile(A).click(); await page.locator('#zust').selectOption('Dr. Te');
     await zeile(A).waitFor({ state: 'detached' });
-    await page.click('#btnMeine');
+    await ansicht('alle').click();
     assert.equal(await page.locator('.proj').count(), 3);
     await page.reload(); await page.waitForSelector('#btnInfo');
     assert.equal(await page.evaluate(() => localStorage.getItem('spektron-ich')), 'Abc', 'Ich bin wird gemerkt');
