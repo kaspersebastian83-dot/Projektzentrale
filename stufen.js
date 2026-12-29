@@ -32,8 +32,9 @@
    *     LabelKit-Proben; '' = unbekannt, BerichtKit entscheidet selbst), mitteilung: { datei, datum } neueste „n. Mitteilung ….docx“ in „Mitteilungen“ (neuesteMitteilung) | null,
    *     entwurf (1.63.2): { datei, datum } neuester Entwurf („…_ENTWURF.docx“, Vorlage, Vorbereitung), wenn er neuer ist als jede fertige Mitteilung (neuesterEntwurf) | null,
    *   buero: { offen, frage, erledigt, rechnungOffen, rechnungSpaeter: Datum der neuesten Vormerkung „später“ (1.59), rechnungSpaeterVon,
-   *     rechnung: Datum, rechnungVon, woerter: übergebene Word-Dateien, zuletzt: Datum der
+   *     rechnung: Datum, rechnungVon, woerter: übergebene Word-Dateien, ohneWort: Übergabe ohne Dateinamen dabei, zuletzt: Datum der
    *     letzten Übergabe } | null (unbekannt), uebergabe: Datum, versand: Datum,
+   *   versandHand: Datum aus „Frühere Versandangaben“ (auch wenn BüroKit einen eigenen Versand kennt),
    *   abrechnung: Datum des letzten BelegKit-Stands
    * }
    */
@@ -127,7 +128,9 @@
     // Fakten selbst verlangen (z. B. eingegangene Prüfberichte, Rückfrage vom Büro).
 
     const stufen = STUFEN.map(([key, name, app]) => ({ key, name, app, ...s[key] }));
-    return { stufen, aktuell, jetzt: jetztDran(s, aktuell, f), gruppe: gruppe(s, aktuell), kurz: kurz(s, aktuell) };
+    const jetzt = jetztDran(s, aktuell, f);
+    // 1.74.2: Neues Projekt ohne Projektdaten heißt in der Liste wie unter „Jetzt dran“
+    return { stufen, aktuell, jetzt, gruppe: gruppe(s, aktuell), kurz: jetzt.aktion === 'az' ? jetzt.titel : kurz(s, aktuell) };
   }
 
   const fotoStand = fotos => fotos.doku ? 'Bilddokumentation erstellt' : fotos.begonnen ? 'Fotos in Bearbeitung' : fotos.bilder ? anz(fotos.bilder, 'Foto', 'Fotos') : 'noch keine Fotos';
@@ -172,11 +175,15 @@
   const name = s => String(s || '').split('/').pop().normalize('NFC').toLowerCase();
   /** Mitteilung beim Büro? Ja, wenn eine Büroaufgabe genau diese Datei nennt – oder (Übergaben ohne Dateinamen, vor BüroKit,
       umbenannte Dateien) eine Übergabe oder ein Versand am Tag der Datei oder später liegt. Bearbeitet das Büro die Datei
-      nach der Übergabe, bleibt der Name gleich. */
+      nach der Übergabe, bleibt der Name gleich.
+      1.74.2: Nennen alle Übergaben eine Mitteilung mit anderer Nummer, sagen ihre Daten nichts über diese (2. Mitteilung liegt schon da,
+      während die 1. übergeben oder versandt wird) – dann zählt nur eine frühere Versandangabe von Hand. Wie die Zeile „Mitteilungen“. */
   function mitteilungUebergeben(mt, f){
     const b = f.buero || {};
     if ((b.woerter || []).some(w => name(w) === name(mt.datei))) return true;
-    return [b.zuletzt, f.uebergabe, f.versand].some(d => ISO.test(d || '') && d >= mt.datum);
+    const nr = d => MITTEILUNG.test(d) ? /^\d+/.exec(d)[0] : '', w = (b.woerter || []).map(name), meine = nr(name(mt.datei));
+    const andere = !!meine && !b.ohneWort && w.length > 0 && w.every(x => nr(x) && nr(x) !== meine);
+    return (andere ? [f.versandHand] : [b.zuletzt, f.uebergabe, f.versand]).some(d => ISO.test(d || '') && d >= mt.datum);
   }
   /** Word-Datei einer Mitteilung: „1. Mitteilung ….docx“, „2._Mitteilung_26.0512.docx“, „1__Mitteilung.docx“ (wie die Spektron-Leiste). */
   const MITTEILUNG = /^\d+[._\s]*Mitteilung(?![a-zäöüß]).*\.docx$/i;

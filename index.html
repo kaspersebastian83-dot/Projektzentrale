@@ -1149,9 +1149,10 @@ const ANLAGE = (() => {
    ===================================================================================================== */
 
 /* ---------- version ---------- */
-const APP_VERSION = '1.74.1';
+const APP_VERSION = '1.74.2';
 const APP_DATE = '2026-12-29';
 const CHANGELOG = [
+  ['1.74.2', '29.12.2026', 'Ein neues Projekt ohne Projektdaten heißt jetzt auch in der Liste „Projekt anlegen“, wie rechts unter „Jetzt dran“. Liegt die 2. Mitteilung schon im Ordner, während die 1. ans Büro geht, bleibt die 2. als „ans Büro übergeben“ stehen, bis auch sie übergeben ist. Wer den Archivordner wechselt, obwohl Eingaben nicht gespeichert werden konnten, wird vorher gefragt.'],
   ['1.74.1', '29.12.2026', 'Fehler behoben: Wer beim Wechsel sofort weiterschrieb, während das neue Projekt noch lud, schrieb in das neue Projekt statt in das alte. Jetzt ist das alte Formular so lange gesperrt. Wurde ein Projektordner inzwischen umbenannt oder gelöscht, steht das jetzt da, statt dass das vorige Projekt stehen bleibt. Ein Versanddatum unter „Frühere Versandangaben“ ändert den Stand in Liste und „Jetzt dran“ sofort. Der Knopf „Übung“ geht wieder, wenn die Frage „Wer bist du?“ mit Esc geschlossen wurde. Aufs Handy: Liegt der letzte Ortstermin mehr als 30 Tage zurück, sagt das Handy nach dem Scannen, warum das Projekt nicht gespeichert bleibt.'],
   ['1.74.0', '29.12.2026', 'Zwei Projekte gleichzeitig: Der neue Knopf „↗ In neuem Fenster öffnen“ oben im Projekt öffnet die Projektzentrale ein zweites Mal. So bleibt ein Projekt offen, während du im anderen arbeitest oder etwas nachsiehst, zum Beispiel bei Gebäude und Inventar. Schneller geht es links in der Liste mit Strg + Klick auf das andere Projekt. Jedes Fenster öffnet seine eigenen Apps: LabelKit, FotoKit und die anderen ersetzen sich nicht mehr gegenseitig. Der Fenstertitel nennt jetzt das Projekt.'],
   ['1.73.1', '28.12.2026', 'Zwei Bilddokumentationen: Wurden in FotoKit (ab 2.20.0) die normalen Fotos und die Asbest-Fotos getrennt erstellt, zählt die Projektzentrale beide PDFs als Anlagen des Berichts.'],
@@ -1572,6 +1573,9 @@ async function pickArchive(){
     banner('err', `„${esc(dir.name)}“ ist ein Projekt- bzw. Unterordner. Bitte den übergeordneten Ordner wählen, in dem alle Projekte liegen (z. B. <code>C:\\daten\\Mosaik Archivordner</code>).`);
     return;
   }
+  await flushPJ();   // 1.74.2: gescheitertes Speichern – Eingaben nicht still verwerfen (wie beim Projektwechsel)
+  if (S.sel && Object.keys(S.pjDirty).length && !(await confirmDialog('Änderungen nicht gespeichert', `In „${esc(S.sel.name)}“ konnten Angaben nicht gespeichert werden. Beim Wechsel des Archivordners gehen sie verloren.`, 'Trotzdem wechseln'))) return;
+  S.sel = null; S.pj = null; S.pjDirty = {};
   await SUITE.set('archiv', dir).catch(() => {});
   if (await SUITE.get('archiv-echt').catch(() => null)){ await SUITE.del('archiv-echt').catch(() => {}); await uebZuletztPutzen([]); }   // 1.61: von Hand gewählt – eine laufende Übung gilt als beendet (sie bleibt im Übungsordner)
   await useArchive(dir);
@@ -2101,7 +2105,7 @@ function bueroFakten(aufgaben, fehler = []){
   const neueste = l => l.filter(z => typeof z === 'string').sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1) || '';
   return { offen: offen.length > 0, frage: aufgaben.some(a => a.frage && !a.geloescht), erledigt: g.some(a => a.erledigt),
     offenText: offen.length ? BueroAufgaben.offenText(offen[0]) : '', uebergabe: tag(g.map(a => a.erstellt).sort()[0]),
-    woerter: g.map(a => a.word).filter(Boolean), zuletzt: tag(g.map(a => a.erstellt).sort().at(-1)),   // Stufe 4: ist die neueste Mitteilung schon beim Büro?
+    woerter: g.map(a => a.word).filter(Boolean), ohneWort: g.some(a => !a.word), zuletzt: tag(g.map(a => a.erstellt).sort().at(-1)),   // Stufe 4: ist die neueste Mitteilung schon beim Büro?
     versand: tag(g.filter(a => a.erledigt).map(a => a.erledigtAm).sort().at(-1)),   // neuester Versand (z. B. Nachtrag) – die Abrechnung muss danach liegen
     rechnungOffen: g.some(a => a.erledigt && a.rechnungNoetig && !a.rechnung && !a.rechnungSpaeter),   // BüroKit 1.1: versandt, Rechnung noch nicht abgehakt (1.59: ohne „später“)
     frageZeit: neueste(aufgaben.filter(a => a.frage && !a.geloescht).map(a => a.frage.zeit)), uebergabeZeit: neueste(g.map(a => a.erstellt)),   // 1.73: „Mein Tisch“ (tisch.js) braucht die Uhrzeit
@@ -2119,7 +2123,7 @@ function faktenAusScan(p){
     laborauftrag: s.labauf && s.labauf.uebergaben ? s.labauf.uebergaben.map(Durchlauf.datumAusName).filter(Boolean).sort()[0] || '' : '', fotos: { bilder: s.fotos ? s.fotos.images : 0, begonnen: !!(s.fotos && s.fotos.bu), doku: !!(s.fotos && s.fotos.pdfDoc.length) },
     berichte: lab ? lab.berichte : 0, ergebnisse: lab ? lab.ergebnisse : null, plan: !!(s.plaene && s.plaene.probenplan),
     mitteilung: Stufen.neuesteMitteilung(s.mitteil && s.mitteil.mitteilungen), entwurf: Stufen.neuesterEntwurf(s.mitteil && s.mitteil.mitteilungen),   // 1.63.2
-    buero: bf || null, uebergabe: bf ? bf.uebergabe : '', versand: (bf && bf.versand) || (pf && pf.versandt) || '', abrechnung: st.abrechnung || '' };
+    buero: bf || null, uebergabe: bf ? bf.uebergabe : '', versand: (bf && bf.versand) || (pf && pf.versandt) || '', versandHand: (pf && pf.versandt) || '', abrechnung: st.abrechnung || '' };
 }
 /** Stufen aus dem Scan; Projekte vor dem Spektron-Start bekommen keinen Stand – dort fehlen die Spuren der Apps. */
 function stufenAusScan(p){
@@ -3948,7 +3952,7 @@ function faktenAusDetail(p){
   const d = (S.pj && S.pj.data) || {}, ro = !!(S.pj && (S.pj.error || S.pj.newer));
   f.pj = !!(S.pj && S.pj.exists) || Object.keys(S.pjDirty).length > 0;
   f.pflichtFehlt = ro ? 0 : PJ_PFLICHT.filter(k => !String($('pj_' + k) ? pjFeldWert(k) : (d[k] || '')).trim()).length;
-  f.arbeitszettel = !!(d.arbeitszettel && d.arbeitszettel.datei);
+  f.arbeitszettel = !!(d.arbeitszettel && d.arbeitszettel.datei); if (!ro) f.versandHand = pjFakten(d).versandt;
   const ms = S.ms && S.ms.get(p.name);
   if (ms && ms.daten) for (const k of ['laborauftrag', 'pruefbericht', 'uebergabe', 'versand', 'abrechnung']) if (ms.daten[k]) f[k] = ms.daten[k];
   const ab = S.ab && S.ab.name === p.name && S.ab.r ? S.ab.r : null;
