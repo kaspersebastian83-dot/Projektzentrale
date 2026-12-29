@@ -90,7 +90,7 @@ const MA = { format: 'spektron-mitarbeiter', version: 1, personen: [
     assert.equal(await page.locator('#list .group[data-gruppe="nr"]').evaluate(e => getComputedStyle(e).position), 'sticky');
 
     // 2) Stand steht in jeder Zeile; „Alle“ von Hand gewählt bleibt nach dem Neuladen
-    assert.equal(await page.locator('.proj .stand').first().textContent(), 'Proben erfassen');
+    assert.equal(await page.locator('.proj .stand').first().textContent(), 'Projekt anlegen');
     assert.equal(await page.locator(`.proj[data-name="${ORDNER[1]}"] .stand`).textContent(), 'Beim Labor');
     const alle = page.locator('.ansichten [data-ansicht=alle]');
     assert.equal(await alle.getAttribute('aria-pressed'), 'true');

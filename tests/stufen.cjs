@@ -113,6 +113,17 @@ assert.equal(r.aktuell, 'gutachten'); assert.equal(r.gruppe, 'dich'); assert.equ
 // … während die erste noch beim Büro ist: ebenfalls dran (das Formular fragt vor einer zweiten Übergabe nach)
 r = S.berechnen({ ...labFertig, mitteilung: { datei: '2._Mitteilung_26.0600.docx', datum: '2026-11-20' }, uebergabe: '2026-10-30', buero: { offen: true, woerter: ['Mitteilungen/1._Mitteilung_26.0600.docx'], zuletzt: '2026-10-30' } });
 assert.equal(r.aktuell, 'gutachten'); assert.equal(r.jetzt.aktion, 'uebergeben');
+// 1.74.2: 2. Mitteilung liegt schon da, während die 1. übergeben (gleicher Tag) und später versandt wird: weiter dran
+const m2 = { datei: '2._Mitteilung_26.0600.docx', datum: '2026-10-30' }, erste = ['Mitteilungen/1._Mitteilung_26.0600.docx'];
+assert.equal(S.berechnen({ ...labFertig, mitteilung: m2, uebergabe: '2026-10-30', buero: { offen: true, woerter: erste, zuletzt: '2026-10-30' } }).jetzt.aktion, 'uebergeben');
+assert.equal(S.berechnen({ ...labFertig, mitteilung: m2, uebergabe: '2026-10-30', versand: '2026-11-02', buero: { erledigt: true, woerter: erste, zuletzt: '2026-10-30', versand: '2026-11-02' } }).jetzt.aktion, 'uebergeben');
+// … nicht bei Übergabe ohne Dateinamen oder mit anderem Namen, beim Versand von Hand und wenn sie selbst übergeben ist
+for (const x of [{ buero: { offen: true, ohneWort: true, woerter: erste, zuletzt: '2026-10-30' } }, { buero: { offen: true, woerter: [...erste, 'Mitteilungen/Gutachten.docx'], zuletzt: '2026-10-30' } },
+  { buero: { offen: true, woerter: erste, zuletzt: '2026-10-30' }, versand: '2026-11-02' }, { buero: { offen: true, woerter: [...erste, 'Mitteilungen/2._Mitteilung_26.0600.docx'], zuletzt: '2026-10-30' } }])
+  assert.equal(S.berechnen({ ...labFertig, mitteilung: m2, uebergabe: '2026-10-30', ...x }).stufen[3].zustand, 'fertig', JSON.stringify(x));
+// 1.74.2: neues Projekt heißt in der Liste wie unter „Jetzt dran“
+r = S.berechnen({}); assert.equal(r.kurz, 'Projekt anlegen'); assert.equal(r.jetzt.titel, r.kurz);
+assert.equal(S.berechnen({ pj: true }).kurz, 'Proben erfassen');
 // Büro-Stand unklar: kein Urteil über die Mitteilung
 r = S.berechnen({ ...labFertig, mitteilung: mt, buero: { unklar: true } });
 assert.notEqual(r.stufen[3].aktion, 'uebergeben'); assert.equal(r.jetzt.aktion, 'buerokit');

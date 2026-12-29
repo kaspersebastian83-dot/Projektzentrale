@@ -2,7 +2,14 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.74.1** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.74.2** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.74.2 · 29.12.2026 – Vorschläge aus dem Sweep
+
+- **„Projekt anlegen“ auch in der Liste:** `Stufen.berechnen().kurz` nimmt den Titel von „Jetzt dran“, wenn noch keine Projektdaten da sind (vorher „Proben erfassen“).
+- **2. Mitteilung neben der Übergabe der 1.:** `mitteilungUebergeben()` ging nach dem Datum, wenn keine Büroaufgabe die Datei nennt. Nennen alle Übergaben eine Mitteilung mit anderer Nummer, zählen ihre Daten nicht mehr. Übergaben ohne Dateinamen (`ohneWort`), andere Dateinamen und Versandangaben von Hand gelten wie bisher.
+- **Archivordner wechseln** (`pickArchive()`): Rückfrage, wenn Eingaben nicht gespeichert werden konnten.
+- Tests: `stufen`, `liste-vollstaendig-browser`, `wechsel-browser`. sw.js Cache v82.
 
 ## Neu in 1.74.1 · 29.12.2026 – Sweep
 

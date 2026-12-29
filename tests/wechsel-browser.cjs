@@ -100,6 +100,13 @@ let schritt = 'Start', seite = null;   // für die Fehlermeldung in CI: wo es hi
   assert.equal(await page.locator('#pj_objekt').inputValue(), 'EFH, Musterweg 7');
   assert.ok(!(JSON.parse(await page.evaluate(() => localStorage.getItem('spektron-liste-zuletzt')) || '[]')).includes(B), 'abgebrochener Wechsel steht nicht unter „Zuletzt geöffnet“ (1.66.0)');
 
+  // 1.74.2: Archivordner wechseln fragt ebenso, Abbrechen behält die Eingabe
+  schritt = 'Rückfrage beim Wechsel des Archivordners';
+  await page.locator('#btnArchive').click();
+  await dlg.getByText('Änderungen nicht gespeichert').waitFor({ timeout: 5000 });
+  await page.locator('#dNo').click();
+  assert.equal(await page.locator('#pj_objekt').inputValue(), 'EFH, Musterweg 7');
+
   // „Trotzdem wechseln“ wechselt
   schritt = 'Rückfrage beim zweiten Wechsel';
   await page.locator(`.proj[data-name="${B}"]`).click();
