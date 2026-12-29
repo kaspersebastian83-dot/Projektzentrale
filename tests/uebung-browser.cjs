@@ -150,6 +150,10 @@ const EINST_TEXT = '\uFEFF' + JSON.stringify(EINST, null, 2) + '\r\n';   // mit 
     await page.evaluate(() => { localStorage.removeItem('spektron-ich'); localStorage.removeItem('spektron-uebung-zaehler:ric'); });
     await page.reload(); await listeFertig();
 
+    // 1.74.1: „Wer bist du?“ mit Esc geschlossen – der Knopf geht danach wieder
+    await page.locator('#btnMehr').click(); await page.locator('#btnUebung').click(); await page.locator('#dYes', { hasText: 'Anlegen und wechseln' }).click();
+    await page.locator('#uebIch').waitFor(); await page.keyboard.press('Escape'); await page.locator('#uebIch').waitFor({ state: 'detached' });
+
     // ---- 1. Anlegen (ohne „Ich bin …“) ----
     await page.locator('#btnMehr').click();
     assert.equal(await page.locator('#btnUebung').textContent(), '🎓 Übung: ein Brandschaden zum Üben');

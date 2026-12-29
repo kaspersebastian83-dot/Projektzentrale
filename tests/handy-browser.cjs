@@ -154,6 +154,13 @@ let schritt = 'Start';
   assert.equal(await handy.evaluate(() => location.hash), '');
   assert.equal(await handy.locator('.zeile').count(), 2);
 
+  // 7b) 1.74.1: beim Scannen schon abgelaufen – nicht gespeichert, aber mit Begründung
+  schritt = 'beim Scannen abgelaufen';
+  const altCode = await handy.evaluate(t => Unterwegs.packen(Unterwegs.auszug({ nr: '26.0397', ort: 'Testort' }, { ortstermin: t, objekt: 'Musterweg 1, 99999 Testort' }, [], new Date().toISOString())), tag(-31));
+  await handy.goto('about:blank'); await handy.goto(basis + 'unterwegs/#' + altCode);
+  await handy.locator('.meldung.fehler', { hasText: '26.0397 bleibt nicht auf dem Handy' }).waitFor();
+  assert.equal(await handy.locator('.zeile').count(), 2);
+
   // 8) Von Hand löschen
   schritt = 'löschen';
   await handy.locator('.zeile[data-nr="26.0301"] button.auf').click();

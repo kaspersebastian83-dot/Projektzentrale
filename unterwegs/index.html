@@ -155,7 +155,8 @@ function liste(meldung){
 
 function zeigen(nr, merken, meldung){
   const o = aufraeumen(), e = o.projekte[nr];
-  if (!e) return liste();
+  // Gerade gescannt und schon abgelaufen (aufraeumen): sagen, warum nichts da ist
+  if (!e) return liste(meldung ? { fehler: true, text: `${nr} bleibt nicht auf dem Handy: Der letzte Ortstermin ist mehr als 30 Tage her. Neuen Termin in der Projektzentrale eintragen und noch einmal scannen.` } : undefined);
   if (merken) history.pushState({ nr }, '', location.pathname);
   const a = e.auszug, t = naechster(a);
   $('kopf').replaceChildren(el('button', { type: 'button', class: 'zurueck', 'aria-label': 'Zurück zur Liste', onclick: () => history.state && history.state.nr ? history.back() : liste(), text: '‹' }),

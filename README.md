@@ -2,7 +2,15 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.74.0** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.74.1** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.74.1 · 29.12.2026 – Sweep
+
+- **Eingaben im falschen Projekt:** `selectProject()` setzt `S.sel` sofort, gezeichnet wird erst nach dem Lesen. Bis dahin stand rechts noch das vorige Formular, und Eingaben gingen in die `_Projekt.json` des neuen Projekts. Jetzt ist `#detail` so lange `inert`; `renderDetail()` gibt es frei. Ist der Ordner nicht mehr erreichbar (umbenannt, gelöscht), erscheint „nicht lesbar“ statt des vorigen Projekts.
+- **Stand in der Liste:** `tischAusPJ()` übernimmt auch `pjFakten` (fehlende Pflichtangaben, Versanddatum), `verteilerSetzen()` ruft `listeAusPJ()`.
+- **Übung:** „Wer bist du?“ mit Esc oder Klick daneben gilt als Abbrechen (`S.dlgZu`).
+- **Spektron unterwegs:** Liegt der letzte Termin beim Scannen schon mehr als 30 Tage zurück, wird das Projekt nach der Regel gleich wieder gelöscht. Die Seite sagt das jetzt, statt nur die leere Liste zu zeigen. unterwegs/sw.js Cache v4.
+- Tests: `wechsel-browser`, `uebung-browser`, `handy-browser`. sw.js Cache v81.
 
 ## Neu in 1.74.0 · 29.12.2026 – zwei Projekte gleichzeitig (Rückmeldung 09.12.2026)
 
