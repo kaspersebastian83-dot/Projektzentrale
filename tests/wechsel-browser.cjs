@@ -56,6 +56,32 @@ let schritt = 'Start', seite = null;   // für die Fehlermeldung in CI: wo es hi
   assert.equal(await page.locator('.proj.active').getAttribute('data-name'), A);
   await page.locator('#pj_objekt').waitFor({ state: 'attached', timeout: 8000 });   // Detailansicht von A gezeichnet
 
+  // 1.74.1: Solange B lädt, ist das Formular von A gesperrt – sonst landet die Eingabe in der _Projekt.json von B
+  schritt = 'Eingabe während des Ladens';
+  const pj = n => page.evaluate(async n => { const r = await navigator.storage.getDirectory(), a = await r.getDirectoryHandle('Mosaik Archivordner'), d = await a.getDirectoryHandle(n);
+    for (const o of [await d.getDirectoryHandle('_Spektron').catch(() => null), d]) if (o) try{ return JSON.parse(await (await (await o.getFileHandle('_Projekt.json')).getFile()).text()); }catch(e){} return null; }, n);
+  if (!(await page.locator('#pj_notizen').isVisible())) await page.locator('#pjBox > summary').click();
+  await page.locator('#pj_notizen').click();
+  await page.evaluate(b => { const P = FileSystemDirectoryHandle.prototype, echt = P.getFileHandle, frei = new Promise(r => { window.__frei = () => { P.getFileHandle = echt; r(); }; });
+    P.getFileHandle = async function(n, ...x){ if (n === '_Projekt.json' && [b, '_Spektron'].includes(this.name)){ window.__wartet = true; await frei; } return echt.call(this, n, ...x); }; }, B);
+  await page.locator(`.proj[data-name="${B}"]`).click();
+  await page.waitForFunction(() => window.__wartet);
+  assert.equal(await page.locator('#detail').evaluate(e => e.inert), true, 'gesperrt, solange B lädt');
+  await page.locator('#pj_notizen').evaluate(e => e.focus()); await page.keyboard.type('Notiz zu A');
+  await page.evaluate(() => window.__frei());
+  await page.waitForFunction(() => !document.getElementById('detail').inert);
+  await page.waitForTimeout(900);
+  assert.ok(!((await pj(B)) || {}).notizen, 'nichts in B gelandet');
+  // Versanddatum steht ohne „Neu einlesen“ in der Liste
+  schritt = 'Versanddatum in der Liste';
+  await page.evaluate(() => { for (const d of document.querySelectorAll('#detail details')) d.open = true; });
+  await page.locator('#vtBox tr[data-k] .vtAn').first().check();
+  await page.locator('#vtBox tr[data-k] .vtAm:not([disabled])').first().fill('2026-12-01');
+  await page.waitForFunction(b => /Versandt/.test(document.querySelector(`.proj[data-name="${b}"] .stand`).textContent), B, { timeout: 5000 });
+  await page.locator(`.proj[data-name="${A}"]`).first().click();
+  await page.waitForFunction(() => document.querySelector('#detail h2')?.textContent.includes('26.0142') && !document.getElementById('detail').inert);
+  await page.evaluate(b => { const k = 'spektron-liste-zuletzt'; localStorage.setItem(k, JSON.stringify(JSON.parse(localStorage.getItem(k) || '[]').filter(n => n !== b))); }, B);   // für die Prüfung unten: B gilt als noch nicht geöffnet
+
   // Speichern scheitert ab jetzt
   await page.evaluate(() => { FileSystemFileHandle.prototype.createWritable = async function(){ throw new DOMException('Die Datei ist von einem anderen Programm gesperrt.', 'NoModificationAllowedError'); }; });
   if (!(await page.locator('#pj_objekt').isVisible())) await page.locator('#pjBox > summary').click();
@@ -88,6 +114,13 @@ let schritt = 'Start', seite = null;   // für die Fehlermeldung in CI: wo es hi
   assert.equal(await dlg.getByText('Änderungen nicht gespeichert').count(), 0);
 
   assert.deepEqual(errors, []);
+
+  // 1.74.1: Ordner von B inzwischen gelöscht oder umbenannt – B zeigt den Fehler, A bleibt nicht stehen
+  schritt = 'Ordner weg';
+  await page.evaluate(async b => { const r = await navigator.storage.getDirectory(); await (await r.getDirectoryHandle('Mosaik Archivordner')).removeEntry(b, { recursive: true }); }, B);
+  await page.locator(`.proj[data-name="${B}"]`).first().click();
+  await page.waitForFunction(() => { const d = document.getElementById('detail'); return d.querySelector('h2')?.textContent.includes('26.0150') && /nicht lesbar/.test(d.textContent) && !d.inert; }, null, { timeout: 5000 });
+
   await browser.close(); server.close();
   console.log(`OK (${name}): Rückfrage beim Wechsel nach gescheitertem Speichern, Abbrechen behält die Eingabe`);
 })().catch(async e => {

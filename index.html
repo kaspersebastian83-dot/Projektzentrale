@@ -112,6 +112,7 @@ main{flex:1;display:flex;min-height:0}
 .chip.wait{opacity:.5}
 .group{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:16px 4px 6px}
 
+#detail[inert]{opacity:.5;transition:opacity .15s .2s}   /* 1.74.1: voriges Projekt, solange das neue geladen wird */
 #detail h2{margin:0;font-size:20px}
 #detail h2 .nr{font-family:var(--mono);color:var(--accent)}
 #detail .sub{color:var(--muted);font-size:13px;margin:2px 0 14px}
@@ -1148,9 +1149,10 @@ const ANLAGE = (() => {
    ===================================================================================================== */
 
 /* ---------- version ---------- */
-const APP_VERSION = '1.74.0';
+const APP_VERSION = '1.74.1';
 const APP_DATE = '2026-12-29';
 const CHANGELOG = [
+  ['1.74.1', '29.12.2026', 'Fehler behoben: Wer beim Wechsel sofort weiterschrieb, während das neue Projekt noch lud, schrieb in das neue Projekt statt in das alte. Jetzt ist das alte Formular so lange gesperrt. Wurde ein Projektordner inzwischen umbenannt oder gelöscht, steht das jetzt da, statt dass das vorige Projekt stehen bleibt. Ein Versanddatum unter „Frühere Versandangaben“ ändert den Stand in Liste und „Jetzt dran“ sofort. Der Knopf „Übung“ geht wieder, wenn die Frage „Wer bist du?“ mit Esc geschlossen wurde. Aufs Handy: Liegt der letzte Ortstermin mehr als 30 Tage zurück, sagt das Handy nach dem Scannen, warum das Projekt nicht gespeichert bleibt.'],
   ['1.74.0', '29.12.2026', 'Zwei Projekte gleichzeitig: Der neue Knopf „↗ In neuem Fenster öffnen“ oben im Projekt öffnet die Projektzentrale ein zweites Mal. So bleibt ein Projekt offen, während du im anderen arbeitest oder etwas nachsiehst, zum Beispiel bei Gebäude und Inventar. Schneller geht es links in der Liste mit Strg + Klick auf das andere Projekt. Jedes Fenster öffnet seine eigenen Apps: LabelKit, FotoKit und die anderen ersetzen sich nicht mehr gegenseitig. Der Fenstertitel nennt jetzt das Projekt.'],
   ['1.73.1', '28.12.2026', 'Zwei Bilddokumentationen: Wurden in FotoKit (ab 2.20.0) die normalen Fotos und die Asbest-Fotos getrennt erstellt, zählt die Projektzentrale beide PDFs als Anlagen des Berichts.'],
   ['1.73.0', '28.12.2026', 'Die Projektliste richtet sich nach den Mappen auf dem Tisch. Oben steht „Mein Tisch | Kalender | Alle“ statt „Meine“, „Nach Nummer“ und der Jahre. „Mein Tisch“ zeigt nur deine Projekte, deren Mappe bei dir liegt, nach Nummer. Neue Projekte erscheinen von selbst; wo noch niemand zuständig ist, steht es zugeklappt darunter. „Mappe abgegeben“ im Projekt nimmt es herunter, auch ohne BüroKit; bei einer Rückfrage vom Büro, einem neuen Prüfbericht oder einem neuen Ortstermin liegt es von selbst wieder da. Beim ersten Mal hilft „Einmal aufräumen“: anhaken, was da liegt, der Rest zählt als abgegeben. „Kalender“ zeigt die Projekte nach Ortstermin. Die Suche geht immer über alle Projekte, Enter öffnet den ersten Treffer. Behoben: Im Formular „Ans Büro“ stand der Knopf „Entwurf ist fertig“ auch bei Berichten, die kein Entwurf sind.'],
@@ -2126,12 +2128,12 @@ function stufenAusScan(p){
   return f ? Stufen.berechnen(f) : null;
 }
 /** 1.73: Vermerk „Mappe abgegeben“ und Ortstermine aus den Projektdaten in den Stand für die Liste. */
-function tischAusPJ(st, o){ if (st && !st.err){ st.mappe = o && o.mappe; st.termine = Tisch.termine(o); } }
+function tischAusPJ(st, o){ if (st && !st.err){ st.mappe = o && o.mappe; st.termine = Tisch.termine(o); if (o) st.pjFakten = pjFakten(o); } }   // 1.74.1 (Sweep): auch Pflichtangaben und Versand – sonst zeigte die Liste sie erst nach „Neu einlesen“
 /** Projektdaten neu gespeichert oder gelesen (auch wenn inzwischen ein anderes Projekt offen ist): Datum und Mappe gleich in Liste und Kalender. */
 function listeAusPJ(p, o){ tischAusPJ(p.st, o); updateRow(p); }
 /** _Projekt.json im Scan (nur Liste und „Meine Projekte“): manuelle Zuständigkeit, Pflichtangaben, Merkmal „spektron“. */
 async function pjAusScan(st, h){
-  try{ const o = JSON.parse(await (await h.getFile()).text()); if (o && o.zustaendig && typeof o.zustaendig === 'object') st.zust = o.zustaendig; if (o){ st.pjFakten = pjFakten(o); st.spektron = o.spektron === true; tischAusPJ(st, o); } }catch(e){}
+  try{ const o = JSON.parse(await (await h.getFile()).text()); if (o && o.zustaendig && typeof o.zustaendig === 'object') st.zust = o.zustaendig; if (o){ st.spektron = o.spektron === true; tischAusPJ(st, o); } }catch(e){}
 }
 /** Projekt mit „_Spektron“-Ordner: was laut SpektronOrdner.ort() am neuen Ort liegt, von dort lesen und den Scan des
     früheren Orts dafür ersetzen. Ohne „_Spektron“ wird diese Funktion nicht aufgerufen (dann gilt überall der frühere Ort). */
@@ -2492,11 +2494,14 @@ async function selectProject(p, gewaehlt){
     if (!(await confirmDialog('Änderungen nicht gespeichert', `In „${esc(S.sel.name)}“ konnten diese Angaben nicht gespeichert werden: <b>${namen.map(esc).join(', ')}</b>.<br>Beim Wechsel gehen sie verloren.`, 'Trotzdem wechseln'))) return;
   }
   S.sel = p; S.pj = null; S.pjDirty = {}; S.pjInline = new Set(); S.anl = null;
+  // 1.74.1 (Sweep): Bis das neue Projekt gelesen ist, steht rechts noch das vorige – Eingaben dort landeten im neuen Projekt. renderDetail gibt frei.
+  if ($('pjBox') && (S.renderedName !== p.name || S.renderedArchive !== S.archive)) $('detail').inert = true;
   if (gewaehlt) gewaehlt();   // 1.66.0: erst nach einer bestätigten Wahl (die Rückfrage oben kann den Wechsel abbrechen)
   if ($('heuteLink')) $('heuteLink').classList.remove('active');
   $('list').querySelectorAll('.proj, .zrow').forEach(el => { el.classList.toggle('active', el.dataset.name === p.name); el.setAttribute('aria-pressed', String(el.dataset.name === p.name)); });
   if (!p.st){ p.scanning = true; p.st = await scanProject(p); p.scanning = false; updateRow(p); }
-  const dirH = await pjDir(p), pj = await readPJ(dirH);   // Ordner der Projektdaten (für „Gespeicherte Fassungen“)
+  let dirH = null, pj;   // Ordner der Projektdaten (für „Gespeicherte Fassungen“)
+  try{ dirH = await pjDir(p); pj = await readPJ(dirH); }catch(e){ pj = { data: {}, exists: true, error: e.message }; }   // 1.74.1: Ordner umbenannt oder gelöscht – Hinweis zeigen, nicht das vorige Projekt stehen lassen
   if (S.sel !== p) return;   // inzwischen ein anderes Projekt gewählt: dessen Daten nicht überschreiben
   S.pjDirH = dirH; S.pj = pj;
   if (!pj.error) listeAusPJ(p, pj.data);   // 1.73: frisch gelesen (Mappe, Ortstermine)
@@ -3773,6 +3778,7 @@ function azHandZeigen(leer){
 }
 function renderDetail(){
   const p = S.sel;
+  $('detail').inert = false;   // ab hier gehört die Ansicht zum gewählten Projekt
   titelSetzen();
   if (!p){ $('detail').innerHTML = heuteHtml(); $('detail').querySelectorAll('.heute-karte').forEach(el => el.onclick = () => projektOeffnen(S.projects.find(x => x.name === el.dataset.name))); return; }
   const pj = S.pj || { data: {} }, d = pj.data;
@@ -4248,7 +4254,7 @@ function flushPJ(){
         if ('weitereOrtstermine' in patch && S.uebung) uebungBandZeigen();   // 1.63: Knopf „Fotos für Termin 2 anlegen“
       }
       if (p.st) p.st.pj = true;
-      tischAusPJ(p.st, o); if ('ortstermin' in patch || 'weitereOrtstermine' in patch) updateRow(p);   // 1.73: Datum in Liste und Kalender
+      tischAusPJ(p.st, o); if ('weitereOrtstermine' in patch || PJ_PFLICHT.some(k => k in patch)) updateRow(p);   // 1.73: Datum in Liste und Kalender; 1.74.1: fehlende Angaben
     }catch(e){
       // Neuere Eingaben gewinnen – auch die, die schon unterwegs sind (sie bauen auf diesem Patch auf). Für die Ortstermine heißt
       // das je Termin: die neuere Liste enthält jeden Termin dieses Patches in seiner neuesten Fassung (oder er wurde danach entfernt).
@@ -4823,6 +4829,7 @@ async function verteilerSetzen(p, k, aenderung){
       v[k] = Object.assign({}, v[k] || {}, aenderung);
       // Versandvermerke auch bei bewusster Abwahl erhalten.
       const o = await patchPJ(await pjDir(p, true), p.name, { verteiler: v }, cur.data);
+      listeAusPJ(p, o);   // 1.74.1: Versanddatum in Liste und „Jetzt dran“
       if (S.sel === p){ S.pj = { data: o, exists: true }; renderDetail(); }
     }catch(e){ banner('err', 'Verteiler nicht gespeichert: ' + esc(e.message)); }
   });
@@ -5527,8 +5534,9 @@ function uebungWerBistDu(){
     showDialog(`<h3>Wer bist du?</h3><div class="m">Die Übung bekommt dein Kürzel – im Ordnernamen und als Sachverständiger.</div>
       <p><select id="uebIch"><option value="">Ich bin …</option>${pers.map(p => `<option value="${esc(p.ordnerKuerzel)}">${esc(p.name)} (${esc(p.ordnerKuerzel)})</option>`).join('')}</select></p>
       <div class="btns"><button id="dNo">Abbrechen</button><button class="primary" id="dYes">Weiter</button></div>`);
-    $('dNo').onclick = () => { closeDialog(); res(''); };
-    $('dYes').onclick = () => { const v = $('uebIch').value; if (!v){ $('uebIch').focus(); return; } lsSet(ICH_KEY, v); maUi(); closeDialog(); res(v); };
+    S.dlgZu = () => res('');   // 1.74.1 (Sweep): Esc, Klick daneben = Abbrechen – sonst blieb der Übungsknopf bis zum Neuladen ohne Wirkung
+    $('dNo').onclick = () => closeDialog();
+    $('dYes').onclick = () => { const v = $('uebIch').value; if (!v){ $('uebIch').focus(); return; } lsSet(ICH_KEY, v); maUi(); S.dlgZu = null; closeDialog(); res(v); };
   });
 }
 function uebungAnleitung(){ try{ projektNavigation(AIDKIT_URL + '#uebung', 'aidkit'); }catch(e){} }
