@@ -2,7 +2,14 @@
 
 Alle Projektordner im Überblick – Status je Unterordner, gemeinsame Projektdaten und Absprung in die Projekt-Apps LabelKit, FotoKit (früher Bildumbenenner), PlanKit (früher Probenplan) und BelegKit (früher AufwandKit). Dazu ohne Projektbezug SpesenKit (früher Reisekosten Pro) für die monatliche Spesenabrechnung, GlasKit (Gebäude aus Glas, 3D-Ansicht der PlanKit-Pläne) und LexiKit (Themensuche in den fertigen Berichten).
 
-**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.73.1** (Änderungen: Klick auf die Versionsnummer in der App)
+**App öffnen:** https://kaspersebastian83-dot.github.io/Projektzentrale/ · aktuelle Version **1.74.0** (Änderungen: Klick auf die Versionsnummer in der App)
+
+## Neu in 1.74.0 · 29.12.2026 – zwei Projekte gleichzeitig (Rückmeldung 09.12.2026)
+
+- Anlass: Wer in einem Fenster das Projekt wechselt und eine App öffnet, ersetzt dort das erste Projekt (feste Fensternamen `labelkit`, `plankit` …). Ein zweiter Browser-Tab half, war aber nirgends beschrieben.
+- **„↗ In neuem Fenster öffnen“** (`#neuesFenster`, `neuesFenster()`) im Kopf des Projekts, dazu **Strg + Klick** auf eine Zeile der Projektliste. Öffnet die Projektzentrale mit `#projekt=<Ordner>` (und der gewählten Mitteilung) in einem eigenen Fenster. `noopener` ist Pflicht: Nur dann hat das neue Fenster eigene Fensternamen, und die Apps beider Projekte bleiben nebeneinander offen.
+- Der Fenstertitel nennt das Projekt (`titelSetzen()`), damit beide in der Taskleiste zu unterscheiden sind.
+- Test: `tests/zwei-fenster-browser.cjs`. sw.js Cache v80.
 
 ## Neu in 1.73.1 · 28.12.2026 – zwei Bilddokumentationen
 
