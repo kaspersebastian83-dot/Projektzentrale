@@ -34,6 +34,7 @@
    *   buero: { offen, frage, erledigt, rechnungOffen, rechnungSpaeter: Datum der neuesten Vormerkung „später“ (1.59), rechnungSpaeterVon,
    *     rechnung: Datum, rechnungVon, woerter: übergebene Word-Dateien, ohneWort: Übergabe ohne Dateinamen dabei, zuletzt: Datum der
    *     letzten Übergabe } | null (unbekannt), uebergabe: Datum, versand: Datum,
+   *   versandHand: Datum aus „Frühere Versandangaben“ (auch wenn BüroKit einen eigenen Versand kennt),
    *   abrechnung: Datum des letzten BelegKit-Stands
    * }
    */
@@ -182,7 +183,7 @@
     if ((b.woerter || []).some(w => name(w) === name(mt.datei))) return true;
     const nr = d => MITTEILUNG.test(d) ? /^\d+/.exec(d)[0] : '', w = (b.woerter || []).map(name), meine = nr(name(mt.datei));
     const andere = !!meine && !b.ohneWort && w.length > 0 && w.every(x => nr(x) && nr(x) !== meine);
-    return (andere ? [f.versand === b.versand ? '' : f.versand] : [b.zuletzt, f.uebergabe, f.versand]).some(d => ISO.test(d || '') && d >= mt.datum);
+    return (andere ? [f.versandHand] : [b.zuletzt, f.uebergabe, f.versand]).some(d => ISO.test(d || '') && d >= mt.datum);
   }
   /** Word-Datei einer Mitteilung: „1. Mitteilung ….docx“, „2._Mitteilung_26.0512.docx“, „1__Mitteilung.docx“ (wie die Spektron-Leiste). */
   const MITTEILUNG = /^\d+[._\s]*Mitteilung(?![a-zäöüß]).*\.docx$/i;

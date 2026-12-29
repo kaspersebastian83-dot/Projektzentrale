@@ -2123,7 +2123,7 @@ function faktenAusScan(p){
     laborauftrag: s.labauf && s.labauf.uebergaben ? s.labauf.uebergaben.map(Durchlauf.datumAusName).filter(Boolean).sort()[0] || '' : '', fotos: { bilder: s.fotos ? s.fotos.images : 0, begonnen: !!(s.fotos && s.fotos.bu), doku: !!(s.fotos && s.fotos.pdfDoc.length) },
     berichte: lab ? lab.berichte : 0, ergebnisse: lab ? lab.ergebnisse : null, plan: !!(s.plaene && s.plaene.probenplan),
     mitteilung: Stufen.neuesteMitteilung(s.mitteil && s.mitteil.mitteilungen), entwurf: Stufen.neuesterEntwurf(s.mitteil && s.mitteil.mitteilungen),   // 1.63.2
-    buero: bf || null, uebergabe: bf ? bf.uebergabe : '', versand: (bf && bf.versand) || (pf && pf.versandt) || '', abrechnung: st.abrechnung || '' };
+    buero: bf || null, uebergabe: bf ? bf.uebergabe : '', versand: (bf && bf.versand) || (pf && pf.versandt) || '', versandHand: (pf && pf.versandt) || '', abrechnung: st.abrechnung || '' };
 }
 /** Stufen aus dem Scan; Projekte vor dem Spektron-Start bekommen keinen Stand – dort fehlen die Spuren der Apps. */
 function stufenAusScan(p){
@@ -3952,7 +3952,7 @@ function faktenAusDetail(p){
   const d = (S.pj && S.pj.data) || {}, ro = !!(S.pj && (S.pj.error || S.pj.newer));
   f.pj = !!(S.pj && S.pj.exists) || Object.keys(S.pjDirty).length > 0;
   f.pflichtFehlt = ro ? 0 : PJ_PFLICHT.filter(k => !String($('pj_' + k) ? pjFeldWert(k) : (d[k] || '')).trim()).length;
-  f.arbeitszettel = !!(d.arbeitszettel && d.arbeitszettel.datei);
+  f.arbeitszettel = !!(d.arbeitszettel && d.arbeitszettel.datei); if (!ro) f.versandHand = pjFakten(d).versandt;
   const ms = S.ms && S.ms.get(p.name);
   if (ms && ms.daten) for (const k of ['laborauftrag', 'pruefbericht', 'uebergabe', 'versand', 'abrechnung']) if (ms.daten[k]) f[k] = ms.daten[k];
   const ab = S.ab && S.ab.name === p.name && S.ab.r ? S.ab.r : null;

@@ -119,7 +119,9 @@ assert.equal(S.berechnen({ ...labFertig, mitteilung: m2, uebergabe: '2026-10-30'
 assert.equal(S.berechnen({ ...labFertig, mitteilung: m2, uebergabe: '2026-10-30', versand: '2026-11-02', buero: { erledigt: true, woerter: erste, zuletzt: '2026-10-30', versand: '2026-11-02' } }).jetzt.aktion, 'uebergeben');
 // … nicht bei Übergabe ohne Dateinamen oder mit anderem Namen, beim Versand von Hand und wenn sie selbst übergeben ist
 for (const x of [{ buero: { offen: true, ohneWort: true, woerter: erste, zuletzt: '2026-10-30' } }, { buero: { offen: true, woerter: [...erste, 'Mitteilungen/Gutachten.docx'], zuletzt: '2026-10-30' } },
-  { buero: { offen: true, woerter: erste, zuletzt: '2026-10-30' }, versand: '2026-11-02' }, { buero: { offen: true, woerter: [...erste, 'Mitteilungen/2._Mitteilung_26.0600.docx'], zuletzt: '2026-10-30' } }])
+  { buero: { offen: true, woerter: erste, zuletzt: '2026-10-30' }, versand: '2026-11-02', versandHand: '2026-11-02' },
+  { buero: { erledigt: true, woerter: erste, zuletzt: '2026-10-30', versand: '2026-11-02' }, versand: '2026-11-02', versandHand: '2026-11-03' },   // 1. über BüroKit, 2. von Hand (Codex-Review #127)
+  { buero: { offen: true, woerter: [...erste, 'Mitteilungen/2._Mitteilung_26.0600.docx'], zuletzt: '2026-10-30' } }])
   assert.equal(S.berechnen({ ...labFertig, mitteilung: m2, uebergabe: '2026-10-30', ...x }).stufen[3].zustand, 'fertig', JSON.stringify(x));
 // 1.74.2: neues Projekt heißt in der Liste wie unter „Jetzt dran“
 r = S.berechnen({}); assert.equal(r.kurz, 'Projekt anlegen'); assert.equal(r.jetzt.titel, r.kurz);
