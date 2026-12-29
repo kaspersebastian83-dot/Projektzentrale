@@ -208,7 +208,10 @@ label.pflicht-offen>input,label.pflicht-offen>select,label.pflicht-offen>textare
 .datum-nb{display:flex;gap:6px;align-items:stretch}.datum-nb>input{flex:1;min-width:0}
 .datum-uhr{display:flex;gap:6px;align-items:stretch}.datum-uhr>input[type=date]{flex:1;min-width:0}.datum-uhr>input[type=time]{flex:0 0 auto;width:7.2em}
 label.pflicht-offen>.datum-uhr>input[type=date]{border-color:#d9a400!important;background:#fff8e1;box-shadow:inset 3px 0 0 #d9a400}
-.pj-handy{font-size:13px;padding:4px 11px;margin-left:6px}
+.pj-handy,.pj-fenster{font-size:13px;padding:4px 11px;margin-left:6px}
+/* schmal (z. B. 150 % Zoom): kurze Beschriftung, sonst bricht der Kopf in eine weitere Zeile um und schiebt die Rückfrage vom Büro aus dem Bild */
+.pj-fenster .fe-kurz{display:none}
+@media(max-width:760px){.pj-fenster .fe-lang{display:none}.pj-fenster .fe-kurz{display:inline}}
 .handy-dlg{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}.handy-dlg canvas{border:1px solid var(--line);background:#fff;image-rendering:pixelated;max-width:100%}
 .handy-dlg .handy-text{flex:1;min-width:240px}.handy-ziel{font-weight:600}.handy-warn{color:#8a5a00}
 .datum-nb>.nb{flex:0 0 auto;font-size:12px;padding:3px 9px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap}
@@ -1145,9 +1148,10 @@ const ANLAGE = (() => {
    ===================================================================================================== */
 
 /* ---------- version ---------- */
-const APP_VERSION = '1.73.1';
-const APP_DATE = '2026-12-28';
+const APP_VERSION = '1.74.0';
+const APP_DATE = '2026-12-29';
 const CHANGELOG = [
+  ['1.74.0', '29.12.2026', 'Zwei Projekte gleichzeitig: Der neue Knopf „↗ In neuem Fenster öffnen“ oben im Projekt öffnet die Projektzentrale ein zweites Mal. So bleibt ein Projekt offen, während du im anderen arbeitest oder etwas nachsiehst, zum Beispiel bei Gebäude und Inventar. Schneller geht es links in der Liste mit Strg + Klick auf das andere Projekt. Jedes Fenster öffnet seine eigenen Apps: LabelKit, FotoKit und die anderen ersetzen sich nicht mehr gegenseitig. Der Fenstertitel nennt jetzt das Projekt.'],
   ['1.73.1', '28.12.2026', 'Zwei Bilddokumentationen: Wurden in FotoKit (ab 2.20.0) die normalen Fotos und die Asbest-Fotos getrennt erstellt, zählt die Projektzentrale beide PDFs als Anlagen des Berichts.'],
   ['1.73.0', '28.12.2026', 'Die Projektliste richtet sich nach den Mappen auf dem Tisch. Oben steht „Mein Tisch | Kalender | Alle“ statt „Meine“, „Nach Nummer“ und der Jahre. „Mein Tisch“ zeigt nur deine Projekte, deren Mappe bei dir liegt, nach Nummer. Neue Projekte erscheinen von selbst; wo noch niemand zuständig ist, steht es zugeklappt darunter. „Mappe abgegeben“ im Projekt nimmt es herunter, auch ohne BüroKit; bei einer Rückfrage vom Büro, einem neuen Prüfbericht oder einem neuen Ortstermin liegt es von selbst wieder da. Beim ersten Mal hilft „Einmal aufräumen“: anhaken, was da liegt, der Rest zählt als abgegeben. „Kalender“ zeigt die Projekte nach Ortstermin. Die Suche geht immer über alle Projekte, Enter öffnet den ersten Treffer. Behoben: Im Formular „Ans Büro“ stand der Knopf „Entwurf ist fertig“ auch bei Berichten, die kein Entwurf sind.'],
   ['1.72.0', '23.12.2026', 'Neuer Knopf „Entwurf ist fertig“: BerichtKit speichert einen Bericht mit Lücken jetzt als „…_ENTWURF“ (ab BerichtKit 1.38.0). Den Bericht in Word fertig schreiben, dann hier klicken – die Projektzentrale prüft auf offene Lücken und legt ihn unter dem fertigen Namen ab. Danach geht er wie gewohnt ans Büro, die Anlagen aus BerichtKit sind weiter angehakt. Eine schon vorhandene fertige Datei wird nie überschrieben.'],
@@ -2395,7 +2399,7 @@ function renderList(){
   const f = document.activeElement, fokus = f && f !== $('list') && $('list').contains(f) ? (f.dataset.name != null ? `.${f.classList.contains('zrow') ? 'zrow' : 'proj'}[data-name="${CSS.escape(f.dataset.name)}"]` : f.id ? '#' + CSS.escape(f.id) : '') : '';
   $('list').innerHTML = html;
   if (fokus){ const neu = $('list').querySelector(fokus); if (neu) neu.focus({ preventScroll: true }); }
-  $('list').querySelectorAll('.proj, .zrow').forEach(el => el.onclick = () => projektOeffnen(S.projects.find(p => p.name === el.dataset.name)));
+  $('list').querySelectorAll('.proj, .zrow').forEach(el => el.onclick = e => { const p = S.projects.find(p => p.name === el.dataset.name); if (e.ctrlKey || e.metaKey) neuesFenster(p); else projektOeffnen(p); });   // 1.74: Strg + Klick = neues Fenster
   const klick = (id, fn) => { if ($(id)) $(id).onclick = fn; }, klappe = (id, feld) => klick(id, () => { S[feld] = $(id).getAttribute('aria-expanded') !== 'true'; renderList(); });
   klick('heuteLink', zeigeHeute);
   klappe('vorToggle', 'vorOffen'); klappe('abToggle', 'abOffen'); klappe('ohneToggle', 'ohneOffen'); klappe('niemandToggle', 'niemandOffen');
@@ -3769,6 +3773,7 @@ function azHandZeigen(leer){
 }
 function renderDetail(){
   const p = S.sel;
+  titelSetzen();
   if (!p){ $('detail').innerHTML = heuteHtml(); $('detail').querySelectorAll('.heute-karte').forEach(el => el.onclick = () => projektOeffnen(S.projects.find(x => x.name === el.dataset.name))); return; }
   const pj = S.pj || { data: {} }, d = pj.data;
   const nrWarn = d.projektnummer && d.projektnummer !== p.nr ? `<div class="warn">Achtung: In „${PJ_FILE}“ steht Projektnummer ${esc(d.projektnummer)}, der Ordner heißt ${esc(p.nr)}. Maßgeblich ist der Ordnername.</div>` : '';
@@ -3799,7 +3804,7 @@ function renderDetail(){
   $('detail').innerHTML = `<div class="pz">
     <h2><span class="nr">${esc(p.nr)}</span> ${esc(p.ort)}</h2>
     <p class="project-summary" id="pjSumme">${esc(kopfSumme(d))}</p>
-    <div class="kopfzeile">${zustHtml(p, zustaendigVon(p, pj.error ? undefined : d), ro)}<button type="button" class="pflichtFehlt" id="pflichtFehlt" hidden></button>${p.key < SPEKTRON_START_KEY && d.spektron === true && !ro ? `<span class="uebernommen-tag">In Spektron übernommen</span>` : ''}<button type="button" class="pj-aendern" id="pjAendern" data-aktion="daten-auf" title="Projektdaten aufklappen – Objekt, Auftraggeber, Termine, Beteiligte">${ro ? 'Projektdaten ansehen' : 'Projektdaten ändern'}</button>${pj.error ? '' : `<button type="button" class="pj-handy" id="aufsHandy" data-aktion="handy" title="QR-Code für das Handy: Adresse mit Route in Google Maps, Termin, Ansprechpartner, Schaden und Auftrag, Notizen – für die Fahrt zum Ortstermin">📱 Aufs Handy</button>`}<span id="mappe"></span></div>
+    <div class="kopfzeile">${zustHtml(p, zustaendigVon(p, pj.error ? undefined : d), ro)}<button type="button" class="pflichtFehlt" id="pflichtFehlt" hidden></button>${p.key < SPEKTRON_START_KEY && d.spektron === true && !ro ? `<span class="uebernommen-tag">In Spektron übernommen</span>` : ''}<button type="button" class="pj-aendern" id="pjAendern" data-aktion="daten-auf" title="Projektdaten aufklappen – Objekt, Auftraggeber, Termine, Beteiligte">${ro ? 'Projektdaten ansehen' : 'Projektdaten ändern'}</button>${pj.error ? '' : `<button type="button" class="pj-handy" id="aufsHandy" data-aktion="handy" title="QR-Code für das Handy: Adresse mit Route in Google Maps, Termin, Ansprechpartner, Schaden und Auftrag, Notizen – für die Fahrt zum Ortstermin">📱 Aufs Handy</button>`}<button type="button" class="pj-fenster" id="neuesFenster" data-aktion="fenster" title="Öffnet dieses Projekt in einem zweiten Fenster – so kannst du zwei Projekte gleichzeitig offen haben. In der Liste links: Strg + Klick">↗ <span class="fe-lang">In neuem Fenster öffnen</span><span class="fe-kurz">Neues Fenster</span></button><span id="mappe"></span></div>
     <div id="pjAttention" role="status"></div><div id="umzugAttention" role="status" style="display:none;margin:10px 0;padding:10px;border-left:3px solid var(--warn);background:var(--panel2)"></div><div id="bueroAttention" role="status"></div>
     <div class="az-meldung" id="azMeldung" role="status" aria-live="polite"></div>
     <div class="mt-start" id="mtStart" role="group" aria-label="Mitteilungen" hidden></div>
@@ -4199,6 +4204,7 @@ function stufeAktion(p, aktion){
     case 'rundgangkit': openApp(p, RUNDGANGKIT_URL, 'rundgangkit'); return;   // RundgangKit 0.1.0: #projekt=<Ordnername>
     case 'lagerkit': openApp(p, LAGERKIT_URL, 'lagerkit'); return;   // LagerKit: #projekt=<Ordnername>
     case 'buerokit': window.open(BUEROKIT_URL, 'buerokit', 'noopener'); return;
+    case 'fenster': neuesFenster(p); return;   // 1.74: zwei Projekte gleichzeitig
     case 'handy': handyDialog(p); return;   // 1.68: Projekt per QR-Code aufs Handy (Spektron unterwegs)
     case 'uebergeben': { const panel = $('bueroPanel'), form = panel && panel.querySelector('[data-ab-form]'); if (!form) return;
       abEntwurf(p).offen = true; form.open = true; zeige(form); const w = form.querySelector('[data-ab-word]'); if (w && !w.disabled) w.focus({ preventScroll: true }); return; }
@@ -4896,6 +4902,18 @@ async function lagerStandZeigen(p){
   z.title = 'Stand der LagerKit-Übersicht (wird in LagerKit aktualisiert) – „Rückstellproben (LagerKit)“ öffnet das Projekt dort';
   z.hidden = false;
 }
+/** 1.74: Projekt in einem zweiten Fenster der Projektzentrale (Rückmeldung 09.12.2026). „noopener“ ist nötig: Nur so ist das neue
+    Fenster unabhängig – sonst teilten sich beide die Fensternamen („labelkit“, „plankit“ …) und die App des einen Projekts
+    ersetzte die des anderen. Damit liefert window.open immer null; ob der Browser das Fenster blockiert hat, ist nicht zu erkennen. */
+async function neuesFenster(p){
+  if (!p) return;
+  await flushPJ();
+  await SUITE.set('archiv', S.archive).catch(() => {});
+  const url = projektLink(location.pathname + location.search, p.name, '', S.sel === p ? mtLink(p) : '');
+  window.open(url, '_blank', `noopener,popup,width=${window.outerWidth || 1400},height=${window.outerHeight || 900},left=${(window.screenX || 0) + 48},top=${(window.screenY || 0) + 48}`);
+}
+/** Fenstertitel mit Projekt: Bei zwei Fenstern ist in der Taskleiste zu sehen, welches welches ist. */
+function titelSetzen(){ document.title = (S.sel ? `${S.sel.nr} ${S.sel.ort || ''}`.trim() + ' – ' : '') + 'Projektzentrale ' + APP_VERSION; }
 async function openApp(p, base, target){
   await flushPJ();
   await SUITE.set('archiv', S.archive).catch(() => {});
@@ -5275,6 +5293,7 @@ function helpHtml(){
   <ol>
     <li><b>Projektzentrale:</b> Links oben <b>„Mein Tisch | Kalender | Alle“</b>. <b>„Mein Tisch“</b> zeigt deine Projekte, deren Mappe bei dir liegt, nach Nummer; neue erscheinen von selbst. Ist die Mappe beim Büro, im Projekt einmal <b>„Mappe abgegeben“</b> klicken: Das Projekt rückt nach unten zu „Abgegeben“. Bei einer Rückfrage vom Büro, einem neuen Prüfbericht oder einem neuen Ortstermin liegt es von selbst wieder oben. Mehrere auf einmal gehen über <b>„Tisch aufräumen …“</b>. <b>„Kalender“</b> zeigt die Projekte nach Ortstermin, <b>„Alle“</b> die Projekte des ganzen Büros und obenauf die zuletzt geöffneten. Das <b>Suchfeld</b> sucht immer in allen Projekten: Nummer tippen, Enter öffnet den ersten Treffer. Punkt in der Zeile: orange = du bist dran, blau = Labor oder Büro, grau = Mappe abgegeben, grün = abgeschlossen. Rechts im Projekt steht oben <b>„Jetzt dran“</b> mit einem Knopf in der Farbe der App, in der es weitergeht, darunter <b>sechs Kacheln</b> – dieselben wie oben in jeder App: Proben · Fotos · Labor · Plan · Bericht · Abrechnung. Jede Kachel zeigt ✓ (die Datei der App ist da) und ihren Stand; ein Klick öffnet die App. Die Kacheln sind eine Orientierung aus dem Dateibestand – jede App geht jederzeit. Darunter <b>„Ans Büro übergeben“</b> und die <b>Projektdaten</b> (oben „Projektdaten ändern“). Den <b>Arbeitszettel</b> aus dem Ordner „Arbeitszettel“ liest die Projektzentrale beim ersten Öffnen eines Projekts von selbst und trägt ihn in leere Felder ein; die Zeile über „Jetzt dran“ sagt, was passiert ist (mit „Ansehen“ und „Rückgängig“), oder warum nicht. Ein anderes PDF geht über „Andere Datei wählen …“ in den Projektdaten. Seltenes steht unter <b>„Mehr zum Projekt …“</b>: einen bestimmten Bericht öffnen, Anlage Probenahme, Ordner, frühere Versandangaben.</li>
     <li><b>Aufs Handy (für den Ortstermin):</b> Oben im Projekt <b>„📱 Aufs Handy“</b> zeigt einen QR-Code. Mit der Kamera des Handys scannen und den Link öffnen: „Spektron unterwegs“ speichert das Projekt auf dem Handy (Android oder iPhone) – Adresse mit <b>„Route in Google Maps“</b> (iPhone auch Apple Karten), Termin, Ansprechpartner zum Anrufen, Schaden, Auftrag, Notizen. <b>„📷 Fotos zu … aufnehmen“</b> öffnet dort die Foto-App mit der richtigen Projekt-Nr. Geht danach auch ohne Netz; 30 Tage nach dem letzten Termin wird es dort gelöscht. Nach einer Änderung im Büro neu scannen. Die Uhrzeit des Ortstermins (optional) steht in den Projektdaten rechts neben dem Datum.</li>
+    <li><b>Zwei Projekte gleichzeitig:</b> Oben im Projekt <b>„↗ In neuem Fenster öffnen“</b> oder links in der Liste <b>Strg + Klick</b> auf das andere Projekt. Beide Fenster arbeiten unabhängig, jedes mit seinen eigenen Apps. Der Fenstertitel nennt das Projekt.</li>
     <li><b>LabelKit – Kachel „Proben“:</b> Proben anlegen, Etiketten drucken, Laborübergabe erstellen, <b>Strg+S</b>. Alles landet in „Laboraufträge“.</li>
     <li><b>FotoKit – Kachel „Fotos“:</b> Fotos benennen und die Bilddokumentation als PDF erstellen (Ordner „Fotos“).</li>
     <li><b>ResultKit – Kachel „Labor“:</b> Zeigt, was beim Labor ist, was zurück ist und was fehlt. Kommt der Prüfbericht: XML und PDF dort importieren, prüfen und <b>„Ergebnisse übernehmen“</b>. FotoKits Ergebnistabelle nimmt die Werte von selbst.</li>
