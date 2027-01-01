@@ -197,7 +197,9 @@ const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.c
   assert.equal(await page.locator('#pj_ortstermin').inputValue(), '2026-10-15', 'Formular zeigt den neuen Stand');
   // 1.73: Das Datum steht sofort in der Liste (und damit im Kalender), nicht erst nach erneutem Öffnen
   const listenDatum = (name, soll) => page.waitForFunction(([n, t]) => { const z = document.querySelector(`.proj[data-name="${n}"], .zrow[data-name="${n}"]`), o = z && z.querySelector('.otag'); return z && (o ? o.textContent : '') === t; }, [name, soll], { timeout: 5000 });
-  await listenDatum(AUTO, '15.10.');
+  // Die Liste lässt das Jahr nur im laufenden Jahr weg (beide Formen mit fester Uhr: tisch-browser.cjs); die Zettel hier sind fest von 2026
+  const listenTag = tag => page.evaluate(t => new Date().getFullYear() === 2026 ? t : t + '2026', tag);
+  await listenDatum(AUTO, await listenTag('15.10.'));
   // Ansehen: die übernommenen Werte; Rückgängig aus dem Dialog → Stand vorher aus „_Projekt_Sicherungen“, Vermerk abgelehnt
   await page.locator('#azMeldung [data-az=ansehen]').click();
   await page.locator('#azAnsOk').waitFor();
@@ -249,7 +251,7 @@ const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.c
   await page.locator('#banner.ok').waitFor();
   pj = await leseIn(REV);
   assert.equal(pj.ortstermin, '2026-10-16'); assert.equal(pj.schadennummer, 'XY2026-0001236');
-  await listenDatum(REV, '16.10.');
+  await listenDatum(REV, await listenTag('16.10.'));
   assert.equal(pj.arbeitszettel.revision, 2); assert.equal(pj.arbeitszettel.automatisch, false);
   assert.equal(pj.arbeitszettel.pfad, 'Arbeitszettel/AZ2600557/Revision 002/AZ2600557_neu.pdf'); assert.equal(pj.arbeitszettel.sha256, hash('arbeitszettel-voll-rev2.pdf'));
   assert.equal(await meldung(), '');
